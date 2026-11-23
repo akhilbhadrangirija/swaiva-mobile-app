@@ -70,3 +70,13 @@ Rejects: numeric dates (same separator twice, so ranges like `3.5-10.5` pass), d
 
 ## D-017 Relative dates (O4, accepted default)
 `today`, `1 day ago`, `N days ago` (<14 d), `N weeks ago` (<8 w), `N months ago` (<24 mo), `N years ago`; future dates read `today`. Calendar-day based so the same report reads the same all day.
+
+## D-018 Consent UX
+- The notice is shown before the first cloud call for a purpose (`ensureCloudConsent`) and whenever a switch is turned on. "Not now" stores a decline row, so the notice doesn't reappear on every question; the switch in Privacy Center turns it on later (through the notice again).
+- Turning a switch off writes a revoke row immediately; the gateway's re-check after its queue stops already-queued calls.
+- Parent variant: a hand-over panel ("Please hand the phone to <name>…") and the button reads "<name>: I agree". The tap records the parent's consent with `agreedBySubject: true`; `ConsentRepository` refuses a parent grant without it.
+- Switches and send log follow the active profile; the parent's log never shows on the user's profile.
+- `kFictionalDataOnly` banner in Privacy Center until the Gemini terms are confirmed (O2).
+
+## D-019 Prototype's simulated Gemma download
+The prototype's "Download Gemma 4" button called `startDownload(simulateForTest: true)`, so no real model ever arrived and the on-device path could not run. The button now downloads the real file; an "Import .litertlm file" button was added; both pass the pinned SHA-256 check (D-013). Existing tests that use `simulateForTest` directly still pass.

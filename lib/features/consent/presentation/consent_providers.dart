@@ -8,3 +8,8 @@ final consentRepositoryProvider = Provider<ConsentRepository>((ref) {
   ref.onDispose(repo.dispose);
   return repo;
 });
+
+/// Emits on every consent change so switches and banners rebuild at once.
+final consentChangesProvider = StreamProvider<ConsentChange>((ref) {
+  return ref.watch(consentRepositoryProvider).changes;
+});

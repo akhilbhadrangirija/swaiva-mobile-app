@@ -12,8 +12,8 @@ Status: Phase 0 approved 23 Nov 2026 (defaults O2–O5, P1–P5 accepted).
 | 2 | Migration + DB encryption + profile-scoped DAOs | done | 213 | `user_version` 0→2; existing rows → profile 1; DB encrypted in place (sqlite3mc). FK/ADD COLUMN bug found by test (D-008). |
 | 3 | Profile switcher, Add a parent | done | 220 | Switcher chips on Home; Add a parent sheet creates profile 2 and switches; active profile persisted; `profiles.display_name` is the name source (legacy setting synced, D-011). |
 | 4 | AnswerWriter, device check, fallback | done | 276 | `AnswerWriter` + `OnDeviceWriter` (Gemma/LiteRT-LM) + `CloudWriter` → `CloudGateway` (only `firebase_ai` importer); `PayloadGuard`; `ConsentRepository`; device check; selector with fallback; minSdk 30; arm64 release. Gemma never run on a real phone yet (no device here). |
-| 5 | Consent notice, Privacy Center | next | | |
-| 6 | Cloud extraction + manual entry | | | |
+| 5 | Consent notice, Privacy Center | done | 286 | One-screen notice per purpose (data sent, purpose, provider, how to turn off); parent variant: hand-over + "<name>: I agree"; Privacy Center: 3 switches per active profile, cloud status, fictional-data banner, send log (counts only). Real Gemma download + import fixed (was simulated). |
+| 6 | Cloud extraction + manual entry | next | | |
 | 7 | Fact ids, citation swap, number check | | | |
 | 8 | FTS5 `report_text`, router | | | |
 | 9 | Visit brief PDF + share | | | |
