@@ -117,3 +117,9 @@ This means everyday phones no longer run the prototype's regex extractor on impo
 
 ## D-025 Prototype's simulated cloud buttons removed
 "Generate deeper brief with Cloud AI" and the chat's "Go deeper with Cloud AI" showed a disclosure, logged a row and then displayed canned text as if Gemini had answered; nothing was sent. With the real gateway in place they would mislead users and bypass the consent/send-log model, so they were removed: the brief button now runs the real doctor-questions flow, and Ask already answers through the writer selector.
+
+## D-026 Demo data
+- The prototype's seed gave **the user** the 95 → 104 → 110 series under real lab names. The spec puts that series on the parent and requires fictional data, so the seed was replaced by `DemoSeed` with invented labs (Northwind Diagnostics, Bluepeak Labs, Riverside Clinical Lab).
+- "Explore with sample reports" (and the timeline/trends empty states) seed both profiles, creating the parent "Amma" if missing; a profile that already has documents is left alone.
+- Report dates are relative to the day of seeding (30–300 days ago), so trends, relative dates and the 6-month brief always have data.
+- Each report is a real one-page PDF (marked "FICTIONAL DEMO REPORT"), encrypted in the vault like an import, with its text indexed in `report_text`.

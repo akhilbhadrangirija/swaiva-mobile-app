@@ -94,6 +94,9 @@ class DocumentListNotifier extends StateNotifier<List<DocumentEntry>> {
 
   Future<void> seedDemoData() async {
     await _repo.seedDemoData();
+    // The seed also creates the parent profile.
+    if (!mounted) return;
+    _ref.read(profilesProvider.notifier).refresh();
     refresh();
   }
 }
