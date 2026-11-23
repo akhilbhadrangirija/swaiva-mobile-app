@@ -10,8 +10,8 @@ Status: Phase 0 approved 23 Nov 2026 (defaults O2–O5, P1–P5 accepted).
 | 0 | Plan + baseline import | done | 160 | |
 | 1 | Firebase wiring (firebase_ai, App Check, Remote Config) | done | 177 | Debug APK builds without `google-services.json`. You still need to create the Firebase project and register the debug token (README). |
 | 2 | Migration + DB encryption + profile-scoped DAOs | done | 213 | `user_version` 0→2; existing rows → profile 1; DB encrypted in place (sqlite3mc). FK/ADD COLUMN bug found by test (D-008). |
-| 3 | Profile switcher, Add a parent | next | | `activeProfileIdProvider` exists; UI + persistence to do. Prototype keeps user name/age/sex in `app_settings` — reconcile with `profiles.display_name`. |
-| 4 | AnswerWriter, device check, fallback | | | |
+| 3 | Profile switcher, Add a parent | done | 220 | Switcher chips on Home; Add a parent sheet creates profile 2 and switches; active profile persisted; `profiles.display_name` is the name source (legacy setting synced, D-011). |
+| 4 | AnswerWriter, device check, fallback | next | | |
 | 5 | Consent notice, Privacy Center | | | |
 | 6 | Cloud extraction + manual entry | | | |
 | 7 | Fact ids, citation swap, number check | | | |

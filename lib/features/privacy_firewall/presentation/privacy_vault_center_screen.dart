@@ -913,7 +913,8 @@ class _PrivacyVaultCenterScreenState
                         final name = nameController.text.trim();
                         final age = ageController.text.trim();
                         if (name.isNotEmpty) {
-                          db.setSetting('user_profile_name', name);
+                          // Writes profiles.display_name and the legacy setting.
+                          ref.read(profilesProvider.notifier).renameSelf(name);
                         }
                         if (age.isNotEmpty) {
                           db.setSetting('user_profile_age', age);

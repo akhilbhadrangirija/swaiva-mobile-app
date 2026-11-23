@@ -44,3 +44,6 @@ Migrations live in `lib/core/database/migrations.dart` on `PRAGMA user_version` 
 
 ## D-010 Vault wipe scope
 "Wipe vault" deletes every record of both profiles, the send log, the consent history (append-only triggers are lifted only inside the wipe transaction and recreated) and the parent profile. Profile 1 stays. Export (`exportAllData`) exports the active profile only.
+
+## D-011 Profile names and the active profile
+`profiles.display_name` is the source of truth. The prototype's `app_settings.user_profile_name` is copied into profile 1 once (only while profile 1 still has the default name "You"); renaming in the Privacy Center writes both, so older screens that read the setting stay correct. The active profile id is persisted in `app_settings.active_profile_id` and falls back to self when missing or unknown (e.g. after a wipe). While the parent is active, the shell greeting reads "Viewing <name>'s records" so it is always clear whose data is on screen.

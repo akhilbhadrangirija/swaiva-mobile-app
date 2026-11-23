@@ -16,6 +16,7 @@ import '../../trends/domain/trend_calculator.dart';
 import '../../vault/presentation/document_ingestion_service.dart';
 import '../../vault/presentation/vault_providers.dart';
 import '../../profiles/presentation/active_profile_provider.dart';
+import '../../profiles/presentation/profile_switcher.dart';
 
 /// Primary Destination: Home View matching the Swaiva HTML reference design.
 class HomeScreen extends ConsumerStatefulWidget {
@@ -124,6 +125,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // 0. Whose timeline: you or the parent (spec: two profiles).
+            const ProfileSwitcher(),
+
             // 1. Hero Card: "Your health has a memory."
             _buildHeroCard(context),
             const SizedBox(height: 10),

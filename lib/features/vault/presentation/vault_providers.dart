@@ -52,6 +52,8 @@ class DocumentListNotifier extends StateNotifier<List<DocumentEntry>> {
   }
 
   void refresh() {
+    // A profile switch (or wipe) during an await disposes this notifier.
+    if (!mounted) return;
     final filter = _ref.read(selectedFilterChipProvider);
     final abnormalOnly = _ref.read(abnormalOnlyFilterProvider);
     state = _repo.getDocuments(filterType: filter, abnormalOnly: abnormalOnly);
@@ -84,6 +86,9 @@ class DocumentListNotifier extends StateNotifier<List<DocumentEntry>> {
 
   Future<void> wipeVault() async {
     await _repo.wipeVault();
+    // The wipe removes the parent profile; fall back to self.
+    _ref.read(activeProfileIdProvider.notifier).resetToSelf();
+    _ref.read(profilesProvider.notifier).refresh();
     refresh();
   }
 
