@@ -11,8 +11,8 @@ Status: Phase 0 approved 23 Nov 2026 (defaults O2–O5, P1–P5 accepted).
 | 1 | Firebase wiring (firebase_ai, App Check, Remote Config) | done | 177 | Debug APK builds without `google-services.json`. You still need to create the Firebase project and register the debug token (README). |
 | 2 | Migration + DB encryption + profile-scoped DAOs | done | 213 | `user_version` 0→2; existing rows → profile 1; DB encrypted in place (sqlite3mc). FK/ADD COLUMN bug found by test (D-008). |
 | 3 | Profile switcher, Add a parent | done | 220 | Switcher chips on Home; Add a parent sheet creates profile 2 and switches; active profile persisted; `profiles.display_name` is the name source (legacy setting synced, D-011). |
-| 4 | AnswerWriter, device check, fallback | next | | |
-| 5 | Consent notice, Privacy Center | | | |
+| 4 | AnswerWriter, device check, fallback | done | 276 | `AnswerWriter` + `OnDeviceWriter` (Gemma/LiteRT-LM) + `CloudWriter` → `CloudGateway` (only `firebase_ai` importer); `PayloadGuard`; `ConsentRepository`; device check; selector with fallback; minSdk 30; arm64 release. Gemma never run on a real phone yet (no device here). |
+| 5 | Consent notice, Privacy Center | next | | |
 | 6 | Cloud extraction + manual entry | | | |
 | 7 | Fact ids, citation swap, number check | | | |
 | 8 | FTS5 `report_text`, router | | | |
@@ -20,7 +20,7 @@ Status: Phase 0 approved 23 Nov 2026 (defaults O2–O5, P1–P5 accepted).
 | 10 | Demo data | | | |
 | 11 | Tests, release builds | | | |
 
-**Build machine note:** the disk had ~2.3 GB free during milestone 1 and 1.4 GB after milestone 2, and the first Gradle build failed with "No space left on device". Release builds and the 2.58 GB Gemma file need more room.
+**Build machine note:** the disk had ~2.3 GB free during milestone 1 1.4 GB after milestone 2, and dropped to 541 MB during the milestone 4 APK build (cleared `build/` after each build), and the first Gradle build failed with "No space left on device". Release builds and the 2.58 GB Gemma file need more room.
 
 ---
 

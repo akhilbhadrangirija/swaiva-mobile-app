@@ -22,7 +22,8 @@ android {
 
     defaultConfig {
         applicationId = "com.swaiva.swaiva_app"
-        minSdk = 29
+        // Android 11+: required by flutter_edge_ai_litertlm (spec stack table).
+        minSdk = 30
         targetSdk = 35
         versionCode = flutter.versionCode
         versionName = flutter.versionName
@@ -30,6 +31,11 @@ android {
 
     buildTypes {
         release {
+            // On-device Gemma path needs arm64; release APKs are arm64-only
+            // (O3). Debug builds keep every ABI for emulators.
+            ndk {
+                abiFilters += listOf("arm64-v8a")
+            }
             signingConfig = signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

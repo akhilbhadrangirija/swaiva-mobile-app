@@ -55,8 +55,37 @@ Debug tokens are secrets: do not commit them, paste them in issues, or put them 
 
 ## Model file (flagship on-device path)
 
-_Filled in by milestone 4 (Gemma 4 E2B `.litertlm` download, SHA-256 check, device check)._
+Flagship phones run **Gemma 4 E2B** (`gemma-4-E2B-it.litertlm`, 2.59 GB) on the phone through `flutter_edge_ai` + `flutter_edge_ai_litertlm`.
+
+- Source: Hugging Face `litert-community/gemma-4-E2B-it-litert-lm` (public, not gated). It holds model weights only, never user data.
+- The app downloads it on request (Privacy Center → on-device AI) into app-support storage, then checks the pinned SHA-256 (`lib/core/ai/writer/gemma_model_file.dart`) and deletes it on mismatch.
+- To sideload on a test phone instead of downloading, use "Import .litertlm file" in the same screen. The file is hashed the same way.
 
 ## Running the two AI paths
 
-_Filled in by milestone 4 (flagship vs everyday phone, forcing a path for testing)._
+The writer is picked at runtime (`lib/core/ai/writer/writer_selector.dart`):
+
+| Phone | Writer | Needs |
+|---|---|---|
+| Flagship: Android 11+ (SDK 30), arm64-v8a, ≥ 7 GiB reported RAM (8 GB class), model file verified | `OnDeviceWriter` (Gemma) | the model file |
+| Everything else, or Gemma failed to load/run | `CloudWriter` (Gemini via `CloudGateway`) | Firebase config + consent for the purpose |
+
+Force a path for testing (debug or release):
+
+```bash
+flutter run --dart-define=SWAIVA_AI_PATH=cloud
+```
+
+```bash
+flutter run --dart-define=SWAIVA_AI_PATH=ondevice
+```
+
+`ondevice` still falls back to cloud if the model is missing or fails to load. If the cloud path is blocked (no consent, kill switch, not configured, payload refused by the guard) the app shows the template answer built from the facts.
+
+**Checking payloads:** debug builds print every cloud payload to logcat under the `[CloudGateway]` tag (`adb logcat | grep CloudGateway`). Release builds contain no payload logging.
+
+Release build (arm64 only, as on-device needs arm64):
+
+```bash
+flutter build apk --release --target-platform android-arm64
+```

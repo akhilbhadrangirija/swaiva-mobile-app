@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'writer/gemma_model_file.dart';
 
 enum ModelDownloadStatus {
   notDownloaded,
@@ -192,6 +193,17 @@ class LocalAiModelManager extends StateNotifier<LocalAiModelState> {
         },
       );
 
+      if (!mounted) return;
+      // Check the pinned SHA-256 before the model can be used; a mismatched
+      // file is deleted (docs/DECISIONS.md D-013).
+      if (!await GemmaModelFile().verify()) {
+        state = state.copyWith(
+          status: ModelDownloadStatus.error,
+          errorMessage:
+              'Downloaded model failed its checksum and was removed. Please try again.',
+        );
+        return;
+      }
       if (!mounted) return;
       state = state.copyWith(
         status: ModelDownloadStatus.installed,

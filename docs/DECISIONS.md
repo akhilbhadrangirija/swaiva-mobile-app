@@ -47,3 +47,26 @@ Migrations live in `lib/core/database/migrations.dart` on `PRAGMA user_version` 
 
 ## D-011 Profile names and the active profile
 `profiles.display_name` is the source of truth. The prototype's `app_settings.user_profile_name` is copied into profile 1 once (only while profile 1 still has the default name "You"); renaming in the Privacy Center writes both, so older screens that read the setting stay correct. The active profile id is persisted in `app_settings.active_profile_id` and falls back to self when missing or unknown (e.g. after a wipe). While the parent is active, the shell greeting reads "Viewing <name>'s records" so it is always clear whose data is on screen.
+
+## D-012 `device_info_plus` pinned to 12.4.0, not 13.x
+`device_info_plus` 13.x requires `win32 ^6`, but the existing `file_picker 8.3.7` requires `win32 ^5`. Upgrading `file_picker` (8 → 13) would be an unrelated major upgrade, so `device_info_plus 12.4.0` (the last version on `win32 ^5`) is used. It has everything the device check needs: `version.sdkInt`, `supportedAbis`, `physicalRamSize` (MB).
+
+## D-013 Gemma model file (O5, accepted default)
+Kept the prototype's Hugging Face URL (public, not gated; verified it redirects to the CDN without a login). Pinned size `2588147712` and SHA-256 `181938…9a63c` from the HF API. After download the file is hashed in a background isolate; a mismatch deletes it. A marker file (`<model>.sha256ok`) lets the device check confirm "verified" without re-hashing 2.5 GB at every start. The Remote Config URL override from O5 was not built (no need found); the URL is a constant.
+
+## D-014 Flagship rule (O3, accepted default)
+`sdkInt >= 30 && supportedAbis contains arm64-v8a && physicalRamSize >= 7168 MB && model verified`. Android reports usable RAM, so 8 GB phones show ~7.2–7.7 GB; 7 GiB is the threshold. Release APKs are arm64-only (`abiFilters`), so 32-bit-only phones cannot install them; debug builds keep all ABIs for emulators. `minSdk` raised 29 → 30 (litertlm requirement).
+
+## D-015 Writers, gateway and fallback
+- `FactPromptBuilder` builds one prompt for both writers; for the cloud path that prompt (with the question de-identified) is the entire payload. A test asserts both writers receive identical text.
+- `CloudGateway` order per call: availability + kill switch + consent → payload from facts / scrubbed text → `PayloadGuard` → wait in a single queue → **re-check consent** → call → `send_log`. The re-check after the queue is what stops calls queued before a switch was turned off.
+- A call is logged in `finally` once the request has been handed to the client: data left the phone even if the reply failed. A call blocked before that (consent, guard) is not logged because nothing was sent.
+- The gateway prints the payload only inside `if (kDebugMode)`; a test reads the source to ensure it stays there and that no other file logs payloads.
+- Fallback: if Gemma fails to load or generate, the selector marks on-device unavailable for the session and uses the cloud writer, still subject to consent. Cloud errors propagate so the caller can show the template answer (milestone 7).
+- Consent for the parent's profile throws `ParentAgreementRequired` unless the parent's own agreement is recorded (enforced in `ConsentRepository`, not only in the UI). Consents given to an older notice version count as not given.
+
+## D-016 Payload guard rules
+Rejects: numeric dates (same separator twice, so ranges like `3.5-10.5` pass), dates with month names, month+year, "in/since/on <year>", emails, Indian mobiles and `+cc` phone numbers, 12-digit Aadhaar-like numbers, UUIDs, runs of 8+ digits, ID keywords followed by a value (UHID, MRN, ABHA, patient ID, sample/lab no, …), "patient name" fields, honorific + capitalised name (Dr Rao), and the phone's own profile display names (generic labels like "Amma" excepted). The rejection carries the rule name only, never the matched text. Strict by design: a false positive only means the template answer is shown. Questions are de-identified first (`PiiScrubber`, date redaction, profile names → "the person", honorific names → "a doctor"). OCR text for extraction is scrubbed again and its dates replaced with `[DATE]`; the report date is detected on the phone.
+
+## D-017 Relative dates (O4, accepted default)
+`today`, `1 day ago`, `N days ago` (<14 d), `N weeks ago` (<8 w), `N months ago` (<24 mo), `N years ago`; future dates read `today`. Calendar-day based so the same report reads the same all day.

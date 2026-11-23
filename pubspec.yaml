@@ -46,8 +46,14 @@ dependencies:
 
   # Networking (Cloud Relay Client)
   dio: ^5.8.0+1
-  flutter_edge_ai: ^2.7.1
-  flutter_edge_ai_builtin_ai: ^0.4.3
+  # On-device LLM. All flutter_edge_ai packages pinned exactly to the
+  # 20 Nov 2026 release train (litertlm 1.21.0 requires edge_ai >=2.7.0 <2.8.0).
+  flutter_edge_ai: 2.7.1
+  flutter_edge_ai_builtin_ai: 0.4.3
+  flutter_edge_ai_litertlm: 1.21.0
+
+  # Device check for the AI path (flagship vs everyday phone)
+  device_info_plus: 12.4.0 # 13.x needs win32 6, conflicts with file_picker 8.3.7 (D-012)
 
   # Firebase (cloud writer path only; see docs/DECISIONS.md D-001)
   # Exact pins. No Firebase product that stores or transmits health data.
