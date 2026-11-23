@@ -54,3 +54,4 @@ ios/Runner/GoogleService-Info.plist
 lib/firebase_options.dart
 **/app_check_debug_token*
 .env*
+/dist/

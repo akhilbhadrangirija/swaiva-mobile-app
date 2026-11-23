@@ -9,6 +9,20 @@ Source-cited personal health memory. Records stay on the phone; only de-identifi
 
 > **Fictional data only.** Until the Gemini API data-use terms for the chosen tier are confirmed, do not put real reports through the app.
 
+## What this build adds
+
+- **Two profiles**: you and one parent, separate timelines, switcher on Home.
+- **Two AI paths**: Gemma 4 E2B on flagship phones, Gemini (Firebase AI Logic) on others. Same facts, prompt, citations and checks on both.
+- **Consent per purpose** (read a report, explain results, visit brief) with a one-screen notice; the parent agrees on their own profile. Privacy Center shows the switches and a log of every cloud call (counts only).
+- **Visit brief PDF** shared through the share sheet, with up to 3 checked AI questions.
+- **Encrypted database** (SQLite3MultipleCiphers) and scrubbed full-text search.
+
+Records never leave the phone. The cloud receives only a purpose, the de-identified question and facts (test, value, unit, printed range, "N months ago").
+
+## Demo
+
+On first launch choose **Explore with sample reports** (or use the empty timeline's sample button). This seeds fictional reports for you and a parent "Amma", whose fasting glucose goes 95 → 104 → 110. Switch profiles on Home and ask e.g. "What was my last fasting glucose?" or "Did any report mention fatty liver?".
+
 ## Requirements
 
 - Flutter 3.47+ / Dart 3.13+

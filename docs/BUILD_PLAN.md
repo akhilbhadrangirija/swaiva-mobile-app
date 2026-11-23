@@ -1,7 +1,7 @@
 # Swaiva — 2-day build plan (Phase 0)
 
 Source of truth: `Swaiva — Technical spec for the 2-day build.pdf` (23 Nov 2026), referred to below as **SPEC**.
-Status: Phase 0 approved 23 Nov 2026 (defaults O2–O5, P1–P5 accepted).
+Status: **all 11 milestones done** (23 Nov 2026). Phase 0 approved with defaults O2–O5, P1–P5. See "Definition of done" and "Open items" at the end.
 
 ## Progress
 
@@ -18,7 +18,7 @@ Status: Phase 0 approved 23 Nov 2026 (defaults O2–O5, P1–P5 accepted).
 | 8 | FTS5 `report_text`, router | done | 330 | Migration v3: `report_text(report_id, profile_id, body)` FTS5; prototype `ocr_fts` rows scrubbed into it, then dropped. Every save path writes scrubbed text (DAO scrubs). `AskRouter`: value questions → SQL tools, open questions → FTS → facts of matching reports → same write-and-check. |
 | 9 | Visit brief PDF + share | done | 336 | Brief stays an SQL template (+ profile name); "Suggest doctor questions with AI" adds ≤3 checked, cited questions (Gemma on flagship; Gemini only with visit_brief consent); PDF shared via share_plus 12.0.2. Prototype's simulated "Cloud AI" buttons removed (D-025). |
 | 10 | Demo data | done | 346 | `DemoSeed`: fictional labs only; You: glucose 88/91/86, vitamin D low→ok, cholesterol; Parent "Amma": fasting glucose 95 → 104 → 110, HbA1c rising, fatty liver note, metformin. Dates relative to today; one-page PDFs in the vault; report text indexed. |
-| 11 | Tests, release builds | next | | |
+| 11 | Tests, release builds | done | 353 | DoD test file; release APK `flutter build apk --release --target-platform android-arm64` → 88.8 MB (`dist/swaiva-release-arm64.apk`); no payload log string in release code. Not installed on phones (none here). |
 
 **Build machine note:** the disk had ~2.3 GB free during milestone 1 1.4 GB after milestone 2, and dropped to 541 MB during the milestone 4 APK build (cleared `build/` after each build), and the first Gradle build failed with "No space left on device". Release builds and the 2.58 GB Gemma file need more room.
 
@@ -244,3 +244,28 @@ Smaller product calls (defaults I'll use unless you say otherwise):
 - **P3.** On-device extraction stays as it is (saves, then review). Cloud extraction and manual entry show rows in the review screen **before** saving, per SPEC flow 1.
 - **P4.** The unused `CloudRelayClient` stays in the tree (its test keeps passing) but nothing in `lib/` may call it; architecture test enforces this.
 - **P5.** Parent consent: the notice for profile 2 shows "Please hand the phone to <parent name>" and an "I agree" button labelled for the parent; the consent row is written for profile 2 only. Self and parent consents are fully independent.
+
+
+---
+
+## Definition of done (verified 23 Nov 2026)
+
+Commands: `flutter analyze` → *No issues found*; `flutter test` → **353 passed, 0 failed** (baseline 160); `flutter build apk --release --target-platform android-arm64` → built, 88.8 MB.
+
+| Done when | Evidence |
+|---|---|
+| Same question gets a cited, correct answer on both phones | `test/dod/definition_of_done_test.dart` "DoD 1" (Gemma and Gemini paths give identical cited text on demo data); `test/unit/ai/grounding_test.dart` "DoD: same question, same cited answer on both phones" (identical prompt to both writers). Writers are fakes: Gemma never ran on a phone and Gemini was never called (no Firebase project/devices here). |
+| Turning a switch off stops cloud calls, and the log shows each call | "DoD 2"; `cloud_gateway_test.dart` "turning a switch off drops a call that is already queued"; `consent_privacy_center_test.dart` (switch off → new row, log lists calls with counts only). |
+| Parent's data never appears in the user's answers | "DoD 3" (8 questions on demo data, none show 95/104/110, the parent's lab or report text); `profile_isolation_test.dart` (every DAO, FTS, QA tools, visit brief); `ask_router_and_fts_test.dart`; `doctor_questions_test.dart`. |
+| No absolute date, name or ID in any payload sent to Gemini | "DoD 4": 20+ real payloads across explain, visit_brief and read_report for both profiles, with identifiers planted in questions and OCR text; every payload passes `PayloadGuard` and contains no profile name, phone, document id, report date (3 formats) or any 20xx year. Debug builds print payloads (`adb logcat \| grep CloudGateway`); release has none (string absent from `libapp.so`). |
+| All existing tests still pass | All 28 prototype test files still run and pass (DoD 5 checks they exist). Changes to them: added `profileId: 1` arguments, and `local_llm_service_test` now creates the documents its FTS rows belong to (D-009). |
+
+## Open items
+
+1. **Firebase project and App Check debug token** — create the project, add `android/app/google-services.json`, enable AI Logic + App Check, register the debug token (README). Until then the cloud path reports "not configured" and answers use Gemma or the template.
+2. **Gemini data-use terms (O2)** — confirm the tier before any real report; the Privacy Center shows a fictional-data banner (`kFictionalDataOnly`).
+3. **Device testing** — install `dist/swaiva-release-arm64.apk` on one flagship (8 GB+, Android 11+) and one everyday phone; download Gemma from Privacy Center on the flagship. Gemma via LiteRT-LM and the real Gemini call are untested on hardware.
+4. **Leftover non-arm64 libraries in the release APK** — `armeabi-v7a`/`x86_64` copies of three plugin libraries (`libdartjni`, `libdatastore_shared_counter`, `libmlkit_google_ocr_pipeline`) are still packaged, so a 32-bit-only phone could install and then crash. Fix (not applied; could not rebuild for lack of disk space): in `android/app/build.gradle.kts` add `packaging { jniLibs { excludes += listOf("lib/armeabi-v7a/**", "lib/x86_64/**", "lib/x86/**") } }` scoped to release, or ship an app bundle.
+5. **Release signing** — release still uses the debug signing config inherited from the prototype.
+6. **Disk space** — about 1 GB free on this Mac; release builds need ~1.5 GB.
+7. **Optional items not built** — WhatsApp share-in exists from the prototype and was only wired to the new import flow; reminders were not built (spec: drop first).
