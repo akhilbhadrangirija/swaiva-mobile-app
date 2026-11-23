@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -550,7 +551,8 @@ class _PrivacyVaultCenterScreenState
               children: [
                 FilledButton.icon(
                   onPressed: () {
-                    modelNotifier.startDownload(allowCellular: false, simulateForTest: true);
+                    // Real download; checked against the pinned SHA-256.
+                    modelNotifier.startDownload(allowCellular: false);
                   },
                   icon: const Icon(Icons.download_rounded, size: 14),
                   label: const Text('Download Gemma 4 (2.58 GB)'),
@@ -562,6 +564,26 @@ class _PrivacyVaultCenterScreenState
                       fontFamily: AppTypography.fontSans,
                       fontSize: 10,
                       fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                TextButton(
+                  onPressed: () async {
+                    final picked = await FilePicker.platform.pickFiles(
+                      type: FileType.any,
+                    );
+                    final path = picked?.files.single.path;
+                    if (path != null) {
+                      await modelNotifier.importLocalModelFile(File(path));
+                    }
+                  },
+                  child: const Text(
+                    'Import .litertlm file',
+                    style: TextStyle(
+                      fontFamily: AppTypography.fontSans,
+                      fontSize: 10,
+                      color: AppColors.blue,
                     ),
                   ),
                 ),

@@ -251,6 +251,16 @@ class LocalAiModelManager extends StateNotifier<LocalAiModelState> {
 
       await sourceFile.copy(targetFile.path);
 
+      // Same pinned SHA-256 check as a download (D-013).
+      if (!await GemmaModelFile().verify()) {
+        state = state.copyWith(
+          status: ModelDownloadStatus.error,
+          errorMessage:
+              'This file is not the expected Gemma 4 E2B model and was removed.',
+        );
+        return false;
+      }
+
       final isSim = targetFile.lengthSync() < 1024 * 1024;
       state = state.copyWith(
         status: ModelDownloadStatus.installed,
