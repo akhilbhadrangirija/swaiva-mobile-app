@@ -6,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../../app/config/app_constants.dart';
+import '../security/pii_scrubber.dart';
 import 'db_encryption.dart';
 import 'migrations.dart';
 import 'models/chat_message_entry.dart';
@@ -179,14 +180,8 @@ class AppDatabase {
       );
     ''');
 
-    // 3.6 OCR full-text search index (FTS5). Scoped through documents.
-    db.execute('''
-      CREATE VIRTUAL TABLE IF NOT EXISTS ocr_fts USING fts5(
-        doc_id,
-        page_num,
-        raw_text
-      );
-    ''');
+    // 3.6 The prototype's ocr_fts (unscrubbed) is replaced by report_text in
+    // migration v3; it is no longer created here.
 
     // 3.7 chat_messages table (Multi-turn conversational Q&A)
     db.execute('''
@@ -489,55 +484,92 @@ class AppDatabase {
     );
     stmt.execute([id, profileId]);
     stmt.close();
-    try {
-      final ftsStmt = _db.prepare('DELETE FROM ocr_fts WHERE doc_id = ?');
-      ftsStmt.execute([id]);
-      ftsStmt.close();
-    } catch (_) {}
+    _db.execute(
+      'DELETE FROM report_text WHERE report_id = ? AND profile_id = ?',
+      [id, profileId],
+    );
   }
 
   // ---------------------------------------------------------------------------
-  // OCR Full-Text Search (FTS5) DAO
+  // report_text (FTS5) DAO: scrubbed report text for open questions
   // ---------------------------------------------------------------------------
 
+  static const Set<String> _stopWords = {
+    'the', 'and', 'for', 'are', 'was', 'were', 'what', 'when', 'where',
+    'which', 'who', 'why', 'how', 'did', 'does', 'have', 'has', 'had',
+    'my', 'me', 'about', 'any', 'can', 'you', 'your', 'tell', 'show',
+    'from', 'with', 'this', 'that', 'there', 'their', 'they', 'say',
+    'said', 'all', 'is', 'in', 'of', 'to', 'it', 'on', 'a', 'an',
+  };
+
+  /// Indexes a report's text. The body is scrubbed here on every write, so
+  /// no caller can index names or IDs by mistake.
+  void insertReportText({
+    required String reportId,
+    required String body,
+    required int profileId,
+  }) {
+    final scrubbed = PiiScrubber.scrubRawText(body);
+    if (scrubbed.trim().isEmpty) return;
+    _assertDocsOwned([reportId], profileId);
+    _db.execute(
+      'INSERT INTO report_text (report_id, profile_id, body) VALUES (?, ?, ?)',
+      [reportId, profileId, scrubbed],
+    );
+  }
+
+  /// Full-text search over one profile's reports, best match first. Free
+  /// text is turned into an OR of keyword prefixes.
+  List<({String reportId, String body})> searchReportText(
+    String query, {
+    required int profileId,
+    int limit = 5,
+  }) {
+    final words = RegExp(r'[A-Za-z0-9]+')
+        .allMatches(query.toLowerCase())
+        .map((m) => m.group(0)!)
+        .where((w) => w.length >= 2 && !_stopWords.contains(w))
+        .toSet();
+    if (words.isEmpty) return const [];
+    final match = words.map((w) => '"$w"*').join(' OR ');
+    try {
+      final rows = _db.select(
+        'SELECT report_id, body FROM report_text '
+        'WHERE report_text MATCH ? AND profile_id = ? '
+        'ORDER BY rank LIMIT ?',
+        [match, profileId, limit],
+      );
+      return rows
+          .map((r) => (
+                reportId: r['report_id'] as String,
+                body: r['body'] as String,
+              ))
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// Prototype name kept for existing callers; writes to `report_text`.
   void insertOcrFts({
     required String docId,
     required int pageNum,
     required String rawText,
     required int profileId,
-  }) {
-    if (rawText.trim().isEmpty) return;
-    _assertDocsOwned([docId], profileId);
-    try {
-      final stmt = _db.prepare('''
-        INSERT INTO ocr_fts (doc_id, page_num, raw_text)
-        VALUES (?, ?, ?)
-      ''');
-      stmt.execute([docId, pageNum, rawText]);
-      stmt.close();
-    } catch (_) {}
-  }
+  }) => insertReportText(reportId: docId, body: rawText, profileId: profileId);
 
+  /// Prototype name kept for existing callers; reads `report_text` in the
+  /// prototype's row shape.
   List<Map<String, dynamic>> searchOcrFts(
     String query, {
     required int profileId,
-  }) {
-    final sanitized = query.replaceAll(RegExp(r'["*^]'), ' ').trim();
-    if (sanitized.isEmpty) return [];
-    try {
-      final stmt = _db.prepare('''
-        SELECT f.doc_id, f.page_num, f.raw_text
-        FROM ocr_fts f
-        JOIN documents d ON d.id = f.doc_id
-        WHERE ocr_fts MATCH ? AND d.profile_id = ?
-      ''');
-      final rows = stmt.select([sanitized, profileId]);
-      stmt.close();
-      return rows.map((r) => Map<String, dynamic>.from(r)).toList();
-    } catch (_) {
-      return [];
-    }
-  }
+  }) => searchReportText(query, profileId: profileId, limit: 20)
+      .map((r) => <String, dynamic>{
+            'doc_id': r.reportId,
+            'page_num': 1,
+            'raw_text': r.body,
+          })
+      .toList();
 
   // ---------------------------------------------------------------------------
   // Observations DAO
@@ -961,9 +993,7 @@ class AppDatabase {
       _db.execute('DELETE FROM consents;');
       Migrator.createConsentTriggers(_db);
       _db.execute('DELETE FROM profiles WHERE id <> ${ProfileIds.self};');
-      try {
-        _db.execute('DELETE FROM ocr_fts;');
-      } catch (_) {}
+      _db.execute('DELETE FROM report_text;');
       _db.execute('COMMIT;');
     } catch (e) {
       _db.execute('ROLLBACK;');

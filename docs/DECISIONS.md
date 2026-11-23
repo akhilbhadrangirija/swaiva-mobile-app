@@ -102,3 +102,9 @@ This means everyday phones no longer run the prototype's regex extractor on impo
 - Citations are swapped on the phone to "<report title>, <d MMM yyyy>"; the writer never sees titles or dates.
 - `GroundedQaService` takes the answerer as an optional dependency; the app provider always passes it. Existing tests that construct the service without it keep the prototype's path.
 - Ask shows the `explain` notice before the first question on everyday phones, only when the cloud is configured and enabled; declining still answers (template).
+
+## D-023 report_text and the router
+- `report_text` is FTS5 with `report_id` and `profile_id` UNINDEXED; every query adds `profile_id = ?` and orders by `rank` (bm25). Free text becomes an OR of keyword prefixes with stop words removed.
+- `insertReportText` scrubs the body itself, so every save path (on-device extraction, cloud/manual review, migration) indexes scrubbed text only. The prototype's `insertOcrFts` / `searchOcrFts` names remain as thin wrappers so existing callers and tests keep working.
+- `AskRouter` is a plain rule set: a known test name or value words (last, latest, trend, changed, compare, vs, history, values, out of range, …) → SQL tools; everything else → FTS. A value question that no SQL tool can answer also falls through to FTS.
+- Open questions answer from the **test results** of the matching reports. The report text itself is never sent to a writer: the cloud receives facts only. If matching reports have no results, the app lists the report titles locally without calling any writer.

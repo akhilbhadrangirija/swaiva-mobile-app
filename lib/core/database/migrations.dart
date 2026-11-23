@@ -1,5 +1,7 @@
 import 'package:sqlite3/sqlite3.dart';
 
+import '../security/pii_scrubber.dart';
+
 /// Versioned schema migrations on `PRAGMA user_version`.
 ///
 /// Version 0 is the prototype schema (created with `CREATE TABLE IF NOT
@@ -26,6 +28,7 @@ class Migrator {
   static final List<void Function(Database db, int now)> _steps = [
     _v1ProfilesConsentsSendLog,
     _v2ProfileIdColumns,
+    _v3ReportTextFts,
   ];
 
   static int get latestVersion => _steps.length;
@@ -179,6 +182,42 @@ class Migrator {
       'CREATE INDEX IF NOT EXISTS idx_chat_profile_session '
       'ON chat_messages(profile_id, session_id, created_at ASC);',
     );
+  }
+
+  // ---------------------------------------------------------------------------
+  // v3: report_text (FTS5) with scrubbed text, replacing unscrubbed ocr_fts
+  // ---------------------------------------------------------------------------
+  static void _v3ReportTextFts(Database db, int now) {
+    db.execute('''
+      CREATE VIRTUAL TABLE IF NOT EXISTS report_text USING fts5(
+        report_id UNINDEXED,
+        profile_id UNINDEXED,
+        body
+      );
+    ''');
+    final hasOld = db
+        .select("SELECT 1 FROM sqlite_master WHERE name = 'ocr_fts'")
+        .isNotEmpty;
+    if (!hasOld) return;
+    // The prototype indexed raw OCR text. Each row is scrubbed in Dart and
+    // takes the profile of its document; rows without a document are dropped.
+    final rows = db.select('''
+      SELECT f.doc_id AS doc_id, f.raw_text AS raw_text, d.profile_id AS profile_id
+      FROM ocr_fts f JOIN documents d ON d.id = f.doc_id
+    ''');
+    final insert = db.prepare(
+      'INSERT INTO report_text (report_id, profile_id, body) VALUES (?, ?, ?)',
+    );
+    try {
+      for (final r in rows) {
+        final body = PiiScrubber.scrubRawText((r['raw_text'] as String?) ?? '');
+        if (body.trim().isEmpty) continue;
+        insert.execute([r['doc_id'], r['profile_id'], body]);
+      }
+    } finally {
+      insert.close();
+    }
+    db.execute('DROP TABLE ocr_fts;');
   }
 
   static bool _hasColumn(Database db, String table, String column) => db

@@ -49,7 +49,7 @@ void _createPrototypeV0(Database db) {
     INSERT INTO medications VALUES ('m1','d2','Metformin','Metformin','500mg','BD',30,1765000000000,1,'[0,0,1,1]',0.9,0);
     INSERT INTO clinical_events VALUES ('e1','d2','FINDING','Prediabetes noted',1765000000000,1,'[0,0,1,1]',0.8);
     INSERT INTO cloud_consent_logs VALUES ('c1',1765000000000,'gemini','trend','[]','abc','APPROVED_ONCE');
-    INSERT INTO ocr_fts VALUES ('d2','1','Fasting Glucose 110 mg/dL');
+    INSERT INTO ocr_fts VALUES ('d2','1','Fasting Glucose 110 mg/dL. Call 9876543210');
     INSERT INTO chat_messages VALUES ('cm1','default_session','user','last glucose?',NULL,NULL,NULL,1765000000000,NULL,0);
     INSERT INTO app_settings VALUES ('has_completed_onboarding','true');
   ''');
@@ -71,7 +71,7 @@ void main() {
 
     test('reaches the latest version', () {
       expect(Migrator.currentVersion(raw), Migrator.latestVersion);
-      expect(Migrator.latestVersion, 2);
+      expect(Migrator.latestVersion, 3);
     });
 
     test('creates profile 1 (self) and the new tables', () {
@@ -113,8 +113,8 @@ void main() {
           db.getObservationsByCanonicalCode('GLUCOSE_FASTING', profileId: 1);
       expect(glucose.single.valueNumeric, 110);
       expect(glucose.single.isUserVerified, isTrue);
-      expect(db.searchOcrFts('Glucose', profileId: 1), hasLength(1));
-      expect(db.searchOcrFts('Glucose', profileId: 2), isEmpty);
+      expect(db.searchReportText('Glucose', profileId: 1), hasLength(1));
+      expect(db.searchReportText('Glucose', profileId: 2), isEmpty);
       expect(db.getChatMessages(profileId: 1), hasLength(1));
       expect(db.getSetting('has_completed_onboarding'), 'true');
     });
@@ -125,6 +125,21 @@ void main() {
       AppDatabase.prepareSchema(raw);
       expect(raw.select('SELECT count(*) c FROM documents').first['c'], before);
       expect(db.getProfiles(), hasLength(1));
+    });
+
+    test('v3 moves ocr_fts into scrubbed report_text and drops ocr_fts', () {
+      final tables = raw
+          .select("SELECT name FROM sqlite_master")
+          .map((r) => r['name'])
+          .toSet();
+      expect(tables.contains('ocr_fts'), isFalse);
+      expect(tables.contains('report_text'), isTrue);
+      final row = raw.select('SELECT * FROM report_text').single;
+      expect(row['report_id'], 'd2');
+      expect(row['profile_id'], 1);
+      expect(row['body'], contains('Fasting Glucose 110'));
+      expect(row['body'], isNot(contains('9876543210')),
+          reason: 'prototype text is scrubbed during migration');
     });
 
     test('profile_id column has NOT NULL default 1 on every scoped table', () {

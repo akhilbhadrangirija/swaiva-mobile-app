@@ -15,8 +15,8 @@ Status: Phase 0 approved 23 Nov 2026 (defaults O2–O5, P1–P5 accepted).
 | 5 | Consent notice, Privacy Center | done | 286 | One-screen notice per purpose (data sent, purpose, provider, how to turn off); parent variant: hand-over + "<name>: I agree"; Privacy Center: 3 switches per active profile, cloud status, fictional-data banner, send log (counts only). Real Gemma download + import fixed (was simulated). |
 | 6 | Cloud extraction + manual entry | done | 302 | Everyday phones: read_report on → scrubbed, date-free OCR text to Gemini with JSON schema → rows shown in `DraftReviewScreen` before saving; off → manual entry. Flagships keep on-device extraction (D-020). Values not printed in the text are dropped. |
 | 7 | Fact ids, citation swap, number check | done | 322 | `GroundedAnswerer` shared by both writers: facts with ids (+ Dart-computed changes) → writer → number check / known ids / ≥1 citation → swap ids for report name + date, else template answer. Wired into Ask value questions; explain notice before first cloud answer. Test proves same cited answer on both paths. |
-| 8 | FTS5 `report_text`, router | next | | |
-| 9 | Visit brief PDF + share | | | |
+| 8 | FTS5 `report_text`, router | done | 330 | Migration v3: `report_text(report_id, profile_id, body)` FTS5; prototype `ocr_fts` rows scrubbed into it, then dropped. Every save path writes scrubbed text (DAO scrubs). `AskRouter`: value questions → SQL tools, open questions → FTS → facts of matching reports → same write-and-check. |
+| 9 | Visit brief PDF + share | next | | |
 | 10 | Demo data | | | |
 | 11 | Tests, release builds | | | |
 

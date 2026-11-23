@@ -12,6 +12,7 @@ import '../../../core/ai/grounding/fact_builder.dart';
 import '../../../core/ai/grounding/fact_prompt_builder.dart';
 import '../../../core/ai/grounding/grounded_answerer.dart';
 import '../../../core/database/models/consent_record.dart';
+import 'ask_router.dart';
 
 class CitedFact {
   final String statement;
@@ -116,6 +117,61 @@ class GroundedQaService {
     LocalLlmService? localLlmService,
   }) : localLlmService = localLlmService ?? LocalLlmService();
 
+  /// Open question: search this profile's scrubbed report text (FTS5),
+  /// then answer from the test results of the matching reports.
+  Future<GroundedQaResponse> _answerOpenQuestion(String query) async {
+    final hits = db.searchReportText(query, profileId: profileId, limit: 3);
+    final observations = <ObservationEntry>[
+      for (final h in hits)
+        ...db.getObservationsForDocument(h.reportId, profileId: profileId),
+    ];
+    if (observations.isEmpty) {
+      final titles = hits
+          .map((h) => db.getDocumentById(h.reportId, profileId: profileId)?.title)
+          .whereType<String>()
+          .toList();
+      return GroundedQaResponse(
+        sourceFacts: const [],
+        educationalExplanation: titles.isEmpty
+            ? "None of this profile's reports mention that."
+            : 'These reports mention it: ${titles.join(', ')}. They have no '
+                  'test results to explain.',
+        engineUsed: AiInferenceEngine.deterministicEngine,
+      );
+    }
+    final g = await _groundedAnswer(query, observations);
+    return GroundedQaResponse(
+      sourceFacts: observations.map(_citedFact).whereType<CitedFact>().toList(),
+      educationalExplanation: g.text,
+      engineUsed: g.engine,
+    );
+  }
+
+  CitedFact? _citedFact(ObservationEntry o) {
+    final doc = db.getDocumentById(o.docId, profileId: profileId);
+    if (doc == null) return null;
+    final date = DateTime.fromMillisecondsSinceEpoch(o.observedAt)
+        .toString()
+        .split(' ')[0];
+    final unit = o.unit == null ? '' : ' ${o.unit}';
+    return CitedFact(
+      statement: '${o.rawTestName}: ${o.valueText}$unit (${doc.title}, $date)',
+      observationId: o.id,
+      documentId: o.docId,
+      pageNum: o.pageNum,
+      boundingBox: o.boundingBox,
+    );
+  }
+
+  GroundedQaStreamEvent _doneEvent(GroundedQaResponse r) => GroundedQaStreamEvent(
+    sourceFacts: r.sourceFacts,
+    calculatedTrend: r.calculatedTrend,
+    textChunk: r.educationalExplanation,
+    accumulatedText: r.educationalExplanation,
+    isDone: true,
+    engineUsed: r.engineUsed,
+  );
+
   /// Facts from SQL/FTS rows -> writer -> checks -> citation swap, or the
   /// template answer.
   Future<GroundedAnswer> _groundedAnswer(
@@ -217,6 +273,11 @@ class GroundedQaService {
 
     // Step 2: Deterministic Value Question Tool Calling (Layer A)
     // For queries like "How has my sugar changed across my last 3 reports?", "Which results outside range?"
+    // Rule-based router: open questions go to report_text full-text search.
+    if (answerer != null && AskRouter(dictionary).route(query) == AskRoute.fts) {
+      return _answerOpenQuestion(query);
+    }
+
     final toolDispatcher = QaToolDispatcher(
       db: db,
       dictionary: dictionary,
@@ -277,6 +338,9 @@ class GroundedQaService {
         engineUsed: engine,
       );
     }
+
+    // A value question no SQL tool could answer: try the report text.
+    if (answerer != null) return _answerOpenQuestion(query);
 
     // Step 3: Hybrid Retrieval - Determine targeted canonical code from query
     final canonicalCode = dictionary.matchCanonicalCode(query);
@@ -561,6 +625,11 @@ class GroundedQaService {
     }
 
     // Step 2: Deterministic Value Question Tool Calling
+    if (answerer != null && AskRouter(dictionary).route(query) == AskRoute.fts) {
+      yield _doneEvent(await _answerOpenQuestion(query));
+      return;
+    }
+
     final toolDispatcher = QaToolDispatcher(
       db: db,
       dictionary: dictionary,
@@ -643,6 +712,11 @@ class GroundedQaService {
         isDone: true,
         engineUsed: engine,
       );
+      return;
+    }
+
+    if (answerer != null) {
+      yield _doneEvent(await _answerOpenQuestion(query));
       return;
     }
 
