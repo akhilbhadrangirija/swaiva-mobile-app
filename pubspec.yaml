@@ -49,6 +49,13 @@ dependencies:
   flutter_edge_ai: ^2.7.1
   flutter_edge_ai_builtin_ai: ^0.4.3
 
+  # Firebase (cloud writer path only; see docs/DECISIONS.md D-001)
+  # Exact pins. No Firebase product that stores or transmits health data.
+  firebase_core: 5.2.0
+  firebase_ai: 5.2.0
+  firebase_app_check: 0.5.2
+  firebase_remote_config: 7.1.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

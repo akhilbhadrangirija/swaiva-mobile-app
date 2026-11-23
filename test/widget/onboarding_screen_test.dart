@@ -113,7 +113,7 @@ void main() {
 
       await tester.runAsync(() async {
         await tester.tap(find.text('Explore with Sample Reports'));
-        await Future.delayed(const Duration(milliseconds: 150));
+        await Future<void>.delayed(const Duration(milliseconds: 150));
       });
       await tester.pump();
 

@@ -3,6 +3,13 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Firebase config is never committed. Without google-services.json the app
+// still builds and runs; the cloud path reports "not configured" and every
+// answer uses the on-device writer or the template answer.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 android {
     namespace = "com.swaiva.swaiva_app"
     compileSdk = 37
