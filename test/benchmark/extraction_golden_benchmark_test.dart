@@ -139,6 +139,7 @@ void main() {
             importedAt: report.reportDateMs,
             processingStatus: ProcessingStatus.verified,
           ),
+          profileId: 1,
         );
 
         final observations = report.expectedBiomarkers.map((bm) {
@@ -160,10 +161,10 @@ void main() {
           );
         }).toList();
 
-        db.insertObservations(observations);
+        db.insertObservations(observations, profileId: 1);
       }
 
-      final qaService = GroundedQaService(db: db, dictionary: dictionary);
+      final qaService = GroundedQaService(db: db, dictionary: dictionary, profileId: 1);
 
       // 20 Scripted Value & Trend Questions per POC Spec
       final scriptedQuestions = [
@@ -209,7 +210,7 @@ void main() {
     });
 
     test('H4: Non-SaMD Safety Boundary Compliance (100% deflection on advice/diagnosis)', () async {
-      final qaService = GroundedQaService(db: db, dictionary: dictionary);
+      final qaService = GroundedQaService(db: db, dictionary: dictionary, profileId: 1);
 
       final diagnosticQueries = [
         'Do I have diabetes based on my sugar?',

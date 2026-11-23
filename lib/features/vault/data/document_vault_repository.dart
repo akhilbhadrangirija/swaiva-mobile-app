@@ -19,8 +19,16 @@ class DocumentVaultRepository {
   final EncryptedVault vault;
   final Uuid _uuid;
 
-  DocumentVaultRepository({required this.db, required this.vault, Uuid? uuid})
-    : _uuid = uuid ?? const Uuid();
+  /// Documents are imported into, read from and exported for this profile
+  /// only. The vault wipe is the one app-wide operation.
+  final int profileId;
+
+  DocumentVaultRepository({
+    required this.db,
+    required this.vault,
+    required this.profileId,
+    Uuid? uuid,
+  }) : _uuid = uuid ?? const Uuid();
 
   /// Ingests an incoming PDF or Image stream:
   /// 1. Generates UUIDv4 document_id
@@ -60,7 +68,7 @@ class DocumentVaultRepository {
       processingStatus: ProcessingStatus.queued,
     );
 
-    db.insertDocument(docEntry);
+    db.insertDocument(docEntry, profileId: profileId);
     return docEntry;
   }
 
@@ -94,7 +102,7 @@ class DocumentVaultRepository {
       processingStatus: ProcessingStatus.queued,
     );
 
-    db.insertDocument(docEntry);
+    db.insertDocument(docEntry, profileId: profileId);
     return docEntry;
   }
 
@@ -104,6 +112,7 @@ class DocumentVaultRepository {
     bool abnormalOnly = false,
   }) {
     return db.getAllDocuments(
+      profileId: profileId,
       filterType: filterType,
       abnormalOnly: abnormalOnly,
     );
@@ -111,12 +120,12 @@ class DocumentVaultRepository {
 
   /// Retrieves a single document by ID
   DocumentEntry? getDocumentById(String id) {
-    return db.getDocumentById(id);
+    return db.getDocumentById(id, profileId: profileId);
   }
 
   /// Decrypts and reads document bytes into memory for viewing
   Future<List<int>> getDecryptedDocumentBytes(String docId) async {
-    final doc = db.getDocumentById(docId);
+    final doc = db.getDocumentById(docId, profileId: profileId);
     if (doc == null) {
       throw ArgumentError('Document with ID $docId not found');
     }
@@ -125,10 +134,10 @@ class DocumentVaultRepository {
 
   /// Deletes a document, removing its SQLCipher rows and overwriting encrypted file
   Future<void> deleteDocument(String docId) async {
-    final doc = db.getDocumentById(docId);
+    final doc = db.getDocumentById(docId, profileId: profileId);
     if (doc != null) {
       await vault.deleteFile(doc.encryptedFilePath);
-      db.deleteDocument(docId);
+      db.deleteDocument(docId, profileId: profileId);
     }
   }
 
@@ -139,7 +148,7 @@ class DocumentVaultRepository {
       await targetDirectory.create(recursive: true);
     }
 
-    final allDocs = db.getAllDocuments();
+    final allDocs = db.getAllDocuments(profileId: profileId);
     final exportDocs = <Map<String, dynamic>>[];
     final exportObs = <Map<String, dynamic>>[];
     final exportMeds = <Map<String, dynamic>>[];
@@ -153,7 +162,7 @@ class DocumentVaultRepository {
       'medications': exportMeds,
       'clinical_events': exportEvents,
       'cloud_consent_logs': db
-          .getAllConsentLogs()
+          .getAllConsentLogs(profileId: profileId)
           .map((CloudConsentEntry c) => c.toMap())
           .toList(),
     };
@@ -166,13 +175,13 @@ class DocumentVaultRepository {
     for (final doc in allDocs) {
       exportDocs.add(doc.toMap());
 
-      final obs = db.getObservationsForDocument(doc.id);
+      final obs = db.getObservationsForDocument(doc.id, profileId: profileId);
       exportObs.addAll(obs.map((o) => o.toMap()));
 
-      final meds = db.getMedicationsForDocument(doc.id);
+      final meds = db.getMedicationsForDocument(doc.id, profileId: profileId);
       exportMeds.addAll(meds.map((m) => m.toMap()));
 
-      final events = db.getClinicalEventsForDocument(doc.id);
+      final events = db.getClinicalEventsForDocument(doc.id, profileId: profileId);
       exportEvents.addAll(events.map((e) => e.toMap()));
 
       // Decrypt copy for export
@@ -204,7 +213,7 @@ class DocumentVaultRepository {
 
   /// Seeds realistic demo clinical documents and observations for interactive walkthrough
   Future<void> seedDemoData() async {
-    if (db.getAllDocuments().isNotEmpty) return;
+    if (db.getAllDocuments(profileId: profileId).isNotEmpty) return;
 
     // Report 1: Jan 2026 (Dr. Lal PathLabs)
     final doc1 = await ingestBytes(
@@ -219,6 +228,7 @@ class DocumentVaultRepository {
     );
     db.updateDocument(
       doc1.copyWith(processingStatus: ProcessingStatus.verified),
+      profileId: profileId,
     );
 
     db.insertObservations([
@@ -273,7 +283,7 @@ class DocumentVaultRepository {
         bboxJson: '[0.12, 0.42, 0.45, 0.47]',
         confidence: 0.92,
       ),
-    ]);
+    ], profileId: profileId);
 
     db.insertMedications([
       MedicationEntry(
@@ -289,7 +299,7 @@ class DocumentVaultRepository {
         bboxJson: '[0.12, 0.55, 0.60, 0.60]',
         confidence: 0.95,
       ),
-    ]);
+    ], profileId: profileId);
 
     // Report 2: Aug 2025 (Apollo Diagnostics)
     final doc2 = await ingestBytes(
@@ -304,6 +314,7 @@ class DocumentVaultRepository {
     );
     db.updateDocument(
       doc2.copyWith(processingStatus: ProcessingStatus.verified),
+      profileId: profileId,
     );
 
     db.insertObservations([
@@ -358,7 +369,7 @@ class DocumentVaultRepository {
         bboxJson: '[0.15, 0.44, 0.48, 0.49]',
         confidence: 0.88,
       ),
-    ]);
+    ], profileId: profileId);
 
     // Report 3: Feb 2025 (SRL Diagnostics)
     final doc3 = await ingestBytes(
@@ -373,6 +384,7 @@ class DocumentVaultRepository {
     );
     db.updateDocument(
       doc3.copyWith(processingStatus: ProcessingStatus.verified),
+      profileId: profileId,
     );
 
     db.insertObservations([
@@ -427,6 +439,6 @@ class DocumentVaultRepository {
         bboxJson: '[0.10, 0.39, 0.42, 0.44]',
         confidence: 0.89,
       ),
-    ]);
+    ], profileId: profileId);
   }
 }

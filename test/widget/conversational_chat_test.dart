@@ -36,7 +36,7 @@ void main() {
       importedAt: 1770000000000,
       processingStatus: ProcessingStatus.verified,
     );
-    testDb.insertDocument(doc);
+    testDb.insertDocument(doc, profileId: 1);
 
     final obs = ObservationEntry(
       id: 'obs-test-1',
@@ -56,7 +56,7 @@ void main() {
       confidence: 0.95,
       isUserVerified: true,
     );
-    testDb.insertObservations([obs]);
+    testDb.insertObservations([obs], profileId: 1);
   });
 
   tearDown(() {

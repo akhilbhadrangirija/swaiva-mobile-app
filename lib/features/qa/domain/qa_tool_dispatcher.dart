@@ -31,9 +31,13 @@ class QaToolDispatcher {
   final AppDatabase db;
   final BiomarkerDictionary dictionary;
 
+  /// Every tool reads only this profile's records.
+  final int profileId;
+
   QaToolDispatcher({
     required this.db,
     required this.dictionary,
+    required this.profileId,
   });
 
   /// Evaluates query intent and executes a deterministic tool if matched.
@@ -73,7 +77,7 @@ class QaToolDispatcher {
     required String originalQuery,
   }) {
     // Fetch all observations for canonical code ordered by observed_at ASC
-    final allObs = db.getObservationsByCanonicalCode(canonicalCode);
+    final allObs = db.getObservationsByCanonicalCode(canonicalCode, profileId: profileId);
 
     if (allObs.isEmpty) {
       final def = dictionary.getDefinition(canonicalCode);
@@ -110,7 +114,7 @@ class QaToolDispatcher {
     final factLines = <String>[];
 
     for (final obs in targetedObs) {
-      final doc = db.getDocumentById(obs.docId);
+      final doc = db.getDocumentById(obs.docId, profileId: profileId);
       final provider = doc?.providerName != null ? ' (${doc!.providerName})' : '';
       final dateStr = DateTime.fromMillisecondsSinceEpoch(obs.observedAt)
           .toString()
@@ -174,7 +178,7 @@ class QaToolDispatcher {
   // Tool 2: get_out_of_range_tests(limit)
   // ---------------------------------------------------------------------------
   QaToolResult _executeGetOutOfRangeTests({int limit = 15}) {
-    final abnormals = db.getAbnormalObservations(limit: limit);
+    final abnormals = db.getAbnormalObservations(profileId: profileId, limit: limit);
 
     if (abnormals.isEmpty) {
       return const QaToolResult(
@@ -191,7 +195,7 @@ class QaToolDispatcher {
     final lines = <String>[];
 
     for (final obs in abnormals) {
-      final doc = db.getDocumentById(obs.docId);
+      final doc = db.getDocumentById(obs.docId, profileId: profileId);
       final provider = doc?.providerName != null ? ' (${doc!.providerName})' : '';
       final dateStr = DateTime.fromMillisecondsSinceEpoch(obs.observedAt)
           .toString()
@@ -242,7 +246,7 @@ class QaToolDispatcher {
   // Tool 3: get_recent_report_summary
   // ---------------------------------------------------------------------------
   QaToolResult _executeGetRecentReportSummary() {
-    final docs = db.getAllDocuments();
+    final docs = db.getAllDocuments(profileId: profileId);
     if (docs.isEmpty) {
       return const QaToolResult(
         toolName: 'get_recent_report_summary',
@@ -254,7 +258,7 @@ class QaToolDispatcher {
     }
 
     final latestDoc = docs.first;
-    final obs = db.getObservationsForDocument(latestDoc.id);
+    final obs = db.getObservationsForDocument(latestDoc.id, profileId: profileId);
 
     final citations = <CitedFact>[];
     final lines = <String>[];

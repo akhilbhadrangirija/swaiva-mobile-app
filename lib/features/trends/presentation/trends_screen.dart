@@ -7,6 +7,7 @@ import '../../../app/theme/app_typography.dart';
 import '../../vault/presentation/vault_providers.dart';
 import '../domain/trend_calculator.dart';
 import 'widgets/biomarker_trend_chart.dart';
+import '../../profiles/presentation/active_profile_provider.dart';
 
 /// Primary Destination: Longitudinal Comparison & Biomarker Trends
 class TrendsScreen extends ConsumerWidget {
@@ -15,11 +16,12 @@ class TrendsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final db = ref.watch(databaseProvider);
+    final profileId = ref.watch(activeProfileIdProvider);
     final documents = ref.watch(documentListProvider);
 
     // Query all observations across all documents
     final allObservations = documents
-        .expand((d) => db.getObservationsForDocument(d.id))
+        .expand((d) => db.getObservationsForDocument(d.id, profileId: profileId))
         .toList();
     final trends = TrendCalculator.computeTrends(allObservations, minCount: 2);
 

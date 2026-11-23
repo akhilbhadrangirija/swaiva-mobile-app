@@ -14,7 +14,7 @@ void main() {
 
   setUp(() {
     db = AppDatabase.openInMemory();
-    briefService = VisitBriefService(db: db);
+    briefService = VisitBriefService(db: db, profileId: 1);
   });
 
   tearDown(() {
@@ -34,7 +34,7 @@ void main() {
       importedAt: now,
       processingStatus: ProcessingStatus.verified,
     );
-    db.insertDocument(doc);
+    db.insertDocument(doc, profileId: 1);
 
     // Two HbA1c observations showing a delta
     final obs1 = ObservationEntry(
@@ -83,8 +83,8 @@ void main() {
       confidence: 0.90,
     );
 
-    db.insertObservations([obs1, obs2]);
-    db.insertMedications([med]);
+    db.insertObservations([obs1, obs2], profileId: 1);
+    db.insertMedications([med], profileId: 1);
 
     final brief = briefService.buildBrief(
       timeframe: BriefTimeframe.last6Months,
@@ -116,7 +116,7 @@ void main() {
       importedAt: now,
       processingStatus: ProcessingStatus.verified,
     );
-    db.insertDocument(doc);
+    db.insertDocument(doc, profileId: 1);
 
     // Single abnormal observation (e.g. TSH high)
     final singleAbnormalObs = ObservationEntry(
@@ -166,8 +166,8 @@ void main() {
       confidence: 0.91,
     );
 
-    db.insertObservations([singleAbnormalObs, oldObs]);
-    db.insertClinicalEvents([event]);
+    db.insertObservations([singleAbnormalObs, oldObs], profileId: 1);
+    db.insertClinicalEvents([event], profileId: 1);
 
     // Query with 3-month timeframe (90 days): oldObs (120 days ago) should be excluded
     final brief3M = briefService.buildBrief(timeframe: BriefTimeframe.last3Months);

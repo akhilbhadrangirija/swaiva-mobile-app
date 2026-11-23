@@ -14,7 +14,11 @@ import 'package:swaiva_app/features/vault/data/document_vault_repository.dart';
 import 'package:swaiva_app/features/vault/presentation/vault_providers.dart';
 
 class TestDocumentVaultRepository extends DocumentVaultRepository {
-  TestDocumentVaultRepository({required super.db, required super.vault});
+  TestDocumentVaultRepository({
+    required super.db,
+    required super.vault,
+    super.profileId = 1,
+  });
 
   @override
   Future<List<int>> getDecryptedDocumentBytes(String docId) async {
@@ -41,7 +45,7 @@ void main() {
           importedAt: DateTime.now().millisecondsSinceEpoch,
           processingStatus: ProcessingStatus.needsReview,
         );
-        testDb.insertDocument(doc);
+        testDb.insertDocument(doc, profileId: 1);
 
         final lowConfidenceObs = ObservationEntry(
           id: 'obs-low-conf-1',
@@ -62,7 +66,7 @@ void main() {
           isUserVerified: false,
         );
 
-        testDb.insertObservations([lowConfidenceObs]);
+        testDb.insertObservations([lowConfidenceObs], profileId: 1);
 
         await tester.pumpWidget(
           ProviderScope(
@@ -112,7 +116,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // 6. Verify observation in DB was updated to isUserVerified=true and confidence=1.0
-        final updatedObs = testDb.getObservationsForDocument(doc.id);
+        final updatedObs = testDb.getObservationsForDocument(doc.id, profileId: 1);
         expect(updatedObs.length, 1);
         expect(updatedObs.first.valueText, '6.5');
         expect(updatedObs.first.valueNumeric, 6.5);
@@ -183,7 +187,7 @@ void main() {
           importedAt: DateTime.now().millisecondsSinceEpoch,
           processingStatus: ProcessingStatus.verified,
         );
-        testDb.insertDocument(doc);
+        testDb.insertDocument(doc, profileId: 1);
 
         final obs = ObservationEntry(
           id: 'obs-hl-1',
@@ -203,7 +207,7 @@ void main() {
           confidence: 0.98,
           isUserVerified: true,
         );
-        testDb.insertObservations([obs]);
+        testDb.insertObservations([obs], profileId: 1);
 
         final mockVaultRepo = TestDocumentVaultRepository(
           db: testDb,

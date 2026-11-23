@@ -8,6 +8,7 @@ import '../../../shared/widgets/paper_card.dart';
 import '../../../shared/widgets/swaiva_badge.dart';
 import '../../../shared/widgets/swaiva_icon_button.dart';
 import '../../vault/presentation/vault_providers.dart';
+import '../../profiles/presentation/active_profile_provider.dart';
 
 /// Human-in-the-Loop Review Screen matching the Swaiva HTML reference design.
 class ReviewScreen extends ConsumerStatefulWidget {
@@ -393,7 +394,9 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     );
 
     final db = ref.read(databaseProvider);
-    db.updateObservation(updatedObservation);
+
+    final profileId = ref.read(activeProfileIdProvider);
+    db.updateObservation(updatedObservation, profileId: profileId);
 
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(

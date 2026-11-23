@@ -10,7 +10,8 @@ Flutter (Android first) personal health memory. Records stay on the phone. Spec:
 
 ## Architecture
 - State: Riverpod 2, hand-written providers (no codegen). Routing: go_router.
-- DB: raw `package:sqlite3` in `lib/core/database/app_database.dart`. Files: AES-256-GCM in `core/security/encrypted_vault.dart`, key in `flutter_secure_storage`.
+- DB: raw `package:sqlite3` (SQLite3MultipleCiphers build via pubspec `hooks`) in `lib/core/database/app_database.dart`; opened encrypted by `db_encryption.dart` (key `swaiva_db_key` in `flutter_secure_storage`). Schema changes = a new step in `migrations.dart` (`PRAGMA user_version`), never edits to old steps. Files: AES-256-GCM in `core/security/encrypted_vault.dart`.
+- Profiles: ids fixed (`ProfileIds.self = 1`, `ProfileIds.parent = 2`). Active profile = `activeProfileIdProvider`; profile-scoped services take `profileId` in their constructor.
 - Pipeline: import → ML Kit OCR → PII scrub (`core/security/pii_scrubber.dart`) → SQLite → Ask router (rule-based Dart: value questions → SQL, open questions → FTS5) → facts with ids → writer → number check + citation swap.
 - New feature areas are feature-first: `lib/features/<area>/{data,domain,presentation}`.
 - Firebase: `core/firebase/firebase_bootstrap.dart` (init + App Check), `core/cloud/cloud_config.dart` (Remote Config). Firebase is optional; missing config ⇒ cloud path disabled.

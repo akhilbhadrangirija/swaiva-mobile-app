@@ -15,6 +15,7 @@ import '../../../shared/widgets/swaiva_logo.dart';
 import '../../trends/domain/trend_calculator.dart';
 import '../../vault/presentation/document_ingestion_service.dart';
 import '../../vault/presentation/vault_providers.dart';
+import '../../profiles/presentation/active_profile_provider.dart';
 
 /// Primary Destination: Home View matching the Swaiva HTML reference design.
 class HomeScreen extends ConsumerStatefulWidget {
@@ -108,10 +109,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget build(BuildContext context) {
     final documents = ref.watch(documentListProvider);
     final db = ref.watch(databaseProvider);
+    final profileId = ref.watch(activeProfileIdProvider);
 
     // Compute longitudinal observations
     final allObservations = documents
-        .expand((d) => db.getObservationsForDocument(d.id))
+        .expand((d) => db.getObservationsForDocument(d.id, profileId: profileId))
         .toList();
     final trends = TrendCalculator.computeTrends(allObservations, minCount: 2);
 

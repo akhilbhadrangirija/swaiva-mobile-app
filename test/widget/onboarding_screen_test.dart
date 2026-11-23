@@ -118,7 +118,7 @@ void main() {
       await tester.pump();
 
       expect(testDb.getSetting('has_completed_onboarding'), equals('true'));
-      expect(testDb.getAllDocuments().isNotEmpty, isTrue);
+      expect(testDb.getAllDocuments(profileId: 1).isNotEmpty, isTrue);
     });
   });
 }

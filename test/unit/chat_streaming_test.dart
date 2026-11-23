@@ -48,6 +48,7 @@ void main() {
           forcedEngine: AiInferenceEngine.deterministicEngine,
           simulateStreamDelay: false,
         ),
+        profileId: 1,
       );
 
       final events = await qaService.streamQuestionResponse('Hello Swaiva').toList();
@@ -61,6 +62,7 @@ void main() {
       final vaultRepo = DocumentVaultRepository(
         db: testDb,
         vault: EncryptedVault(keystoreProvider: KeystoreProvider()),
+        profileId: 1,
       );
       await vaultRepo.seedDemoData();
 
@@ -97,7 +99,7 @@ void main() {
       expect(assistantMsg.content.isNotEmpty, isTrue);
 
       // Verify message is persisted in SQLite
-      final dbMessages = testDb.getChatMessages();
+      final dbMessages = testDb.getChatMessages(profileId: 1);
       expect(dbMessages.any((m) => m.id == assistantMsg.id), isTrue);
 
       container.dispose();

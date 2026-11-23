@@ -8,6 +8,7 @@ import '../../../core/database/models/cloud_consent_entry.dart';
 import '../../../core/security/pii_scrubber.dart';
 import '../../../shared/widgets/swaiva_badge.dart';
 import '../../vault/presentation/vault_providers.dart';
+import '../../profiles/presentation/active_profile_provider.dart';
 
 /// Screen displaying the immutable local audit history of all Cloud AI disclosures
 /// matching the Swaiva HTML reference design.
@@ -39,7 +40,8 @@ class AuditHistoryScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final db = ref.watch(databaseProvider);
-    final logs = db.getAllConsentLogs();
+    final profileId = ref.watch(activeProfileIdProvider);
+    final logs = db.getAllConsentLogs(profileId: profileId);
     final dateFormat = DateFormat('dd/MM/yyyy, hh:mm a');
 
     return Scaffold(

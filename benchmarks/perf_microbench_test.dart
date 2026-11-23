@@ -166,29 +166,29 @@ void main() {
       final db = AppDatabase.openInMemory();
       final prefix = 'r${round++}';
       for (var d = 0; d < 10; d++) {
-        db.insertDocument(_doc('$prefix-$d', 0));
+        db.insertDocument(_doc('$prefix-$d', 0), profileId: 1);
       }
-      db.insertObservations(_syntheticObservations(10, prefix));
+      db.insertObservations(_syntheticObservations(10, prefix), profileId: 1);
       db.dispose();
     }, note: 'includes schema init + 10 doc inserts + 100-row transactional insert');
 
     final db = AppDatabase.openInMemory();
     final base = DateTime(2024, 1, 1).millisecondsSinceEpoch;
     for (var d = 0; d < 200; d++) {
-      db.insertDocument(_doc('doc-$d', base + d * 86400000));
+      db.insertDocument(_doc('doc-$d', base + d * 86400000), profileId: 1);
     }
-    db.insertObservations(_syntheticObservations(200, 'doc'));
+    db.insertObservations(_syntheticObservations(200, 'doc'), profileId: 1);
     for (var d = 0; d < 200; d++) {
-      db.insertOcrFts(docId: 'doc-$d', pageNum: 1, rawText: _syntheticReport);
+      db.insertOcrFts(docId: 'doc-$d', pageNum: 1, rawText: _syntheticReport, profileId: 1);
     }
     await bench('timeline_getAllDocuments_200docs_sorted', () async {
-      db.getAllDocuments();
+      db.getAllDocuments(profileId: 1);
     });
     await bench('db_getObservationsByCanonicalCode_200pts', () async {
-      db.getObservationsByCanonicalCode('HBA1C');
+      db.getObservationsByCanonicalCode('HBA1C', profileId: 1);
     });
     await bench('db_fts5_search_200docs', () async {
-      db.searchOcrFts('cholesterol');
+      db.searchOcrFts('cholesterol', profileId: 1);
     });
     db.dispose();
   });
@@ -215,10 +215,10 @@ void main() {
     final db = AppDatabase.openInMemory();
     await bench('extract_from_text_1page', () async {
       final id = 'x${i++}';
-      db.insertDocument(_doc(id, DateTime(2026, 3, 12).millisecondsSinceEpoch));
-      await extractor.extractAndSaveFromText(docId: id, rawText: _syntheticReport, db: db);
+      db.insertDocument(_doc(id, DateTime(2026, 3, 12).millisecondsSinceEpoch), profileId: 1);
+      await extractor.extractAndSaveFromText(docId: id, rawText: _syntheticReport, db: db, profileId: 1);
     }, note: 'parse + normalise + DB persist of a 10-biomarker synthetic page');
-    print('extracted observations on last run: ${db.getObservationsForDocument('x${i - 1}').length}');
+    print('extracted observations on last run: ${db.getObservationsForDocument('x${i - 1}', profileId: 1).length}');
     db.dispose();
   });
 
@@ -226,7 +226,7 @@ void main() {
     final db = AppDatabase.openInMemory();
     final now = DateTime.now().millisecondsSinceEpoch;
     for (var d = 0; d < 12; d++) {
-      db.insertDocument(_doc('q-$d', now - (12 - d) * 14 * 86400000));
+      db.insertDocument(_doc('q-$d', now - (12 - d) * 14 * 86400000), profileId: 1);
     }
     final obs = _syntheticObservations(12, 'q')
         .map((o) => ObservationEntry(
@@ -236,11 +236,12 @@ void main() {
               observedAt: now - (12 - int.parse(o.docId.split('-')[1])) * 14 * 86400000,
               pageNum: 1, bboxJson: o.bboxJson, confidence: o.confidence))
         .toList();
-    db.insertObservations(obs);
+    db.insertObservations(obs, profileId: 1);
     final qa = GroundedQaService(
       db: db,
       dictionary: dict,
       localLlmService: LocalLlmService(forcedEngine: AiInferenceEngine.deterministicEngine),
+      profileId: 1,
     );
     final sample = await qa.answerQuestion('How has my HbA1c changed?');
     print('qa sample: facts=${sample.sourceFacts.length} deflected=${sample.isDeflected}');
@@ -249,7 +250,7 @@ void main() {
     await bench('qa_answer_safety_deflection',
         () => qa.answerQuestion('Do I have diabetes?'));
 
-    final svc = VisitBriefService(db: db);
+    final svc = VisitBriefService(db: db, profileId: 1);
     late VisitBriefData brief;
     await bench('visit_brief_build', () async {
       brief = svc.buildBrief();

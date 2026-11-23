@@ -33,15 +33,15 @@ void main() {
         keystoreProvider: keystore,
         customVaultDir: tempVaultDir.path,
       );
-      repository = DocumentVaultRepository(db: db, vault: vault);
+      repository = DocumentVaultRepository(db: db, vault: vault, profileId: 1);
 
       final jsonFile = File('assets/data/biomarker_dictionary.json');
       dictionary = BiomarkerDictionary.fromJsonString(
         jsonFile.readAsStringSync(),
       );
       extractionService = StructuredExtractionService(dictionary: dictionary);
-      qaService = GroundedQaService(db: db, dictionary: dictionary);
-      briefService = VisitBriefService(db: db);
+      qaService = GroundedQaService(db: db, dictionary: dictionary, profileId: 1);
+      briefService = VisitBriefService(db: db, profileId: 1);
     });
 
     tearDown(() async {
@@ -122,14 +122,15 @@ void main() {
         },
       );
 
-      db.insertObservations(extraction1.observations);
-      db.insertMedications(extraction1.medications);
+      db.insertObservations(extraction1.observations, profileId: 1);
+      db.insertMedications(extraction1.medications, profileId: 1);
       db.updateDocument(
         doc1.copyWith(processingStatus: extraction1.finalStatus),
+        profileId: 1,
       );
 
       // Assert verified observations stored
-      final storedObs1 = db.getObservationsForDocument(doc1.id);
+      final storedObs1 = db.getObservationsForDocument(doc1.id, profileId: 1);
       expect(storedObs1.length, 2);
       expect(storedObs1.first.canonicalCode, 'HBA1C');
       expect(storedObs1.first.abnormalFlag, AbnormalFlag.high);
@@ -171,20 +172,21 @@ void main() {
         },
       );
 
-      db.insertObservations(extraction2.observations);
+      db.insertObservations(extraction2.observations, profileId: 1);
       db.updateDocument(
         doc2.copyWith(processingStatus: extraction2.finalStatus),
+        profileId: 1,
       );
 
       // -----------------------------------------------------------------------
       // STAGE 4: LONGITUDINAL BIOMARKER TRENDS (FEAT-04)
       // -----------------------------------------------------------------------
-      final allDocs = db.getAllDocuments();
+      final allDocs = db.getAllDocuments(profileId: 1);
       expect(allDocs.length, 2);
       expect(allDocs.first.id, doc2.id); // Newer report date first
 
       final allObservations = allDocs
-          .expand((d) => db.getObservationsForDocument(d.id))
+          .expand((d) => db.getObservationsForDocument(d.id, profileId: 1))
           .toList();
       final trends = TrendCalculator.computeTrends(
         allObservations,
@@ -235,12 +237,12 @@ void main() {
       // Delete doc1 -> must cascade delete doc1's observations, while preserving doc2's
       await repository.deleteDocument(doc1.id);
 
-      expect(db.getDocumentById(doc1.id), isNull);
-      expect(db.getObservationsForDocument(doc1.id).isEmpty, isTrue);
-      expect(db.getMedicationsForDocument(doc1.id).isEmpty, isTrue);
+      expect(db.getDocumentById(doc1.id, profileId: 1), isNull);
+      expect(db.getObservationsForDocument(doc1.id, profileId: 1).isEmpty, isTrue);
+      expect(db.getMedicationsForDocument(doc1.id, profileId: 1).isEmpty, isTrue);
 
       // doc2 observations must remain intact
-      expect(db.getObservationsForDocument(doc2.id).length, 1);
+      expect(db.getObservationsForDocument(doc2.id, profileId: 1).length, 1);
     });
   });
 }

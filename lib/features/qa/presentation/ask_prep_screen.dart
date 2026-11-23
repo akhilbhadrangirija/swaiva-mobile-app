@@ -30,6 +30,7 @@ import '../domain/grounded_qa_service.dart';
 import 'chat_providers.dart';
 import 'widgets/health_chat_message.dart';
 import 'widgets/model_attribution_badge.dart';
+import '../../profiles/presentation/active_profile_provider.dart';
 
 /// Primary Destination: Cited Q&A & Doctor Visit Preparation matching HTML reference
 class AskPrepScreen extends ConsumerStatefulWidget {
@@ -82,7 +83,8 @@ class _AskPrepScreenState extends ConsumerState<AskPrepScreen> {
 
   void _openDoctorVisitPrep() {
     final db = ref.read(databaseProvider);
-    final briefService = VisitBriefService(db: db);
+    final profileId = ref.read(activeProfileIdProvider);
+    final briefService = VisitBriefService(db: db, profileId: profileId);
     final brief = briefService.buildBrief(timeframe: _prepTimeframe);
 
     setState(() {
@@ -1485,7 +1487,8 @@ class _AskPrepScreenState extends ConsumerState<AskPrepScreen> {
   Future<void> _exportOnePagePdf(VisitBriefData brief) async {
     try {
       final db = ref.read(databaseProvider);
-      final briefService = VisitBriefService(db: db);
+      final profileId = ref.read(activeProfileIdProvider);
+      final briefService = VisitBriefService(db: db, profileId: profileId);
       final pdfBytes = await briefService.generatePdfBytes(brief);
 
       await Printing.layoutPdf(
@@ -1571,6 +1574,7 @@ class _AskPrepScreenState extends ConsumerState<AskPrepScreen> {
     String? precomputedHash,
   ]) {
     final db = ref.read(databaseProvider);
+    final profileId = ref.read(activeProfileIdProvider);
     final jsonStr = payload.toString();
     final hash =
         precomputedHash ?? sha256.convert(utf8.encode(jsonStr)).toString();
@@ -1587,6 +1591,7 @@ class _AskPrepScreenState extends ConsumerState<AskPrepScreen> {
             ? UserDecision.approvedOnce
             : UserDecision.cancelled,
       ),
+      profileId: profileId,
     );
   }
 }

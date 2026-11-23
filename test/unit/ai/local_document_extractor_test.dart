@@ -39,7 +39,7 @@ void main() {
         importedAt: DateTime.now().millisecondsSinceEpoch,
         processingStatus: ProcessingStatus.queued,
       );
-      db.insertDocument(doc);
+      db.insertDocument(doc, profileId: 1);
 
       const rawText = '''
 Apollo Diagnostics
@@ -60,13 +60,14 @@ Rx: Metformin 500mg once daily
         docId: doc.id,
         rawText: rawText,
         db: db,
+        profileId: 1,
       );
 
       expect(summary.detectedProvider, 'Apollo Diagnostics');
       expect(summary.detectedReportDate, isNotNull);
 
       // Verify observations inserted in DB
-      final savedObs = db.getObservationsForDocument(doc.id);
+      final savedObs = db.getObservationsForDocument(doc.id, profileId: 1);
       expect(savedObs.length, greaterThanOrEqualTo(4));
 
       // 1. HbA1c
@@ -96,7 +97,7 @@ Rx: Metformin 500mg once daily
       expect(creat.abnormalFlag, AbnormalFlag.normal);
 
       // 5. Medication
-      final meds = db.getMedicationsForDocument(doc.id);
+      final meds = db.getMedicationsForDocument(doc.id, profileId: 1);
       expect(meds.isNotEmpty, isTrue);
       expect(meds.first.drugNameRaw, 'Metformin');
     });
@@ -114,7 +115,7 @@ Rx: Metformin 500mg once daily
           importedAt: DateTime.now().millisecondsSinceEpoch,
           processingStatus: ProcessingStatus.queued,
         );
-        db.insertDocument(doc);
+        db.insertDocument(doc, profileId: 1);
 
         const rawText = '''
 Dr. Lal PathLabs
@@ -129,10 +130,11 @@ Vitamin D (25-OH) 18.0 ng/mL 30.0 - 100.0
           docId: doc.id,
           rawText: rawText,
           db: db,
+          profileId: 1,
         );
 
         expect(summary.detectedProvider, 'Dr. Lal PathLabs');
-        final savedObs = db.getObservationsForDocument(doc.id);
+        final savedObs = db.getObservationsForDocument(doc.id, profileId: 1);
 
         // Hemoglobin low (11.2 < 12.0)
         final hb = savedObs.firstWhere((o) => o.canonicalCode == 'HEMOGLOBIN');

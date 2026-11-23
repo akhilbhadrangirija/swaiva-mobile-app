@@ -88,6 +88,7 @@ class _AppShellState extends ConsumerState<AppShell> {
             bytes: bytes,
             mimeType: doc.mimeType,
             db: db,
+            profileId: repo.profileId,
           );
         } catch (_) {}
         totalIngested++;

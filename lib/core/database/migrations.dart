@@ -1,0 +1,187 @@
+import 'package:sqlite3/sqlite3.dart';
+
+/// Versioned schema migrations on `PRAGMA user_version`.
+///
+/// Version 0 is the prototype schema (created with `CREATE TABLE IF NOT
+/// EXISTS` by `AppDatabase`). Fresh installs and upgraded installs run the
+/// same steps, so there is one code path.
+///
+/// Each step runs in its own transaction and bumps `user_version` inside it;
+/// any error rolls the step back and is rethrown, leaving the DB at the last
+/// good version. Nothing is ever wiped.
+class Migrator {
+  Migrator._();
+
+  /// Tables that carry a `profile_id` column (privacy invariant 5).
+  /// `app_settings` is app-wide (onboarding flag, preferences) and has none.
+  static const List<String> profileScopedTables = [
+    'documents',
+    'observations',
+    'medications',
+    'clinical_events',
+    'chat_messages',
+    'cloud_consent_logs',
+  ];
+
+  static final List<void Function(Database db, int now)> _steps = [
+    _v1ProfilesConsentsSendLog,
+    _v2ProfileIdColumns,
+  ];
+
+  static int get latestVersion => _steps.length;
+
+  static int currentVersion(Database db) =>
+      db.select('PRAGMA user_version').first.values.first as int;
+
+  /// Runs every pending step. Returns the versions that were applied.
+  static List<int> migrate(Database db, {DateTime? now}) {
+    final ts = (now ?? DateTime.now()).millisecondsSinceEpoch;
+    final applied = <int>[];
+    var version = currentVersion(db);
+    if (version > latestVersion) {
+      throw StateError(
+        'Database schema v$version is newer than this app (v$latestVersion)',
+      );
+    }
+    if (version == latestVersion) return applied;
+
+    // SQLite refuses `ADD COLUMN ... DEFAULT 1 REFERENCES ...` on non-empty
+    // tables while foreign keys are enforced, and the pragma cannot change
+    // inside a transaction. So enforcement is lifted around the steps and
+    // integrity is checked explicitly before each commit instead.
+    final fkWasOn =
+        db.select('PRAGMA foreign_keys').first.values.first as int == 1;
+    db.execute('PRAGMA foreign_keys = OFF;');
+    try {
+      while (version < latestVersion) {
+        final target = version + 1;
+        db.execute('BEGIN IMMEDIATE;');
+        try {
+          _steps[version](db, ts);
+          final violations = db.select('PRAGMA foreign_key_check;');
+          if (violations.isNotEmpty) {
+            throw StateError(
+              'Migration v$target left ${violations.length} foreign key violations',
+            );
+          }
+          db.execute('PRAGMA user_version = $target;');
+          db.execute('COMMIT;');
+        } catch (_) {
+          db.execute('ROLLBACK;');
+          rethrow;
+        }
+        applied.add(target);
+        version = target;
+      }
+    } finally {
+      if (fkWasOn) db.execute('PRAGMA foreign_keys = ON;');
+    }
+    return applied;
+  }
+
+  // ---------------------------------------------------------------------------
+  // v1: profiles, consents (append-only), send_log (no payload column)
+  // ---------------------------------------------------------------------------
+  static void _v1ProfilesConsentsSendLog(Database db, int now) {
+    db.execute('''
+      CREATE TABLE IF NOT EXISTS profiles (
+        id INTEGER PRIMARY KEY,
+        display_name TEXT NOT NULL,
+        relation TEXT NOT NULL CHECK (relation IN ('self', 'parent')),
+        created_at INTEGER NOT NULL
+      );
+    ''');
+    // At most one self and one parent in this build.
+    db.execute(
+      'CREATE UNIQUE INDEX IF NOT EXISTS idx_profiles_relation ON profiles(relation);',
+    );
+    db.execute(
+      "INSERT OR IGNORE INTO profiles (id, display_name, relation, created_at) "
+      "VALUES (1, 'You', 'self', ?);",
+      [now],
+    );
+
+    db.execute('''
+      CREATE TABLE IF NOT EXISTS consents (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        profile_id INTEGER NOT NULL REFERENCES profiles(id),
+        purpose TEXT NOT NULL
+          CHECK (purpose IN ('read_report', 'explain', 'visit_brief')),
+        granted INTEGER NOT NULL CHECK (granted IN (0, 1)),
+        notice_version TEXT NOT NULL,
+        changed_at INTEGER NOT NULL
+      );
+    ''');
+    db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_consents_latest '
+      'ON consents(profile_id, purpose, id DESC);',
+    );
+    createConsentTriggers(db);
+
+    db.execute('''
+      CREATE TABLE IF NOT EXISTS send_log (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        profile_id INTEGER NOT NULL REFERENCES profiles(id),
+        purpose TEXT NOT NULL
+          CHECK (purpose IN ('read_report', 'explain', 'visit_brief')),
+        provider TEXT NOT NULL,
+        model TEXT NOT NULL,
+        fact_count INTEGER NOT NULL,
+        chars_sent INTEGER NOT NULL,
+        sent_at INTEGER NOT NULL
+      );
+    ''');
+    db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_send_log_profile '
+      'ON send_log(profile_id, sent_at DESC);',
+    );
+  }
+
+  /// `consents` keeps history: rows can only be inserted.
+  static void createConsentTriggers(Database db) {
+    db.execute('''
+      CREATE TRIGGER IF NOT EXISTS consents_no_update BEFORE UPDATE ON consents
+      BEGIN SELECT RAISE(ABORT, 'consents is append-only'); END;
+    ''');
+    db.execute('''
+      CREATE TRIGGER IF NOT EXISTS consents_no_delete BEFORE DELETE ON consents
+      BEGIN SELECT RAISE(ABORT, 'consents is append-only'); END;
+    ''');
+  }
+
+  // ---------------------------------------------------------------------------
+  // v2: profile_id on every existing record table; existing rows -> profile 1
+  // ---------------------------------------------------------------------------
+  static void _v2ProfileIdColumns(Database db, int now) {
+    for (final table in profileScopedTables) {
+      if (!_hasColumn(db, table, 'profile_id')) {
+        // ADD COLUMN with a constant default is metadata-only: every existing
+        // row reads as profile 1 (self) without rewriting the table.
+        db.execute(
+          'ALTER TABLE $table ADD COLUMN profile_id INTEGER NOT NULL '
+          'DEFAULT 1 REFERENCES profiles(id);',
+        );
+      }
+    }
+    db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_docs_profile '
+      'ON documents(profile_id, report_date DESC);',
+    );
+    db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_obs_profile_code_date '
+      'ON observations(profile_id, canonical_code, observed_at DESC);',
+    );
+    db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_obs_profile_doc '
+      'ON observations(profile_id, doc_id);',
+    );
+    db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_chat_profile_session '
+      'ON chat_messages(profile_id, session_id, created_at ASC);',
+    );
+  }
+
+  static bool _hasColumn(Database db, String table, String column) => db
+      .select('PRAGMA table_info($table)')
+      .any((row) => row['name'] == column);
+}

@@ -1,27 +1,56 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../../app/config/app_constants.dart';
+import 'db_encryption.dart';
+import 'migrations.dart';
 import 'models/chat_message_entry.dart';
 import 'models/clinical_event_entry.dart';
 import 'models/cloud_consent_entry.dart';
+import 'models/consent_record.dart';
 import 'models/document_entry.dart';
 import 'models/medication_entry.dart';
 import 'models/observation_entry.dart';
+import 'models/profile_entry.dart';
+import 'models/send_log_entry.dart';
 
-/// Local Relational Database implementation matching PRD Section 3 SQL schemas.
+/// Thrown when a write would attach a row to a document of another profile.
+class ProfileMismatchException implements Exception {
+  final String message;
+  ProfileMismatchException(this.message);
+  @override
+  String toString() => 'ProfileMismatchException: $message';
+}
+
+/// Local relational database (one encrypted SQLite file).
+///
+/// Privacy invariant 5: every method that reads or writes records takes a
+/// required `profileId` and filters by it, so one profile's data never
+/// reaches the other's answers, search results or visit brief.
 class AppDatabase {
   final Database _db;
+  final DbEncryptionStatus encryptionStatus;
 
-  AppDatabase(this._db) {
-    _initSchema();
+  AppDatabase(this._db, {this.encryptionStatus = DbEncryptionStatus.inMemory}) {
+    prepareSchema(_db);
   }
 
-  /// Factory constructor for persistent application database
-  static Future<AppDatabase> open({String? customPath}) async {
+  /// Creates the prototype (v0) schema if missing, then runs migrations.
+  /// Idempotent.
+  static void prepareSchema(Database db) {
+    _initBaseSchema(db);
+    Migrator.migrate(db);
+  }
+
+  /// Opens the persistent, encrypted application database.
+  static Future<AppDatabase> open({
+    String? customPath,
+    DbKeyStore? keyStore,
+  }) async {
     try {
       String dbPath;
       if (customPath != null) {
@@ -36,25 +65,32 @@ class AppDatabase {
         parentDir.createSync(recursive: true);
       }
 
-      final db = sqlite3.open(dbPath);
-      return AppDatabase(db);
-    } catch (_) {
-      // In testing, desktop, web, or restricted environments, fallback gracefully to in-memory DB
+      final opened = await EncryptedDbOpener.open(
+        dbPath,
+        keyStore: keyStore ?? SecureStorageDbKeyStore(),
+        prepareSchema: prepareSchema,
+      );
+      return AppDatabase(opened.db, encryptionStatus: opened.status);
+    } catch (e) {
+      // Never delete or overwrite the file here. The in-memory fallback keeps
+      // the app usable (e.g. tests, desktop) and the file is retried next
+      // launch.
+      debugPrint('[DB] persistent open failed: ${e.runtimeType}');
       return openInMemory();
     }
   }
 
-  /// Factory constructor for in-memory database used in tests
+  /// In-memory database used in tests.
   static AppDatabase openInMemory() {
     final db = sqlite3.openInMemory();
     return AppDatabase(db);
   }
 
-  void _initSchema() {
-    _db.execute('PRAGMA foreign_keys = ON;');
+  static void _initBaseSchema(Database db) {
+    db.execute('PRAGMA foreign_keys = ON;');
 
     // 3.1 documents table
-    _db.execute('''
+    db.execute('''
       CREATE TABLE IF NOT EXISTS documents (
         id TEXT PRIMARY KEY NOT NULL,
         title TEXT NOT NULL,
@@ -71,7 +107,7 @@ class AppDatabase {
     ''');
 
     // 3.2 observations table
-    _db.execute('''
+    db.execute('''
       CREATE TABLE IF NOT EXISTS observations (
         id TEXT PRIMARY KEY NOT NULL,
         doc_id TEXT NOT NULL,
@@ -92,12 +128,12 @@ class AppDatabase {
         FOREIGN KEY (doc_id) REFERENCES documents (id) ON DELETE CASCADE
       );
     ''');
-    _db.execute('''
+    db.execute('''
       CREATE INDEX IF NOT EXISTS idx_obs_canonical_date ON observations(canonical_code, observed_at DESC);
     ''');
 
     // 3.3 medications table
-    _db.execute('''
+    db.execute('''
       CREATE TABLE IF NOT EXISTS medications (
         id TEXT PRIMARY KEY NOT NULL,
         doc_id TEXT NOT NULL,
@@ -116,7 +152,7 @@ class AppDatabase {
     ''');
 
     // 3.4 clinical_events table
-    _db.execute('''
+    db.execute('''
       CREATE TABLE IF NOT EXISTS clinical_events (
         id TEXT PRIMARY KEY NOT NULL,
         doc_id TEXT NOT NULL,
@@ -130,8 +166,8 @@ class AppDatabase {
       );
     ''');
 
-    // 3.5 cloud_consent_logs table
-    _db.execute('''
+    // 3.5 cloud_consent_logs table (prototype disclosure audit)
+    db.execute('''
       CREATE TABLE IF NOT EXISTS cloud_consent_logs (
         id TEXT PRIMARY KEY NOT NULL,
         timestamp INTEGER NOT NULL,
@@ -143,8 +179,8 @@ class AppDatabase {
       );
     ''');
 
-    // 3.6 OCR full-text search index (FTS5)
-    _db.execute('''
+    // 3.6 OCR full-text search index (FTS5). Scoped through documents.
+    db.execute('''
       CREATE VIRTUAL TABLE IF NOT EXISTS ocr_fts USING fts5(
         doc_id,
         page_num,
@@ -153,7 +189,7 @@ class AppDatabase {
     ''');
 
     // 3.7 chat_messages table (Multi-turn conversational Q&A)
-    _db.execute('''
+    db.execute('''
       CREATE TABLE IF NOT EXISTS chat_messages (
         id TEXT PRIMARY KEY NOT NULL,
         session_id TEXT NOT NULL,
@@ -167,12 +203,12 @@ class AppDatabase {
         is_deflected INTEGER NOT NULL DEFAULT 0
       );
     ''');
-    _db.execute('''
+    db.execute('''
       CREATE INDEX IF NOT EXISTS idx_chat_messages_session ON chat_messages(session_id, created_at ASC);
     ''');
 
-    // 3.8 app_settings table (Key-value persistence for onboarding, preferences)
-    _db.execute('''
+    // 3.8 app_settings table (app-wide key-value; not profile data)
+    db.execute('''
       CREATE TABLE IF NOT EXISTS app_settings (
         key TEXT PRIMARY KEY NOT NULL,
         value TEXT NOT NULL
@@ -180,17 +216,152 @@ class AppDatabase {
     ''');
   }
 
+  /// Exposed for migration and schema tests only.
+  @visibleForTesting
+  Database get rawDatabase => _db;
+
+  /// Throws unless every [docIds] belongs to [profileId].
+  void _assertDocsOwned(Iterable<String> docIds, int profileId) {
+    final ids = docIds.toSet();
+    if (ids.isEmpty) return;
+    final placeholders = List.filled(ids.length, '?').join(',');
+    final rows = _db.select(
+      'SELECT count(*) c FROM documents WHERE profile_id = ? AND id IN ($placeholders)',
+      [profileId, ...ids],
+    );
+    if (rows.first['c'] != ids.length) {
+      throw ProfileMismatchException(
+        'Row references a document outside profile $profileId',
+      );
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Profiles DAO
+  // ---------------------------------------------------------------------------
+
+  List<ProfileEntry> getProfiles() => _db
+      .select('SELECT * FROM profiles ORDER BY id ASC')
+      .map((r) => ProfileEntry.fromMap(r))
+      .toList();
+
+  ProfileEntry? getProfile(int id) {
+    final rows = _db.select('SELECT * FROM profiles WHERE id = ?', [id]);
+    return rows.isEmpty ? null : ProfileEntry.fromMap(rows.first);
+  }
+
+  /// Creates profile 2 (parent). At most one parent in this build.
+  ProfileEntry insertParentProfile(String displayName, {DateTime? now}) {
+    final name = displayName.trim();
+    if (name.isEmpty) throw ArgumentError('Display name is required');
+    if (getProfile(ProfileIds.parent) != null) {
+      throw StateError('A parent profile already exists');
+    }
+    final ts = (now ?? DateTime.now()).millisecondsSinceEpoch;
+    _db.execute(
+      "INSERT INTO profiles (id, display_name, relation, created_at) VALUES (?, ?, 'parent', ?)",
+      [ProfileIds.parent, name, ts],
+    );
+    return getProfile(ProfileIds.parent)!;
+  }
+
+  void renameProfile(int id, String displayName) {
+    final name = displayName.trim();
+    if (name.isEmpty) throw ArgumentError('Display name is required');
+    _db.execute('UPDATE profiles SET display_name = ? WHERE id = ?', [
+      name,
+      id,
+    ]);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Consents DAO (append-only)
+  // ---------------------------------------------------------------------------
+
+  /// Records a consent change as a NEW row; history is never updated.
+  ConsentRecord insertConsent({
+    required int profileId,
+    required ConsentPurpose purpose,
+    required bool granted,
+    required String noticeVersion,
+    DateTime? now,
+  }) {
+    final ts = (now ?? DateTime.now()).millisecondsSinceEpoch;
+    _db.execute(
+      'INSERT INTO consents (profile_id, purpose, granted, notice_version, changed_at) '
+      'VALUES (?, ?, ?, ?, ?)',
+      [profileId, purpose.value, granted ? 1 : 0, noticeVersion, ts],
+    );
+    final id = _db.lastInsertRowId;
+    return ConsentRecord.fromMap(
+      _db.select('SELECT * FROM consents WHERE id = ?', [id]).first,
+    );
+  }
+
+  /// Latest consent row for (profile, purpose), or null if never asked.
+  ConsentRecord? getLatestConsent({
+    required int profileId,
+    required ConsentPurpose purpose,
+  }) {
+    final rows = _db.select(
+      'SELECT * FROM consents WHERE profile_id = ? AND purpose = ? '
+      'ORDER BY id DESC LIMIT 1',
+      [profileId, purpose.value],
+    );
+    return rows.isEmpty ? null : ConsentRecord.fromMap(rows.first);
+  }
+
+  List<ConsentRecord> getConsentHistory({required int profileId}) => _db
+      .select('SELECT * FROM consents WHERE profile_id = ? ORDER BY id DESC', [
+        profileId,
+      ])
+      .map((r) => ConsentRecord.fromMap(r))
+      .toList();
+
+  // ---------------------------------------------------------------------------
+  // Send log DAO (one row per cloud call; never payload text)
+  // ---------------------------------------------------------------------------
+
+  SendLogEntry insertSendLog({
+    required int profileId,
+    required ConsentPurpose purpose,
+    required String provider,
+    required String model,
+    required int factCount,
+    required int charsSent,
+    DateTime? sentAt,
+  }) {
+    final ts = (sentAt ?? DateTime.now()).millisecondsSinceEpoch;
+    _db.execute(
+      'INSERT INTO send_log (profile_id, purpose, provider, model, fact_count, chars_sent, sent_at) '
+      'VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [profileId, purpose.value, provider, model, factCount, charsSent, ts],
+    );
+    final id = _db.lastInsertRowId;
+    return SendLogEntry.fromMap(
+      _db.select('SELECT * FROM send_log WHERE id = ?', [id]).first,
+    );
+  }
+
+  List<SendLogEntry> getSendLog({required int profileId}) => _db
+      .select(
+        'SELECT * FROM send_log WHERE profile_id = ? ORDER BY sent_at DESC, id DESC',
+        [profileId],
+      )
+      .map((r) => SendLogEntry.fromMap(r))
+      .toList();
+
   // ---------------------------------------------------------------------------
   // Documents DAO
   // ---------------------------------------------------------------------------
 
-  void insertDocument(DocumentEntry doc) {
+  void insertDocument(DocumentEntry doc, {required int profileId}) {
     final stmt = _db.prepare('''
       INSERT INTO documents (
         id, title, doc_type, encrypted_file_path, mime_type,
         page_count, provider_name, report_date, imported_at,
-        processing_status, error_message
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        processing_status, error_message, profile_id
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ''');
     stmt.execute([
       doc.id,
@@ -204,17 +375,18 @@ class AppDatabase {
       doc.importedAt,
       doc.processingStatus.value,
       doc.errorMessage,
+      profileId,
     ]);
     stmt.close();
   }
 
-  void updateDocument(DocumentEntry doc) {
+  void updateDocument(DocumentEntry doc, {required int profileId}) {
     final stmt = _db.prepare('''
       UPDATE documents SET
         title = ?, doc_type = ?, encrypted_file_path = ?, mime_type = ?,
         page_count = ?, provider_name = ?, report_date = ?, imported_at = ?,
         processing_status = ?, error_message = ?
-      WHERE id = ?
+      WHERE id = ? AND profile_id = ?
     ''');
     stmt.execute([
       doc.title,
@@ -228,19 +400,23 @@ class AppDatabase {
       doc.processingStatus.value,
       doc.errorMessage,
       doc.id,
+      profileId,
     ]);
     stmt.close();
   }
 
-  DocumentEntry? getDocumentById(String id) {
-    final stmt = _db.prepare('SELECT * FROM documents WHERE id = ?');
-    final rows = stmt.select([id]);
+  DocumentEntry? getDocumentById(String id, {required int profileId}) {
+    final stmt = _db.prepare(
+      'SELECT * FROM documents WHERE id = ? AND profile_id = ?',
+    );
+    final rows = stmt.select([id, profileId]);
     stmt.close();
     if (rows.isEmpty) return null;
     return DocumentEntry.fromMap(rows.first);
   }
 
   List<DocumentEntry> getAllDocuments({
+    required int profileId,
     String? filterType,
     bool abnormalOnly = false,
   }) {
@@ -249,17 +425,23 @@ class AppDatabase {
 
     if (abnormalOnly) {
       sql += '''
-        INNER JOIN observations o ON d.id = o.doc_id
-        WHERE o.abnormal_flag IN ('HIGH', 'LOW', 'ABNORMAL')
+        INNER JOIN observations o ON d.id = o.doc_id AND o.profile_id = d.profile_id
+        WHERE d.profile_id = ?
+          AND o.abnormal_flag IN ('HIGH', 'LOW', 'ABNORMAL')
       ''';
+      params.add(profileId);
       if (filterType != null && filterType != 'All') {
         sql += ' AND d.doc_type = ?';
         params.add(filterType);
       }
       sql += ' GROUP BY d.id';
-    } else if (filterType != null && filterType != 'All') {
-      sql += ' WHERE d.doc_type = ?';
-      params.add(filterType);
+    } else {
+      sql += ' WHERE d.profile_id = ?';
+      params.add(profileId);
+      if (filterType != null && filterType != 'All') {
+        sql += ' AND d.doc_type = ?';
+        params.add(filterType);
+      }
     }
 
     // Sort by report_date descending, falling back to imported_at
@@ -272,21 +454,23 @@ class AppDatabase {
     return rows.map((r) => DocumentEntry.fromMap(r)).toList();
   }
 
-  List<DocumentEntry> searchDocuments(String query) {
+  List<DocumentEntry> searchDocuments(String query, {required int profileId}) {
     final pattern = '%$query%';
     final stmt = _db.prepare('''
       SELECT DISTINCT d.* FROM documents d
-      LEFT JOIN observations o ON d.id = o.doc_id
-      LEFT JOIN medications m ON d.id = m.doc_id
-      WHERE d.title LIKE ?
+      LEFT JOIN observations o ON d.id = o.doc_id AND o.profile_id = d.profile_id
+      LEFT JOIN medications m ON d.id = m.doc_id AND m.profile_id = d.profile_id
+      WHERE d.profile_id = ?
+        AND (d.title LIKE ?
          OR d.provider_name LIKE ?
          OR o.raw_test_name LIKE ?
          OR o.canonical_code LIKE ?
          OR m.drug_name_raw LIKE ?
-         OR m.generic_name LIKE ?
+         OR m.generic_name LIKE ?)
       ORDER BY COALESCE(d.report_date, d.imported_at) DESC
     ''');
     final rows = stmt.select([
+      profileId,
       pattern,
       pattern,
       pattern,
@@ -298,9 +482,12 @@ class AppDatabase {
     return rows.map((r) => DocumentEntry.fromMap(r)).toList();
   }
 
-  void deleteDocument(String id) {
-    final stmt = _db.prepare('DELETE FROM documents WHERE id = ?');
-    stmt.execute([id]);
+  void deleteDocument(String id, {required int profileId}) {
+    if (getDocumentById(id, profileId: profileId) == null) return;
+    final stmt = _db.prepare(
+      'DELETE FROM documents WHERE id = ? AND profile_id = ?',
+    );
+    stmt.execute([id, profileId]);
     stmt.close();
     try {
       final ftsStmt = _db.prepare('DELETE FROM ocr_fts WHERE doc_id = ?');
@@ -317,8 +504,10 @@ class AppDatabase {
     required String docId,
     required int pageNum,
     required String rawText,
+    required int profileId,
   }) {
     if (rawText.trim().isEmpty) return;
+    _assertDocsOwned([docId], profileId);
     try {
       final stmt = _db.prepare('''
         INSERT INTO ocr_fts (doc_id, page_num, raw_text)
@@ -329,16 +518,20 @@ class AppDatabase {
     } catch (_) {}
   }
 
-  List<Map<String, dynamic>> searchOcrFts(String query) {
+  List<Map<String, dynamic>> searchOcrFts(
+    String query, {
+    required int profileId,
+  }) {
     final sanitized = query.replaceAll(RegExp(r'["*^]'), ' ').trim();
     if (sanitized.isEmpty) return [];
     try {
       final stmt = _db.prepare('''
-        SELECT doc_id, page_num, raw_text
-        FROM ocr_fts
-        WHERE ocr_fts MATCH ?
+        SELECT f.doc_id, f.page_num, f.raw_text
+        FROM ocr_fts f
+        JOIN documents d ON d.id = f.doc_id
+        WHERE ocr_fts MATCH ? AND d.profile_id = ?
       ''');
-      final rows = stmt.select([sanitized]);
+      final rows = stmt.select([sanitized, profileId]);
       stmt.close();
       return rows.map((r) => Map<String, dynamic>.from(r)).toList();
     } catch (_) {
@@ -350,8 +543,12 @@ class AppDatabase {
   // Observations DAO
   // ---------------------------------------------------------------------------
 
-  void insertObservations(List<ObservationEntry> observations) {
+  void insertObservations(
+    List<ObservationEntry> observations, {
+    required int profileId,
+  }) {
     if (observations.isEmpty) return;
+    _assertDocsOwned(observations.map((o) => o.docId), profileId);
     _db.execute('BEGIN TRANSACTION;');
     try {
       final stmt = _db.prepare('''
@@ -359,8 +556,8 @@ class AppDatabase {
           id, doc_id, canonical_code, raw_test_name, value_numeric,
           value_text, unit, ref_range_low, ref_range_high, ref_range_raw,
           abnormal_flag, observed_at, page_num, bbox_json, confidence,
-          is_user_verified
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          is_user_verified, profile_id
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ''');
       for (final obs in observations) {
         stmt.execute([
@@ -380,6 +577,7 @@ class AppDatabase {
           obs.bboxJson,
           obs.confidence,
           obs.isUserVerified ? 1 : 0,
+          profileId,
         ]);
       }
       stmt.close();
@@ -390,14 +588,14 @@ class AppDatabase {
     }
   }
 
-  void updateObservation(ObservationEntry obs) {
+  void updateObservation(ObservationEntry obs, {required int profileId}) {
     final stmt = _db.prepare('''
       UPDATE observations SET
         canonical_code = ?, raw_test_name = ?, value_numeric = ?,
         value_text = ?, unit = ?, ref_range_low = ?, ref_range_high = ?,
         ref_range_raw = ?, abnormal_flag = ?, observed_at = ?, page_num = ?,
         bbox_json = ?, confidence = ?, is_user_verified = ?
-      WHERE id = ?
+      WHERE id = ? AND profile_id = ?
     ''');
     stmt.execute([
       obs.canonicalCode,
@@ -415,54 +613,69 @@ class AppDatabase {
       obs.confidence,
       obs.isUserVerified ? 1 : 0,
       obs.id,
+      profileId,
     ]);
     stmt.close();
   }
 
-  List<ObservationEntry> getObservationsForDocument(String docId) {
+  List<ObservationEntry> getObservationsForDocument(
+    String docId, {
+    required int profileId,
+  }) {
     final stmt = _db.prepare(
-      'SELECT * FROM observations WHERE doc_id = ? ORDER BY page_num ASC',
+      'SELECT * FROM observations WHERE doc_id = ? AND profile_id = ? '
+      'ORDER BY page_num ASC',
     );
-    final rows = stmt.select([docId]);
+    final rows = stmt.select([docId, profileId]);
     stmt.close();
     return rows.map((r) => ObservationEntry.fromMap(r)).toList();
   }
 
-  ObservationEntry? getObservationById(String id) {
+  ObservationEntry? getObservationById(String id, {required int profileId}) {
     final stmt = _db.prepare(
-      'SELECT * FROM observations WHERE id = ? LIMIT 1',
+      'SELECT * FROM observations WHERE id = ? AND profile_id = ? LIMIT 1',
     );
-    final rows = stmt.select([id]);
+    final rows = stmt.select([id, profileId]);
     stmt.close();
     if (rows.isEmpty) return null;
     return ObservationEntry.fromMap(rows.first);
   }
 
-  List<ObservationEntry> getObservationsByCanonicalCode(String canonicalCode) {
+  List<ObservationEntry> getObservationsByCanonicalCode(
+    String canonicalCode, {
+    required int profileId,
+  }) {
     final stmt = _db.prepare('''
       SELECT * FROM observations
-      WHERE canonical_code = ?
+      WHERE canonical_code = ? AND profile_id = ?
       ORDER BY observed_at ASC
     ''');
-    final rows = stmt.select([canonicalCode]);
+    final rows = stmt.select([canonicalCode, profileId]);
     stmt.close();
     return rows.map((r) => ObservationEntry.fromMap(r)).toList();
   }
 
-  List<ObservationEntry> getDistinctBiomarkersWithCount({int minCount = 2}) {
+  List<ObservationEntry> getDistinctBiomarkersWithCount({
+    required int profileId,
+    int minCount = 2,
+  }) {
     final stmt = _db.prepare('''
       SELECT canonical_code, COUNT(*) as cnt
       FROM observations
+      WHERE profile_id = ?
       GROUP BY canonical_code
       HAVING cnt >= ?
     ''');
-    final rows = stmt.select([minCount]);
+    final rows = stmt.select([profileId, minCount]);
     stmt.close();
 
     final biomarkers = <ObservationEntry>[];
     for (final row in rows) {
       final code = row['canonical_code'] as String;
-      final obsList = getObservationsByCanonicalCode(code);
+      final obsList = getObservationsByCanonicalCode(
+        code,
+        profileId: profileId,
+      );
       if (obsList.isNotEmpty) {
         biomarkers.add(obsList.last); // latest observation
       }
@@ -470,17 +683,22 @@ class AppDatabase {
     return biomarkers;
   }
 
-  List<ObservationEntry> getAbnormalObservations({int? limit}) {
+  List<ObservationEntry> getAbnormalObservations({
+    required int profileId,
+    int? limit,
+  }) {
     String sql = '''
       SELECT * FROM observations
-      WHERE abnormal_flag IN ('HIGH', 'LOW', 'ABNORMAL')
+      WHERE profile_id = ? AND abnormal_flag IN ('HIGH', 'LOW', 'ABNORMAL')
       ORDER BY observed_at DESC
     ''';
+    final params = <Object?>[profileId];
     if (limit != null) {
-      sql += ' LIMIT $limit';
+      sql += ' LIMIT ?';
+      params.add(limit);
     }
     final stmt = _db.prepare(sql);
-    final rows = stmt.select();
+    final rows = stmt.select(params);
     stmt.close();
     return rows.map((r) => ObservationEntry.fromMap(r)).toList();
   }
@@ -489,16 +707,17 @@ class AppDatabase {
   // Medications DAO
   // ---------------------------------------------------------------------------
 
-  void insertMedications(List<MedicationEntry> meds) {
+  void insertMedications(List<MedicationEntry> meds, {required int profileId}) {
     if (meds.isEmpty) return;
+    _assertDocsOwned(meds.map((m) => m.docId), profileId);
     _db.execute('BEGIN TRANSACTION;');
     try {
       final stmt = _db.prepare('''
         INSERT INTO medications (
           id, doc_id, drug_name_raw, generic_name, dosage,
           frequency, duration_days, prescribed_at, page_num,
-          bbox_json, confidence, is_user_verified
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          bbox_json, confidence, is_user_verified, profile_id
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ''');
       for (final med in meds) {
         stmt.execute([
@@ -514,6 +733,7 @@ class AppDatabase {
           med.bboxJson,
           med.confidence,
           med.isUserVerified ? 1 : 0,
+          profileId,
         ]);
       }
       stmt.close();
@@ -524,20 +744,27 @@ class AppDatabase {
     }
   }
 
-  List<MedicationEntry> getMedicationsForDocument(String docId) {
+  List<MedicationEntry> getMedicationsForDocument(
+    String docId, {
+    required int profileId,
+  }) {
     final stmt = _db.prepare(
-      'SELECT * FROM medications WHERE doc_id = ? ORDER BY page_num ASC',
+      'SELECT * FROM medications WHERE doc_id = ? AND profile_id = ? '
+      'ORDER BY page_num ASC',
     );
-    final rows = stmt.select([docId]);
+    final rows = stmt.select([docId, profileId]);
     stmt.close();
     return rows.map((r) => MedicationEntry.fromMap(r)).toList();
   }
 
-  List<MedicationEntry> getAllMedications({int? sinceTimestamp}) {
-    String sql = 'SELECT * FROM medications';
-    final params = <dynamic>[];
+  List<MedicationEntry> getAllMedications({
+    required int profileId,
+    int? sinceTimestamp,
+  }) {
+    String sql = 'SELECT * FROM medications WHERE profile_id = ?';
+    final params = <dynamic>[profileId];
     if (sinceTimestamp != null) {
-      sql += ' WHERE prescribed_at >= ?';
+      sql += ' AND prescribed_at >= ?';
       params.add(sinceTimestamp);
     }
     sql += ' ORDER BY prescribed_at DESC';
@@ -551,15 +778,19 @@ class AppDatabase {
   // Clinical Events DAO
   // ---------------------------------------------------------------------------
 
-  void insertClinicalEvents(List<ClinicalEventEntry> events) {
+  void insertClinicalEvents(
+    List<ClinicalEventEntry> events, {
+    required int profileId,
+  }) {
     if (events.isEmpty) return;
+    _assertDocsOwned(events.map((e) => e.docId), profileId);
     _db.execute('BEGIN TRANSACTION;');
     try {
       final stmt = _db.prepare('''
         INSERT INTO clinical_events (
           id, doc_id, event_type, summary_text, event_date,
-          page_num, bbox_json, confidence
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+          page_num, bbox_json, confidence, profile_id
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
       ''');
       for (final event in events) {
         stmt.execute([
@@ -571,6 +802,7 @@ class AppDatabase {
           event.pageNum,
           event.bboxJson,
           event.confidence,
+          profileId,
         ]);
       }
       stmt.close();
@@ -581,23 +813,28 @@ class AppDatabase {
     }
   }
 
-  List<ClinicalEventEntry> getClinicalEventsForDocument(String docId) {
-    final stmt = _db.prepare('SELECT * FROM clinical_events WHERE doc_id = ?');
-    final rows = stmt.select([docId]);
+  List<ClinicalEventEntry> getClinicalEventsForDocument(
+    String docId, {
+    required int profileId,
+  }) {
+    final stmt = _db.prepare(
+      'SELECT * FROM clinical_events WHERE doc_id = ? AND profile_id = ?',
+    );
+    final rows = stmt.select([docId, profileId]);
     stmt.close();
     return rows.map((r) => ClinicalEventEntry.fromMap(r)).toList();
   }
 
   // ---------------------------------------------------------------------------
-  // Cloud Consent Logs DAO
+  // Cloud Consent Logs DAO (prototype disclosure audit)
   // ---------------------------------------------------------------------------
 
-  void insertConsentLog(CloudConsentEntry log) {
+  void insertConsentLog(CloudConsentEntry log, {required int profileId}) {
     final stmt = _db.prepare('''
       INSERT INTO cloud_consent_logs (
         id, timestamp, destination_provider, query_intent,
-        disclosed_fields_json, payload_sha256, user_decision
-      ) VALUES (?, ?, ?, ?, ?, ?, ?)
+        disclosed_fields_json, payload_sha256, user_decision, profile_id
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     ''');
     stmt.execute([
       log.id,
@@ -607,15 +844,16 @@ class AppDatabase {
       log.disclosedFieldsJson,
       log.payloadSha256,
       log.userDecision.value,
+      profileId,
     ]);
     stmt.close();
   }
 
-  List<CloudConsentEntry> getAllConsentLogs() {
+  List<CloudConsentEntry> getAllConsentLogs({required int profileId}) {
     final stmt = _db.prepare(
-      'SELECT * FROM cloud_consent_logs ORDER BY timestamp DESC',
+      'SELECT * FROM cloud_consent_logs WHERE profile_id = ? ORDER BY timestamp DESC',
     );
-    final rows = stmt.select();
+    final rows = stmt.select([profileId]);
     stmt.close();
     return rows.map((r) => CloudConsentEntry.fromMap(r)).toList();
   }
@@ -624,12 +862,13 @@ class AppDatabase {
   // Conversational Chat Messages DAO
   // ---------------------------------------------------------------------------
 
-  void insertChatMessage(ChatMessageEntry msg) {
+  void insertChatMessage(ChatMessageEntry msg, {required int profileId}) {
     final stmt = _db.prepare('''
       INSERT INTO chat_messages (
         id, session_id, role, content, engine_type,
-        citations_json, trend_json, created_at, latency_ms, is_deflected
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        citations_json, trend_json, created_at, latency_ms, is_deflected,
+        profile_id
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ''');
     final map = msg.toMap();
     stmt.execute([
@@ -643,27 +882,37 @@ class AppDatabase {
       map['created_at'],
       map['latency_ms'],
       map['is_deflected'],
+      profileId,
     ]);
     stmt.close();
   }
 
-  List<ChatMessageEntry> getChatMessages({String sessionId = 'default_session'}) {
+  List<ChatMessageEntry> getChatMessages({
+    required int profileId,
+    String sessionId = 'default_session',
+  }) {
     final stmt = _db.prepare(
-      'SELECT * FROM chat_messages WHERE session_id = ? ORDER BY created_at ASC',
+      'SELECT * FROM chat_messages WHERE session_id = ? AND profile_id = ? '
+      'ORDER BY created_at ASC',
     );
-    final rows = stmt.select([sessionId]);
+    final rows = stmt.select([sessionId, profileId]);
     stmt.close();
     return rows.map((r) => ChatMessageEntry.fromMap(r)).toList();
   }
 
-  void clearChatMessages({String sessionId = 'default_session'}) {
-    final stmt = _db.prepare('DELETE FROM chat_messages WHERE session_id = ?');
-    stmt.execute([sessionId]);
+  void clearChatMessages({
+    required int profileId,
+    String sessionId = 'default_session',
+  }) {
+    final stmt = _db.prepare(
+      'DELETE FROM chat_messages WHERE session_id = ? AND profile_id = ?',
+    );
+    stmt.execute([sessionId, profileId]);
     stmt.close();
   }
 
   // ---------------------------------------------------------------------------
-  // App Settings DAO (Key-Value)
+  // App Settings DAO (Key-Value, app-wide)
   // ---------------------------------------------------------------------------
 
   String? getSetting(String key) {
@@ -692,18 +941,36 @@ class AppDatabase {
   // Database Wipe & Portability
   // ---------------------------------------------------------------------------
 
+  /// Vault wipe: deletes every record of both profiles, the consent history,
+  /// the send log and the parent profile. Profile 1 (self) stays.
   void wipeAllData() {
     _db.execute('PRAGMA foreign_keys = OFF;');
-    _db.execute('DELETE FROM observations;');
-    _db.execute('DELETE FROM medications;');
-    _db.execute('DELETE FROM clinical_events;');
-    _db.execute('DELETE FROM documents;');
-    _db.execute('DELETE FROM cloud_consent_logs;');
-    _db.execute('DELETE FROM chat_messages;');
+    _db.execute('BEGIN IMMEDIATE;');
     try {
-      _db.execute('DELETE FROM ocr_fts;');
-    } catch (_) {}
-    _db.execute('PRAGMA foreign_keys = ON;');
+      _db.execute('DELETE FROM observations;');
+      _db.execute('DELETE FROM medications;');
+      _db.execute('DELETE FROM clinical_events;');
+      _db.execute('DELETE FROM documents;');
+      _db.execute('DELETE FROM cloud_consent_logs;');
+      _db.execute('DELETE FROM chat_messages;');
+      _db.execute('DELETE FROM send_log;');
+      // consents is append-only during normal use; a full wipe is the one
+      // place it is cleared, so lift the triggers inside this transaction.
+      _db.execute('DROP TRIGGER IF EXISTS consents_no_update;');
+      _db.execute('DROP TRIGGER IF EXISTS consents_no_delete;');
+      _db.execute('DELETE FROM consents;');
+      Migrator.createConsentTriggers(_db);
+      _db.execute('DELETE FROM profiles WHERE id <> ${ProfileIds.self};');
+      try {
+        _db.execute('DELETE FROM ocr_fts;');
+      } catch (_) {}
+      _db.execute('COMMIT;');
+    } catch (e) {
+      _db.execute('ROLLBACK;');
+      rethrow;
+    } finally {
+      _db.execute('PRAGMA foreign_keys = ON;');
+    }
   }
 
   void dispose() {

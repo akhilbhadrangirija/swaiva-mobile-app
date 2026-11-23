@@ -428,6 +428,7 @@ class StructuredHealthResponse {
   factory StructuredHealthResponse.fromMessage(
     ChatMessageEntry msg, {
     AppDatabase? db,
+    int? profileId,
   }) {
     // 1. Deflected safety responses
     if (msg.isDeflected) {
@@ -465,7 +466,7 @@ class StructuredHealthResponse {
     }
 
     // 4. Construct from citations, trend, and content
-    return _buildFromCitationsAndTrend(msg, db);
+    return _buildFromCitationsAndTrend(msg, db, profileId);
   }
 
   factory StructuredHealthResponse._fromJsonMap(
@@ -496,6 +497,7 @@ class StructuredHealthResponse {
   static StructuredHealthResponse _buildFromCitationsAndTrend(
     ChatMessageEntry msg,
     AppDatabase? db,
+    int? profileId,
   ) {
     final sources = _buildSourcesFromCitations(msg.citations);
 
@@ -503,7 +505,7 @@ class StructuredHealthResponse {
     final readings = <LabReadingModel>[];
     for (int i = 0; i < msg.citations.length; i++) {
       final fact = msg.citations[i];
-      final reading = _parseReadingFromFact(fact, sourceIndex: i + 1, db: db);
+      final reading = _parseReadingFromFact(fact, sourceIndex: i + 1, db: db, profileId: profileId);
       readings.add(reading);
     }
 
@@ -714,13 +716,15 @@ class StructuredHealthResponse {
     CitedFact fact, {
     required int sourceIndex,
     AppDatabase? db,
+    int? profileId,
   }) {
     // 1. If db is provided and observationId is valid, query DB directly
-    if (db != null && fact.observationId.isNotEmpty) {
+    // Only look up rows of the profile the message belongs to.
+    if (db != null && profileId != null && fact.observationId.isNotEmpty) {
       try {
-        final obs = _queryObservation(db, fact.observationId);
+        final obs = _queryObservation(db, fact.observationId, profileId);
         if (obs != null) {
-          final doc = db.getDocumentById(obs.docId);
+          final doc = db.getDocumentById(obs.docId, profileId: profileId);
           return LabReadingModel(
             testName: obs.rawTestName,
             valueNumeric: obs.valueNumeric,
@@ -747,9 +751,13 @@ class StructuredHealthResponse {
     return _parseReadingFromStatement(stmt, fact, sourceIndex);
   }
 
-  static ObservationEntry? _queryObservation(AppDatabase db, String obsId) {
+  static ObservationEntry? _queryObservation(
+    AppDatabase db,
+    String obsId,
+    int profileId,
+  ) {
     try {
-      return db.getObservationById(obsId);
+      return db.getObservationById(obsId, profileId: profileId);
     } catch (_) {
       return null;
     }

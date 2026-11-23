@@ -9,6 +9,7 @@ import '../../../core/ai/local_document_extractor.dart';
 import '../../../core/database/models/document_entry.dart';
 import '../../vault/presentation/vault_providers.dart';
 import 'widgets/timeline_document_card.dart';
+import '../../profiles/presentation/active_profile_provider.dart';
 
 /// Primary Destination: Connected Health History & Memory Timeline
 class TimelineScreen extends ConsumerStatefulWidget {
@@ -44,6 +45,7 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
     final selectedFilter = ref.watch(selectedFilterChipProvider);
     final isAbnormalOnly = ref.watch(abnormalOnlyFilterProvider);
     final db = ref.watch(databaseProvider);
+    final profileId = ref.watch(activeProfileIdProvider);
 
     // Apply client-side search query across title, provider, and extracted observations/meds
     final filteredDocs = _searchQuery.isEmpty
@@ -54,14 +56,14 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
                 (d.providerName?.toLowerCase().contains(q) ?? false)) {
               return true;
             }
-            final obs = db.getObservationsForDocument(d.id);
+            final obs = db.getObservationsForDocument(d.id, profileId: profileId);
             if (obs.any((o) =>
                 o.rawTestName.toLowerCase().contains(q) ||
                 o.canonicalCode.toLowerCase().contains(q) ||
                 '${o.valueText} ${o.unit ?? ""}'.toLowerCase().contains(q))) {
               return true;
             }
-            final meds = db.getMedicationsForDocument(d.id);
+            final meds = db.getMedicationsForDocument(d.id, profileId: profileId);
             return meds.any((m) =>
                 m.drugNameRaw.toLowerCase().contains(q) ||
                 (m.genericName?.toLowerCase().contains(q) ?? false));
@@ -317,6 +319,7 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
                       final isLast = idx == docsInMonth.length - 1;
                       final observations = db.getObservationsForDocument(
                         doc.id,
+                        profileId: profileId,
                       );
 
                       return TimelineDocumentCard(
@@ -577,12 +580,14 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
       final dict = await ref.read(biomarkerDictionaryProvider.future);
       final extractor = LocalDocumentExtractor(dictionary: dict);
       final db = ref.read(databaseProvider);
+      final profileId = ref.read(activeProfileIdProvider);
 
       final summary = await extractor.extractAndSaveDocument(
         docId: doc.id,
         bytes: bytes,
         mimeType: doc.mimeType,
         db: db,
+        profileId: profileId,
       );
       final factCount = summary.observations.length;
 

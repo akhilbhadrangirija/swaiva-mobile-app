@@ -23,6 +23,9 @@ class HealthChatMessage extends StatelessWidget {
   final ChatMessageEntry message;
   final AiInferenceEngine? fallbackEngine;
   final AppDatabase? database;
+
+  /// Profile the message belongs to; required for DB lookups of citations.
+  final int? profileId;
   final ValueChanged<SourceCitationModel>? onSourceTap;
   final VoidCallback? onCloudEscalate;
   final bool isStreaming;
@@ -32,6 +35,7 @@ class HealthChatMessage extends StatelessWidget {
     required this.message,
     this.fallbackEngine,
     this.database,
+    this.profileId,
     this.onSourceTap,
     this.onCloudEscalate,
     this.isStreaming = false,
@@ -48,6 +52,7 @@ class HealthChatMessage extends StatelessWidget {
     final structured = StructuredHealthResponse.fromMessage(
       message,
       db: database,
+      profileId: profileId,
     );
 
     return Padding(

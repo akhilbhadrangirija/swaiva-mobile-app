@@ -21,7 +21,7 @@ void main() {
       keystoreProvider: KeystoreProvider(),
       customVaultDir: tempVaultDir.path,
     );
-    repository = DocumentVaultRepository(db: db, vault: vault);
+    repository = DocumentVaultRepository(db: db, vault: vault, profileId: 1);
   });
 
   tearDown(() async {

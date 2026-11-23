@@ -9,8 +9,8 @@ Status: Phase 0 approved 23 Nov 2026 (defaults O2–O5, P1–P5 accepted).
 |---|---|---|---|---|
 | 0 | Plan + baseline import | done | 160 | |
 | 1 | Firebase wiring (firebase_ai, App Check, Remote Config) | done | 177 | Debug APK builds without `google-services.json`. You still need to create the Firebase project and register the debug token (README). |
-| 2 | Migration + DB encryption | next | | |
-| 3 | Profile switcher, Add a parent | | | |
+| 2 | Migration + DB encryption + profile-scoped DAOs | done | 213 | `user_version` 0→2; existing rows → profile 1; DB encrypted in place (sqlite3mc). FK/ADD COLUMN bug found by test (D-008). |
+| 3 | Profile switcher, Add a parent | next | | `activeProfileIdProvider` exists; UI + persistence to do. Prototype keeps user name/age/sex in `app_settings` — reconcile with `profiles.display_name`. |
 | 4 | AnswerWriter, device check, fallback | | | |
 | 5 | Consent notice, Privacy Center | | | |
 | 6 | Cloud extraction + manual entry | | | |
@@ -20,7 +20,7 @@ Status: Phase 0 approved 23 Nov 2026 (defaults O2–O5, P1–P5 accepted).
 | 10 | Demo data | | | |
 | 11 | Tests, release builds | | | |
 
-**Build machine note:** the disk had ~2.3 GB free during milestone 1, and the first Gradle build failed with "No space left on device". Release builds and the 2.58 GB Gemma file need more room.
+**Build machine note:** the disk had ~2.3 GB free during milestone 1 and 1.4 GB after milestone 2, and the first Gradle build failed with "No space left on device". Release builds and the 2.58 GB Gemma file need more room.
 
 ---
 
@@ -130,7 +130,7 @@ CREATE INDEX idx_obs_profile_code_date ON observations(profile_id, canonical_cod
 ```
 `ADD COLUMN … DEFAULT 1` moves every existing row to profile 1 in one metadata-only step (no row rewrite). Add `user_edited`-equivalent: `observations.is_user_verified` already exists.
 
-**v3 — `report_text` FTS5**
+**v3 — `report_text` FTS5 (milestone 8)**
 ```sql
 CREATE VIRTUAL TABLE report_text USING fts5(report_id UNINDEXED, profile_id UNINDEXED, body);
 INSERT INTO report_text (report_id, profile_id, body)

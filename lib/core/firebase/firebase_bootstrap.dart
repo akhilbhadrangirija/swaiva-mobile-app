@@ -37,13 +37,17 @@ class FirebaseBootstrapResult {
 }
 
 typedef FirebaseInitializer = Future<void> Function();
-typedef AppCheckActivator = Future<void> Function(AndroidAppCheckProvider provider);
+typedef AppCheckActivator = Future<void> Function(
+  AndroidAppCheckProvider provider,
+);
 
 /// Debug token for App Check, passed at build time with
 /// `--dart-define=APP_CHECK_DEBUG_TOKEN=...`. Never committed. When empty, the
 /// Android SDK generates a token and prints it to logcat on first run so it
 /// can be registered in the Firebase console (see README).
-const String kAppCheckDebugToken = String.fromEnvironment('APP_CHECK_DEBUG_TOKEN');
+const String kAppCheckDebugToken = String.fromEnvironment(
+  'APP_CHECK_DEBUG_TOKEN',
+);
 
 /// Initialises Firebase core and App Check.
 ///

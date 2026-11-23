@@ -59,6 +59,7 @@ class LocalDocumentExtractor {
     required List<int> bytes,
     required String mimeType,
     required AppDatabase db,
+    required int profileId,
     int? fallbackDate,
   }) async {
     if (mimeType == 'application/pdf') {
@@ -66,6 +67,7 @@ class LocalDocumentExtractor {
         docId: docId,
         pdfBytes: bytes,
         db: db,
+        profileId: profileId,
         fallbackDate: fallbackDate,
       );
     } else {
@@ -77,6 +79,7 @@ class LocalDocumentExtractor {
           docId: docId,
           imageFile: tempFile,
           db: db,
+          profileId: profileId,
           fallbackDate: fallbackDate,
         );
       } finally {
@@ -93,6 +96,7 @@ class LocalDocumentExtractor {
     required String docId,
     required List<int> pdfBytes,
     required AppDatabase db,
+    required int profileId,
     int? fallbackDate,
   }) async {
     final observations = <ObservationEntry>[];
@@ -116,6 +120,7 @@ class LocalDocumentExtractor {
             docId: docId,
             imageFile: tempFile,
             db: db,
+            profileId: profileId,
             fallbackDate: fallbackDate,
           );
           observations.addAll(summary.observations);
@@ -142,6 +147,7 @@ class LocalDocumentExtractor {
         docId: docId,
         rawText: text,
         db: db,
+        profileId: profileId,
         fallbackDate: fallbackDate,
       );
     }
@@ -161,6 +167,7 @@ class LocalDocumentExtractor {
     required String docId,
     required File imageFile,
     required AppDatabase db,
+    required int profileId,
     int? fallbackDate,
   }) async {
     final bytes = await imageFile.readAsBytes();
@@ -205,25 +212,26 @@ class LocalDocumentExtractor {
 
     // Persist observations
     if (summary.observations.isNotEmpty) {
-      db.insertObservations(summary.observations);
+      db.insertObservations(summary.observations, profileId: profileId);
     }
 
     // Persist medications
     if (summary.medications.isNotEmpty) {
-      db.insertMedications(summary.medications);
+      db.insertMedications(summary.medications, profileId: profileId);
     }
 
     // Index raw OCR text in FTS5 full-text index
     if (summary.rawOcrText.trim().isNotEmpty) {
       db.insertOcrFts(
         docId: docId,
+        profileId: profileId,
         pageNum: 1,
         rawText: summary.rawOcrText,
       );
     }
 
     // Update document record with detected provider and date
-    final existingDoc = db.getDocumentById(docId);
+    final existingDoc = db.getDocumentById(docId, profileId: profileId);
     if (existingDoc != null) {
       final updatedDoc = existingDoc.copyWith(
         providerName: summary.detectedProvider ?? existingDoc.providerName,
@@ -232,7 +240,7 @@ class LocalDocumentExtractor {
             ? ProcessingStatus.needsReview
             : ProcessingStatus.verified,
       );
-      db.updateDocument(updatedDoc);
+      db.updateDocument(updatedDoc, profileId: profileId);
     }
 
     return summary;
@@ -450,6 +458,7 @@ class LocalDocumentExtractor {
     required String docId,
     required String rawText,
     required AppDatabase db,
+    required int profileId,
     int? fallbackDate,
   }) async {
     final detectedProvider = _extractProviderFromText(rawText);
@@ -487,7 +496,7 @@ class LocalDocumentExtractor {
     }
 
     if (observations.isNotEmpty) {
-      db.insertObservations(observations);
+      db.insertObservations(observations, profileId: profileId);
     }
 
     final medications = _extractMedications(
@@ -496,26 +505,27 @@ class LocalDocumentExtractor {
       reportDate: detectedDate,
     );
     if (medications.isNotEmpty) {
-      db.insertMedications(medications);
+      db.insertMedications(medications, profileId: profileId);
     }
 
     // Index raw text in FTS5 full-text index
     if (rawText.trim().isNotEmpty) {
       db.insertOcrFts(
         docId: docId,
+        profileId: profileId,
         pageNum: 1,
         rawText: rawText,
       );
     }
 
-    final existingDoc = db.getDocumentById(docId);
+    final existingDoc = db.getDocumentById(docId, profileId: profileId);
     if (existingDoc != null) {
       final updatedDoc = existingDoc.copyWith(
         providerName: detectedProvider ?? existingDoc.providerName,
         reportDate: detectedDate,
         processingStatus: ProcessingStatus.verified,
       );
-      db.updateDocument(updatedDoc);
+      db.updateDocument(updatedDoc, profileId: profileId);
     }
 
     return LocalExtractionSummary(

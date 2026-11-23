@@ -96,9 +96,13 @@ class GroundedQaService {
   final BiomarkerDictionary dictionary;
   final LocalLlmService localLlmService;
 
+  /// Answers, citations and searches use only this profile's records.
+  final int profileId;
+
   GroundedQaService({
     required this.db,
     required this.dictionary,
+    required this.profileId,
     LocalLlmService? localLlmService,
   }) : localLlmService = localLlmService ?? LocalLlmService();
 
@@ -187,7 +191,11 @@ class GroundedQaService {
 
     // Step 2: Deterministic Value Question Tool Calling (Layer A)
     // For queries like "How has my sugar changed across my last 3 reports?", "Which results outside range?"
-    final toolDispatcher = QaToolDispatcher(db: db, dictionary: dictionary);
+    final toolDispatcher = QaToolDispatcher(
+      db: db,
+      dictionary: dictionary,
+      profileId: profileId,
+    );
     final toolResult = toolDispatcher.tryDispatch(query);
     if (toolResult != null) {
       if (toolResult.observations.isEmpty) {
@@ -239,15 +247,15 @@ class GroundedQaService {
 
     List<ObservationEntry> matchingObservations = [];
     if (canonicalCode != null) {
-      matchingObservations = db.getObservationsByCanonicalCode(canonicalCode);
+      matchingObservations = db.getObservationsByCanonicalCode(canonicalCode, profileId: profileId);
     } else {
       // Step 2b: Lexical & FTS5 Retrieval
-      final ftsMatches = db.searchOcrFts(query);
+      final ftsMatches = db.searchOcrFts(query, profileId: profileId);
       final ftsDocIds = ftsMatches.map((m) => m['doc_id'] as String).toSet();
 
       // General keyword & token search over all observations in vault
-      final allDocs = db.getAllDocuments();
-      final allObs = allDocs.expand((d) => db.getObservationsForDocument(d.id)).toList();
+      final allDocs = db.getAllDocuments(profileId: profileId);
+      final allObs = allDocs.expand((d) => db.getObservationsForDocument(d.id, profileId: profileId)).toList();
       final qLower = query.toLowerCase();
       final qWords = qLower.split(RegExp(r'\s+')).where((w) => w.length >= 3).toList();
 
@@ -270,7 +278,7 @@ class GroundedQaService {
 
     if (matchingObservations.isEmpty) {
       // Check medications
-      final meds = db.getAllMedications();
+      final meds = db.getAllMedications(profileId: profileId);
       final matchingMeds = meds
           .where(
             (m) =>
@@ -282,7 +290,7 @@ class GroundedQaService {
 
       if (matchingMeds.isNotEmpty) {
         final facts = matchingMeds.map((m) {
-          final doc = db.getDocumentById(m.docId);
+          final doc = db.getDocumentById(m.docId, profileId: profileId);
           final provider = doc?.providerName ?? 'Prescription';
           return CitedFact(
             statement:
@@ -357,7 +365,7 @@ class GroundedQaService {
     // Step 3: Verified Citation Extraction
     final verifiedFacts = <CitedFact>[];
     for (final obs in matchingObservations) {
-      final doc = db.getDocumentById(obs.docId);
+      final doc = db.getDocumentById(obs.docId, profileId: profileId);
       if (doc != null) {
         final provider = doc.providerName != null
             ? ' (${doc.providerName})'
@@ -517,7 +525,11 @@ class GroundedQaService {
     }
 
     // Step 2: Deterministic Value Question Tool Calling
-    final toolDispatcher = QaToolDispatcher(db: db, dictionary: dictionary);
+    final toolDispatcher = QaToolDispatcher(
+      db: db,
+      dictionary: dictionary,
+      profileId: profileId,
+    );
     final toolResult = toolDispatcher.tryDispatch(query);
     if (toolResult != null) {
       if (toolResult.observations.isEmpty) {
@@ -589,12 +601,12 @@ class GroundedQaService {
     final canonicalCode = dictionary.matchCanonicalCode(query);
     List<ObservationEntry> matchingObservations = [];
     if (canonicalCode != null) {
-      matchingObservations = db.getObservationsByCanonicalCode(canonicalCode);
+      matchingObservations = db.getObservationsByCanonicalCode(canonicalCode, profileId: profileId);
     } else {
-      final ftsMatches = db.searchOcrFts(query);
+      final ftsMatches = db.searchOcrFts(query, profileId: profileId);
       final ftsDocIds = ftsMatches.map((m) => m['doc_id'] as String).toSet();
-      final allDocs = db.getAllDocuments();
-      final allObs = allDocs.expand((d) => db.getObservationsForDocument(d.id)).toList();
+      final allDocs = db.getAllDocuments(profileId: profileId);
+      final allObs = allDocs.expand((d) => db.getObservationsForDocument(d.id, profileId: profileId)).toList();
       final qLower = query.toLowerCase();
       final qWords = qLower.split(RegExp(r'\s+')).where((w) => w.length >= 3).toList();
 
@@ -617,7 +629,7 @@ class GroundedQaService {
 
     if (matchingObservations.isEmpty) {
       // Check medications
-      final meds = db.getAllMedications();
+      final meds = db.getAllMedications(profileId: profileId);
       final matchingMeds = meds
           .where(
             (m) =>
@@ -629,7 +641,7 @@ class GroundedQaService {
 
       if (matchingMeds.isNotEmpty) {
         final facts = matchingMeds.map((m) {
-          final doc = db.getDocumentById(m.docId);
+          final doc = db.getDocumentById(m.docId, profileId: profileId);
           final provider = doc?.providerName ?? 'Prescription';
           return CitedFact(
             statement:
@@ -697,7 +709,7 @@ class GroundedQaService {
     // Step 4: Citations & Trend Calculation
     final verifiedFacts = <CitedFact>[];
     for (final obs in matchingObservations) {
-      final doc = db.getDocumentById(obs.docId);
+      final doc = db.getDocumentById(obs.docId, profileId: profileId);
       if (doc != null) {
         final provider = doc.providerName != null ? ' (${doc.providerName})' : '';
         final dateStr = DateTime.fromMillisecondsSinceEpoch(obs.observedAt)
@@ -943,7 +955,7 @@ class GroundedQaService {
   }
 
   ({List<CitedFact> citations, String text}) _buildVaultOverviewResponse() {
-    final docs = db.getAllDocuments();
+    final docs = db.getAllDocuments(profileId: profileId);
     if (docs.isEmpty) {
       return (
         citations: <CitedFact>[],

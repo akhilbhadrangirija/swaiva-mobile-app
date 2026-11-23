@@ -6,6 +6,7 @@ import '../../../core/ai/local_llm_service.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/database/models/chat_message_entry.dart';
 import '../../../core/normalizer/biomarker_dictionary.dart';
+import '../../profiles/presentation/active_profile_provider.dart';
 import '../../vault/presentation/vault_providers.dart';
 import '../domain/grounded_qa_service.dart';
 
@@ -55,7 +56,13 @@ final groundedQaServiceProvider = Provider<GroundedQaService>((ref) {
   final dictAsync = ref.watch(biomarkerDictionaryProvider);
   final dict = dictAsync.value ?? BiomarkerDictionary(const []);
   final llm = ref.watch(localLlmServiceProvider);
-  return GroundedQaService(db: db, dictionary: dict, localLlmService: llm);
+  final profileId = ref.watch(activeProfileIdProvider);
+  return GroundedQaService(
+    db: db,
+    dictionary: dict,
+    profileId: profileId,
+    localLlmService: llm,
+  );
 });
 
 class ChatNotifier extends StateNotifier<ChatState> {
@@ -63,10 +70,16 @@ class ChatNotifier extends StateNotifier<ChatState> {
   final Ref _ref;
   final Uuid _uuid;
 
-  ChatNotifier(this._db, this._ref, {Uuid? uuid})
+  /// The chat history and answers of this notifier belong to this profile.
+  final int profileId;
+
+  ChatNotifier(this._db, this._ref, {required this.profileId, Uuid? uuid})
       : _uuid = uuid ?? const Uuid(),
         super(ChatState(
-          messages: _db.getChatMessages(sessionId: 'default_session'),
+          messages: _db.getChatMessages(
+            profileId: profileId,
+            sessionId: 'default_session',
+          ),
         )) {
     _initEngine();
   }
@@ -98,7 +111,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
     final previousHistory = List<ChatMessageEntry>.from(state.messages);
 
     // Persist and show user message
-    _db.insertChatMessage(userMsg);
+    _db.insertChatMessage(userMsg, profileId: profileId);
     state = state.copyWith(
       messages: [...state.messages, userMsg],
       isThinking: true,
@@ -107,6 +120,11 @@ class ChatNotifier extends StateNotifier<ChatState> {
     final stopwatch = Stopwatch()..start();
     try {
       final qaService = _ref.read(groundedQaServiceProvider);
+      if (qaService.profileId != profileId) {
+        // The active profile changed after this chat was opened; never answer
+        // one profile's question from the other's records.
+        throw StateError('Active profile changed during the request');
+      }
       final stream = qaService.streamQuestionResponse(trimmed, history: previousHistory);
 
       final assistantId = _uuid.v4();
@@ -162,7 +180,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
         final finalMsg = liveAssistantMsg.copyWith(
           latencyMs: stopwatch.elapsedMilliseconds,
         );
-        _db.insertChatMessage(finalMsg);
+        _db.insertChatMessage(finalMsg, profileId: profileId);
         final updatedList = List<ChatMessageEntry>.from(state.messages);
         if (updatedList.isNotEmpty && updatedList.last.id == assistantId) {
           updatedList[updatedList.length - 1] = finalMsg;
@@ -185,7 +203,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
         latencyMs: stopwatch.elapsedMilliseconds,
       );
 
-      _db.insertChatMessage(errorMsg);
+      _db.insertChatMessage(errorMsg, profileId: profileId);
       state = state.copyWith(
         messages: [...state.messages, errorMsg],
         isThinking: false,
@@ -196,17 +214,18 @@ class ChatNotifier extends StateNotifier<ChatState> {
 
   void clearHistory() {
     final sessionId = state.activeSessionId ?? 'default_session';
-    _db.clearChatMessages(sessionId: sessionId);
+    _db.clearChatMessages(profileId: profileId, sessionId: sessionId);
     state = state.copyWith(messages: []);
   }
 
   void addMessage(ChatMessageEntry msg) {
-    _db.insertChatMessage(msg);
+    _db.insertChatMessage(msg, profileId: profileId);
     state = state.copyWith(messages: [...state.messages, msg]);
   }
 }
 
 final chatNotifierProvider = StateNotifierProvider<ChatNotifier, ChatState>((ref) {
   final db = ref.watch(databaseProvider);
-  return ChatNotifier(db, ref);
+  final profileId = ref.watch(activeProfileIdProvider);
+  return ChatNotifier(db, ref, profileId: profileId);
 });

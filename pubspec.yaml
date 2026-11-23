@@ -78,3 +78,11 @@ flutter:
 
 dependency_overrides:
   path_provider_foundation: 2.4.1
+
+# SQLite3MultipleCiphers build of the bundled SQLite (encrypted DB, FTS5).
+# Same sqlite3 package version; only the native library changes.
+# See docs/DECISIONS.md D-006.
+hooks:
+  user_defines:
+    sqlite3:
+      source: sqlite3mc

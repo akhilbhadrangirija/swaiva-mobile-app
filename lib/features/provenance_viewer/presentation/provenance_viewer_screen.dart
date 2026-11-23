@@ -12,6 +12,7 @@ import '../../../core/database/models/document_entry.dart';
 import '../../../core/database/models/observation_entry.dart';
 import '../../../shared/widgets/swaiva_icon_button.dart';
 import '../../vault/presentation/vault_providers.dart';
+import '../../profiles/presentation/active_profile_provider.dart';
 
 /// Document Provenance Viewer matching the Swaiva HTML reference design.
 /// Includes interactive pinch-to-zoom canvas, electric blue bounding-box highlight (`.pg-hl`),
@@ -90,12 +91,14 @@ class _ProvenanceViewerScreenState
       final dict = await ref.read(biomarkerDictionaryProvider.future);
       final extractor = LocalDocumentExtractor(dictionary: dict);
       final db = ref.read(databaseProvider);
+      final profileId = ref.read(activeProfileIdProvider);
 
       final summary = await extractor.extractAndSaveDocument(
         docId: doc.id,
         bytes: bytes,
         mimeType: doc.mimeType,
         db: db,
+        profileId: profileId,
       );
 
       ref.read(documentListProvider.notifier).refresh();
@@ -147,8 +150,9 @@ class _ProvenanceViewerScreenState
   @override
   Widget build(BuildContext context) {
     final db = ref.watch(databaseProvider);
-    final doc = db.getDocumentById(widget.documentId);
-    final observations = db.getObservationsForDocument(widget.documentId);
+    final profileId = ref.watch(activeProfileIdProvider);
+    final doc = db.getDocumentById(widget.documentId, profileId: profileId);
+    final observations = db.getObservationsForDocument(widget.documentId, profileId: profileId);
 
     final title = doc?.title ?? 'Medical Document';
     final provider = doc?.providerName ?? 'Clinical Laboratory';

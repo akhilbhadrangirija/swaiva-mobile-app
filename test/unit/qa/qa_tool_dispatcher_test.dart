@@ -18,8 +18,8 @@ void main() {
     db = AppDatabase.openInMemory();
     final jsonFile = File('assets/data/biomarker_dictionary.json');
     dictionary = BiomarkerDictionary.fromJsonString(jsonFile.readAsStringSync());
-    dispatcher = QaToolDispatcher(db: db, dictionary: dictionary);
-    qaService = GroundedQaService(db: db, dictionary: dictionary);
+    dispatcher = QaToolDispatcher(db: db, dictionary: dictionary, profileId: 1);
+    qaService = GroundedQaService(db: db, dictionary: dictionary, profileId: 1);
 
     // Seed 4 sequential lab reports with Fasting Blood Sugar
     final dates = [
@@ -46,6 +46,7 @@ void main() {
           importedAt: dates[i],
           processingStatus: ProcessingStatus.verified,
         ),
+        profileId: 1,
       );
 
       db.insertObservations([
@@ -67,7 +68,7 @@ void main() {
           confidence: 0.98,
           isUserVerified: true,
         ),
-      ]);
+      ], profileId: 1);
     }
 
     // Add an unrelated abnormal test: TSH in report 4
@@ -90,7 +91,7 @@ void main() {
         confidence: 0.96,
         isUserVerified: true,
       ),
-    ]);
+    ], profileId: 1);
   });
 
   tearDown(() {

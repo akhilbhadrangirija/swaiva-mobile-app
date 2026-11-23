@@ -12,6 +12,7 @@ import '../../../core/ai/local_ai_model_manager.dart';
 import '../../../core/database/models/cloud_consent_entry.dart';
 import '../../../core/security/app_lock_provider.dart';
 import '../../vault/presentation/vault_providers.dart';
+import '../../profiles/presentation/active_profile_provider.dart';
 
 /// Privacy & Vault Center ("You") matching the Swaiva HTML reference design.
 class PrivacyVaultCenterScreen extends ConsumerStatefulWidget {
@@ -30,7 +31,8 @@ class _PrivacyVaultCenterScreenState
     final lockNotifier = ref.read(appLockProvider.notifier);
     final documents = ref.watch(documentListProvider);
     final db = ref.watch(databaseProvider);
-    final consentLogs = db.getAllConsentLogs();
+    final profileId = ref.watch(activeProfileIdProvider);
+    final consentLogs = db.getAllConsentLogs(profileId: profileId);
     final approvedCount = consentLogs
         .where((l) => l.userDecision == UserDecision.approvedOnce)
         .length;

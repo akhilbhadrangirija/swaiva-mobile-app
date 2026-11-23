@@ -61,6 +61,7 @@ class DocumentIngestionService {
               bytes: bytes,
               mimeType: doc.mimeType,
               db: db,
+              profileId: repo.profileId,
             );
             totalExtracted += summary.observations.length;
           } catch (ocrError) {
@@ -142,6 +143,7 @@ class DocumentIngestionService {
               bytes: bytes,
               mimeType: doc.mimeType,
               db: db,
+              profileId: repo.profileId,
             );
             totalExtracted += summary.observations.length;
           } catch (ocrError) {

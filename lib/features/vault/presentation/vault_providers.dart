@@ -5,6 +5,7 @@ import '../../../core/database/models/document_entry.dart';
 import '../../../core/normalizer/biomarker_dictionary.dart';
 import '../../../core/security/encrypted_vault.dart';
 import '../../../core/security/keystore_provider.dart';
+import '../../profiles/presentation/active_profile_provider.dart';
 import '../data/document_vault_repository.dart';
 
 /// Database provider (overridable in tests with in-memory instance)
@@ -31,7 +32,8 @@ final documentVaultRepositoryProvider = Provider<DocumentVaultRepository>((
 ) {
   final db = ref.watch(databaseProvider);
   final vault = ref.watch(encryptedVaultProvider);
-  return DocumentVaultRepository(db: db, vault: vault);
+  final profileId = ref.watch(activeProfileIdProvider);
+  return DocumentVaultRepository(db: db, vault: vault, profileId: profileId);
 });
 
 /// State notifier for document filter chip

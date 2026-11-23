@@ -22,7 +22,7 @@ void main() {
       dictionary = BiomarkerDictionary.fromJsonString(
         jsonFile.readAsStringSync(),
       );
-      qaService = GroundedQaService(db: db, dictionary: dictionary);
+      qaService = GroundedQaService(db: db, dictionary: dictionary, profileId: 1);
     });
 
     tearDown(() {
@@ -179,7 +179,7 @@ void main() {
           importedAt: now,
           processingStatus: ProcessingStatus.verified,
         );
-        db.insertDocument(doc);
+        db.insertDocument(doc, profileId: 1);
 
         final obs1 = ObservationEntry(
           id: 'obs-hba1c-1',
@@ -228,8 +228,8 @@ void main() {
           confidence: 0.92,
         );
 
-        db.insertObservations([obs1, obs2]);
-        db.insertMedications([med1]);
+        db.insertObservations([obs1, obs2], profileId: 1);
+        db.insertMedications([med1], profileId: 1);
       });
 
       test('answers biomarker question with verified citations and educational explanation', () async {

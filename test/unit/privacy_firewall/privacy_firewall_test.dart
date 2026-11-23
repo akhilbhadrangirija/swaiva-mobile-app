@@ -39,9 +39,9 @@ void main() {
         userDecision: UserDecision.approvedOnce,
       );
 
-      db.insertConsentLog(consent);
+      db.insertConsentLog(consent, profileId: 1);
 
-      final logs = db.getAllConsentLogs();
+      final logs = db.getAllConsentLogs(profileId: 1);
       expect(logs.length, 1);
       expect(logs.first.userDecision, UserDecision.approvedOnce);
       expect(logs.first.payloadSha256, payload.payloadSha256);
@@ -65,9 +65,9 @@ void main() {
       userDecision: UserDecision.cancelled,
     );
 
-    db.insertConsentLog(consent);
+    db.insertConsentLog(consent, profileId: 1);
 
-    final logs = db.getAllConsentLogs();
+    final logs = db.getAllConsentLogs(profileId: 1);
     expect(logs.length, 1);
     expect(logs.first.userDecision, UserDecision.cancelled);
   });

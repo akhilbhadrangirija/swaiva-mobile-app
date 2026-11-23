@@ -48,7 +48,10 @@ class VisitBriefData {
 class VisitBriefService {
   final AppDatabase db;
 
-  VisitBriefService({required this.db});
+  /// The brief is built only from this profile's records.
+  final int profileId;
+
+  VisitBriefService({required this.db, required this.profileId});
 
   /// Aggregates recent records across [timeframe] and generates clarifying questions
   VisitBriefData buildBrief({
@@ -60,9 +63,9 @@ class VisitBriefService {
         .millisecondsSinceEpoch;
 
     // 1. Gather all observations in timeframe
-    final allDocs = db.getAllDocuments();
+    final allDocs = db.getAllDocuments(profileId: profileId);
     final allObs = allDocs
-        .expand((d) => db.getObservationsForDocument(d.id))
+        .expand((d) => db.getObservationsForDocument(d.id, profileId: profileId))
         .where((o) => o.observedAt >= cutoffMillis)
         .toList();
 
@@ -87,11 +90,11 @@ class VisitBriefService {
     }).toList();
 
     // 3. Gather medications
-    final meds = db.getAllMedications(sinceTimestamp: cutoffMillis);
+    final meds = db.getAllMedications(profileId: profileId, sinceTimestamp: cutoffMillis);
 
     // 4. Gather clinical events
     final events = allDocs
-        .expand((d) => db.getClinicalEventsForDocument(d.id))
+        .expand((d) => db.getClinicalEventsForDocument(d.id, profileId: profileId))
         .where((e) => e.eventDate >= cutoffMillis)
         .toList();
 

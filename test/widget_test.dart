@@ -13,7 +13,11 @@ import 'package:swaiva_app/features/vault/data/document_vault_repository.dart';
 import 'package:swaiva_app/features/vault/presentation/vault_providers.dart';
 
 class MockDocumentVaultRepository extends DocumentVaultRepository {
-  MockDocumentVaultRepository({required super.db, required super.vault});
+  MockDocumentVaultRepository({
+    required super.db,
+    required super.vault,
+    super.profileId = 1,
+  });
 
   @override
   Future<List<int>> getDecryptedDocumentBytes(String docId) async {
@@ -206,7 +210,7 @@ void main() {
         importedAt: DateTime(2026, 3, 1).millisecondsSinceEpoch,
         processingStatus: ProcessingStatus.verified,
       );
-      testDb.insertDocument(doc);
+      testDb.insertDocument(doc, profileId: 1);
 
       final obs = ObservationEntry(
         id: 'obs-timeline-1',
@@ -225,7 +229,7 @@ void main() {
         bboxJson: '[0.1, 0.2, 0.4, 0.25]',
         confidence: 0.96,
       );
-      testDb.insertObservations([obs]);
+      testDb.insertObservations([obs], profileId: 1);
 
       await tester.pumpWidget(
         ProviderScope(
@@ -326,7 +330,7 @@ void main() {
         importedAt: DateTime(2026, 3, 1).millisecondsSinceEpoch,
         processingStatus: ProcessingStatus.verified,
       );
-      testDb.insertDocument(doc);
+      testDb.insertDocument(doc, profileId: 1);
 
       final obs = ObservationEntry(
         id: 'obs-detail-1',
@@ -345,7 +349,7 @@ void main() {
         bboxJson: '[0.1, 0.2, 0.4, 0.25]',
         confidence: 0.96,
       );
-      testDb.insertObservations([obs]);
+      testDb.insertObservations([obs], profileId: 1);
 
       await tester.pumpWidget(
         ProviderScope(
