@@ -94,3 +94,11 @@ This means everyday phones no longer run the prototype's regex extractor on impo
 - Abnormal flags are computed in Dart from the printed range; saved rows are marked user-verified.
 - The FTS text for these reports is scrubbed before indexing.
 - `PayloadGuard` rejects a "patient name" field only when its value was not redacted; scrubbed OCR keeps the label followed by `[NAME_REDACTED]`, which is fine (found by the flow test).
+
+## D-022 Write-and-check pipeline
+- `GroundedAnswerer` is the one place where a writer's reply is accepted. Checks, in order: non-empty, at least one `[fN]` citation, every cited id was given, every number appears in a fact line. Any failure, or any writer error (consent off/not answered, not configured, guard refusal, network), returns `TemplateAnswer` built from the facts, attributed to the deterministic engine.
+- Numbers in relative dates ("6 months ago") count as fact numbers (O4). This lets a coincidental number pass; accepted because the same number is in the facts the user can see.
+- Changes between reports are computed in Dart (`FactBuilder`) and given to the writer as their own facts, cited as "calculated from your last 2 reports". Facts are newest first, at most 8 readings.
+- Citations are swapped on the phone to "<report title>, <d MMM yyyy>"; the writer never sees titles or dates.
+- `GroundedQaService` takes the answerer as an optional dependency; the app provider always passes it. Existing tests that construct the service without it keep the prototype's path.
+- Ask shows the `explain` notice before the first question on everyday phones, only when the cloud is configured and enabled; declining still answers (template).

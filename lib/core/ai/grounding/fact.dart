@@ -27,6 +27,10 @@ class Fact {
   final String? labName;
   final String? observationId;
 
+  /// Set for facts computed in Dart (e.g. a change between two reports);
+  /// shown instead of a single report in the citation.
+  final String? computedLabel;
+
   const Fact({
     required this.id,
     required this.testName,
@@ -38,6 +42,7 @@ class Fact {
     required this.reportTitle,
     this.labName,
     this.observationId,
+    this.computedLabel,
   });
 
   /// The only representation of a fact that a writer (or the cloud) sees.

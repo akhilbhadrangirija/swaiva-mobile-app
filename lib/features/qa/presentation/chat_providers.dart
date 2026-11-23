@@ -3,6 +3,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/ai/ai_engine_types.dart';
 import '../../../core/ai/local_llm_service.dart';
+import '../../../core/ai/writer/writer_providers.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/database/models/chat_message_entry.dart';
 import '../../../core/normalizer/biomarker_dictionary.dart';
@@ -61,6 +62,7 @@ final groundedQaServiceProvider = Provider<GroundedQaService>((ref) {
     db: db,
     dictionary: dict,
     profileId: profileId,
+    answerer: ref.watch(groundedAnswererProvider),
     localLlmService: llm,
   );
 });

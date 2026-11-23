@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/ai/local_document_extractor.dart';
 import '../../../core/ai/writer/writer_providers.dart';
-import '../../../core/ai/writer/writer_selector.dart';
 import '../../../core/database/models/consent_record.dart';
 import '../../../core/database/models/document_entry.dart';
 import '../../../core/firebase/firebase_providers.dart';
@@ -23,13 +22,6 @@ final ocrReaderFactoryProvider =
     Provider<OcrReader Function(BiomarkerDictionary)>(
       (ref) => (dict) => MlKitOcrReader(LocalDocumentExtractor(dictionary: dict)),
     );
-
-/// Whether this phone takes the flagship path (honours SWAIVA_AI_PATH).
-final isFlagshipProvider = FutureProvider<bool>((ref) async {
-  if (kAiPathOverride == 'cloud') return false;
-  if (kAiPathOverride == 'ondevice') return true;
-  return ref.watch(writerSelectorProvider).isFlagship();
-});
 
 /// Turns a just-imported report into result rows on everyday phones:
 /// Gemini (read_report on) or manual entry, always reviewed before saving.

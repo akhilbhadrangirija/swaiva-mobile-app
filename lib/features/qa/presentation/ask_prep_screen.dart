@@ -31,6 +31,10 @@ import 'chat_providers.dart';
 import 'widgets/health_chat_message.dart';
 import 'widgets/model_attribution_badge.dart';
 import '../../profiles/presentation/active_profile_provider.dart';
+import '../../../core/database/models/consent_record.dart';
+import '../../consent/presentation/consent_notice_sheet.dart';
+import '../../../core/ai/writer/writer_providers.dart';
+import '../../../core/firebase/firebase_providers.dart';
 
 /// Primary Destination: Cited Q&A & Doctor Visit Preparation matching HTML reference
 class AskPrepScreen extends ConsumerStatefulWidget {
@@ -77,6 +81,22 @@ class _AskPrepScreenState extends ConsumerState<AskPrepScreen> {
     }
 
     _promptController.clear();
+    // Everyday phones answer with Gemini: show the explain notice before the
+    // first cloud call. Declining still answers, with the template answer.
+    final isFlagship = await ref
+        .read(isFlagshipProvider.future)
+        .catchError((Object _) => false);
+    // Only ask when a cloud call could actually happen.
+    final cloudReady = ref.read(cloudAvailabilityProvider).isReady &&
+        ref.read(cloudConfigSourceProvider).current.cloudEnabled;
+    if (!isFlagship && cloudReady && mounted) {
+      await ensureCloudConsent(
+        context,
+        ref,
+        profileId: ref.read(activeProfileIdProvider),
+        purpose: ConsentPurpose.explain,
+      );
+    }
     await ref.read(chatNotifierProvider.notifier).sendMessage(query);
     _scrollToBottom();
   }

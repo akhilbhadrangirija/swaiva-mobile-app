@@ -8,6 +8,10 @@ import '../../../core/database/models/observation_entry.dart';
 import '../../../core/normalizer/biomarker_dictionary.dart';
 import '../../trends/domain/trend_calculator.dart';
 import 'qa_tool_dispatcher.dart';
+import '../../../core/ai/grounding/fact_builder.dart';
+import '../../../core/ai/grounding/fact_prompt_builder.dart';
+import '../../../core/ai/grounding/grounded_answerer.dart';
+import '../../../core/database/models/consent_record.dart';
 
 class CitedFact {
   final String statement;
@@ -99,12 +103,34 @@ class GroundedQaService {
   /// Answers, citations and searches use only this profile's records.
   final int profileId;
 
+  /// Shared write-and-check pipeline (fact ids, number check, citation
+  /// swap, template fallback) for both writers. When null, the prototype's
+  /// LocalLlmService path is used (kept for existing tests).
+  final GroundedAnswerer? answerer;
+
   GroundedQaService({
     required this.db,
     required this.dictionary,
     required this.profileId,
+    this.answerer,
     LocalLlmService? localLlmService,
   }) : localLlmService = localLlmService ?? LocalLlmService();
+
+  /// Facts from SQL/FTS rows -> writer -> checks -> citation swap, or the
+  /// template answer.
+  Future<GroundedAnswer> _groundedAnswer(
+    String query,
+    List<ObservationEntry> observations,
+  ) {
+    final facts = FactBuilder.fromObservations(db, profileId, observations);
+    return answerer!.answer(WriterRequest(
+      purpose: ConsentPurpose.explain,
+      profileId: profileId,
+      task: WriterTask.answer,
+      question: query,
+      facts: facts,
+    ));
+  }
 
   /// Executes Q&A on user query enforcing hybrid retrieval, citation verification, and safety filtering
   Future<GroundedQaResponse> answerQuestion(
@@ -214,6 +240,16 @@ class GroundedQaService {
       final trendStr = toolResult.trend != null
           ? '${toolResult.trend!.canonicalCode}: ${toolResult.trend!.deltaFromPrevious != null && toolResult.trend!.deltaFromPrevious! >= 0 ? "+" : ""}${toolResult.trend!.deltaFromPrevious?.toStringAsFixed(1) ?? ""} ${toolResult.trend!.unit ?? ""} (${toolResult.trend!.percentChangeFromPrevious?.toStringAsFixed(1) ?? "0"}%) change'
           : null;
+
+      if (answerer != null) {
+        final g = await _groundedAnswer(query, toolResult.observations);
+        return GroundedQaResponse(
+          sourceFacts: toolResult.citations,
+          calculatedTrend: toolResult.trend,
+          educationalExplanation: g.text,
+          engineUsed: g.engine,
+        );
+      }
 
       String educationalText = '';
       try {
@@ -557,6 +593,19 @@ class GroundedQaService {
         isDone: false,
         engineUsed: engine,
       );
+
+      if (answerer != null) {
+        final g = await _groundedAnswer(query, toolResult.observations);
+        yield GroundedQaStreamEvent(
+          sourceFacts: toolResult.citations,
+          calculatedTrend: toolResult.trend,
+          textChunk: g.text,
+          accumulatedText: g.text,
+          isDone: true,
+          engineUsed: g.engine,
+        );
+        return;
+      }
 
       final buffer = StringBuffer();
       try {
