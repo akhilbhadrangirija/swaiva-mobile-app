@@ -1,0 +1,119 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/ai/local_document_extractor.dart';
+import '../../../core/ai/writer/writer_providers.dart';
+import '../../../core/ai/writer/writer_selector.dart';
+import '../../../core/database/models/consent_record.dart';
+import '../../../core/database/models/document_entry.dart';
+import '../../../core/firebase/firebase_providers.dart';
+import '../../../core/normalizer/biomarker_dictionary.dart';
+import '../../../core/security/pii_scrubber.dart';
+import '../../consent/presentation/consent_notice_sheet.dart';
+import '../../vault/presentation/vault_providers.dart';
+import '../data/ocr_reader.dart';
+import '../domain/cloud_extractor.dart';
+import '../domain/draft_result.dart';
+import '../domain/draft_saver.dart';
+import '../domain/extraction_router.dart';
+import 'draft_review_screen.dart';
+
+/// Builds the OCR reader (overridden in tests; ML Kit is native).
+final ocrReaderFactoryProvider =
+    Provider<OcrReader Function(BiomarkerDictionary)>(
+      (ref) => (dict) => MlKitOcrReader(LocalDocumentExtractor(dictionary: dict)),
+    );
+
+/// Whether this phone takes the flagship path (honours SWAIVA_AI_PATH).
+final isFlagshipProvider = FutureProvider<bool>((ref) async {
+  if (kAiPathOverride == 'cloud') return false;
+  if (kAiPathOverride == 'ondevice') return true;
+  return ref.watch(writerSelectorProvider).isFlagship();
+});
+
+/// Turns a just-imported report into result rows on everyday phones:
+/// Gemini (read_report on) or manual entry, always reviewed before saving.
+class ReportReadFlow {
+  ReportReadFlow._();
+
+  /// Returns the number of results saved, or `null` on a flagship, where
+  /// the caller keeps the prototype's on-device extraction.
+  static Future<int?> runIfNotFlagship(
+    BuildContext context,
+    WidgetRef ref, {
+    required DocumentEntry doc,
+    required List<int> bytes,
+    required int profileId,
+  }) async {
+    final isFlagship = await ref.read(isFlagshipProvider.future);
+    if (isFlagship) return null;
+
+    final cloudReady = ref.read(cloudAvailabilityProvider).isReady &&
+        ref.read(cloudConfigSourceProvider).current.cloudEnabled;
+    var granted = false;
+    if (cloudReady && context.mounted) {
+      granted = await ensureCloudConsent(
+        context,
+        ref,
+        profileId: profileId,
+        purpose: ConsentPurpose.readReport,
+      );
+    }
+    final path = ExtractionRouter.choose(
+      isFlagship: false,
+      readReportGranted: granted,
+      cloudReady: cloudReady,
+    );
+
+    final dict = await ref.read(biomarkerDictionaryProvider.future);
+    final ocr = await ref
+        .read(ocrReaderFactoryProvider)(dict)
+        .read(bytes: bytes, mimeType: doc.mimeType);
+    final scrubbed = PiiScrubber.scrubRawText(ocr.text);
+
+    var drafts = <DraftResult>[];
+    String banner;
+    if (path == ExtractionPath.cloud) {
+      try {
+        drafts = await CloudExtractor(ref.read(cloudGatewayProvider))
+            .extract(profileId: profileId, scrubbedText: scrubbed);
+        banner = drafts.isEmpty
+            ? 'Google AI found no results in this report. Enter them below.'
+            : 'Suggested by Google AI from the report text, after names, '
+                  'ID numbers and dates were removed on this phone. Check '
+                  'every row before saving.';
+      } catch (_) {
+        banner = 'This report could not be read with AI. Enter the results '
+            'from the report.';
+      }
+    } else {
+      banner = cloudReady
+          ? 'Reading reports with AI is off for this profile, so nothing '
+                'was sent. Enter the results from the report.'
+          : 'Enter the results from the report. Nothing leaves this phone.';
+    }
+
+    if (!context.mounted) return 0;
+    final result = await Navigator.of(context).push<DraftReviewResult>(
+      MaterialPageRoute(
+        builder: (_) => DraftReviewScreen(
+          initialRows: drafts,
+          initialReportDate: DateTime.fromMillisecondsSinceEpoch(
+            ocr.detectedReportDate ?? doc.reportDate ?? doc.importedAt,
+          ),
+          reportTitle: doc.title,
+          banner: banner,
+        ),
+      ),
+    );
+    if (result == null) return 0; // cancelled: the report is kept, no rows
+
+    return DraftSaver(db: ref.read(databaseProvider), dictionary: dict).save(
+      profileId: profileId,
+      docId: doc.id,
+      drafts: result.rows,
+      observedAt: result.reportDate.millisecondsSinceEpoch,
+      ocrText: ocr.text,
+    );
+  }
+}

@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_typography.dart';
 import '../../../core/ai/local_document_extractor.dart';
+import '../../extraction/presentation/report_read_flow.dart';
 import 'vault_providers.dart';
 
 /// Centralized service handling camera scanning, file import, and on-device OCR extraction.
@@ -55,6 +56,21 @@ class DocumentIngestionService {
           );
 
           try {
+            // Everyday phones: Gemini (read_report on) or manual entry,
+            // reviewed before saving. Flagships keep on-device extraction.
+            final handled = context.mounted
+                ? await ReportReadFlow.runIfNotFlagship(
+                    context,
+                    ref,
+                    doc: doc,
+                    bytes: bytes,
+                    profileId: repo.profileId,
+                  )
+                : null;
+            if (handled != null) {
+              totalExtracted += handled;
+              continue;
+            }
             onProgress?.call('Extracting facts from scan ${i + 1}...');
             final summary = await extractor.extractAndSaveDocument(
               docId: doc.id,
@@ -137,6 +153,21 @@ class DocumentIngestionService {
           );
 
           try {
+            // Everyday phones: Gemini (read_report on) or manual entry,
+            // reviewed before saving. Flagships keep on-device extraction.
+            final handled = context.mounted
+                ? await ReportReadFlow.runIfNotFlagship(
+                    context,
+                    ref,
+                    doc: doc,
+                    bytes: bytes,
+                    profileId: repo.profileId,
+                  )
+                : null;
+            if (handled != null) {
+              totalExtracted += handled;
+              continue;
+            }
             onProgress?.call('Extracting facts from ${f.name}...');
             final summary = await extractor.extractAndSaveDocument(
               docId: doc.id,

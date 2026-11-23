@@ -80,3 +80,17 @@ Rejects: numeric dates (same separator twice, so ranges like `3.5-10.5` pass), d
 
 ## D-019 Prototype's simulated Gemma download
 The prototype's "Download Gemma 4" button called `startDownload(simulateForTest: true)`, so no real model ever arrived and the on-device path could not run. The button now downloads the real file; an "Import .litertlm file" button was added; both pass the pinned SHA-256 check (D-013). Existing tests that use `simulateForTest` directly still pass.
+
+## D-020 Which phones use cloud extraction (spec flow 1, literal reading)
+- Flagship (device check, or `SWAIVA_AI_PATH=ondevice`): the prototype's on-device extraction, unchanged ("on-device extraction stays as it is").
+- Everyday phone, `read_report` on and cloud ready: ML Kit OCR on the phone → `PiiScrubber` → dates replaced with `[DATE]` → Gemini with a JSON schema → rows shown in the review screen; **nothing is saved until "Save"**.
+- Everyday phone, `read_report` off, declined, or cloud unavailable: manual entry in the same review screen.
+This means everyday phones no longer run the prototype's regex extractor on import. If you prefer, its rows could pre-fill the manual-entry screen (nothing would be sent) — a small change in `ReportReadFlow`.
+- Import from the file picker, the scanner and share-in all use this flow; the timeline's and provenance viewer's manual "Extract facts" actions still run the on-device extractor.
+- The review screen for unsaved rows is a new `DraftReviewScreen` (the prototype's `ReviewScreen` edits one already-saved observation). The report date comes from on-device detection, editable by the user.
+
+## D-021 Extraction safety
+- Gemini rows whose value is not printed in the scrubbed text are dropped before review (no invented values).
+- Abnormal flags are computed in Dart from the printed range; saved rows are marked user-verified.
+- The FTS text for these reports is scrubbed before indexing.
+- `PayloadGuard` rejects a "patient name" field only when its value was not redacted; scrubbed OCR keeps the label followed by `[NAME_REDACTED]`, which is fine (found by the flow test).

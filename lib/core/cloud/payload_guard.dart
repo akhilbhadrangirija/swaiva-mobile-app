@@ -61,8 +61,10 @@ class PayloadGuard {
   static final RegExp _honorificName = RegExp(
     r'\b(?:Dr|Mr|Mrs|Ms|Miss|Smt|Shri|Sri|Master|Baby)\.?\s+[A-Z][a-z]+',
   );
+  /// A name field whose value was NOT redacted on the phone. The label with
+  /// `[NAME_REDACTED]` after it (normal scrubbed OCR text) is fine.
   static final RegExp _nameMarker = RegExp(
-    r'\b(?:patient|pt|client)\s*name\b',
+    r'\b(?:patient|pt|client)\s*name\b(?![\s:.\-]*\[NAME_REDACTED\])',
     caseSensitive: false,
   );
 

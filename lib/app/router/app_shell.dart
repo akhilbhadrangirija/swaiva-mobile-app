@@ -15,6 +15,7 @@ import '../../features/vault/presentation/document_ingestion_service.dart';
 import '../../features/vault/presentation/vault_providers.dart';
 import '../../shared/widgets/swaiva_icon_button.dart';
 import '../../shared/widgets/swaiva_logo.dart';
+import '../../features/extraction/presentation/report_read_flow.dart';
 import '../../features/profiles/presentation/active_profile_provider.dart';
 
 /// Top-level application shell with custom HTML-matching Header,
@@ -84,13 +85,24 @@ class _AppShellState extends ConsumerState<AppShell> {
           reportDate: DateTime.now().millisecondsSinceEpoch,
         );
         try {
-          await extractor.extractAndSaveDocument(
-            docId: doc.id,
-            bytes: bytes,
-            mimeType: doc.mimeType,
-            db: db,
-            profileId: repo.profileId,
-          );
+          final handled = mounted
+              ? await ReportReadFlow.runIfNotFlagship(
+                  context,
+                  ref,
+                  doc: doc,
+                  bytes: bytes,
+                  profileId: repo.profileId,
+                )
+              : null;
+          if (handled == null) {
+            await extractor.extractAndSaveDocument(
+              docId: doc.id,
+              bytes: bytes,
+              mimeType: doc.mimeType,
+              db: db,
+              profileId: repo.profileId,
+            );
+          }
         } catch (_) {}
         totalIngested++;
       }

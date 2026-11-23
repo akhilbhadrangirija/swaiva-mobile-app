@@ -29,7 +29,7 @@ void main() {
       'abha': 'ABHA 12-3456-7890-1234',
       'record uuid': 'report b1c2d3e4-0000-4000-8000-000000000001',
       'long number': 'sample 123456789',
-      'name field': 'Patient Name: [NAME_REDACTED]',
+      'unredacted name field': 'Patient Name: Ravi',
       'honorific name': 'Dr Rao said it was fine',
       'honorific name 2': 'as Mrs. Iyer noted',
     };
@@ -73,6 +73,10 @@ void main() {
         now: DateTime(2026, 11, 23),
       );
       PayloadGuard.verify(prompt, knownNames: ['Alex', 'Kamala']);
+    });
+
+    test('a scrubbed name field label is allowed', () {
+      PayloadGuard.verify('Patient Name: [NAME_REDACTED]\nFasting Glucose 110');
     });
 
     test('ranges and decimals are not mistaken for dates or phones', () {
