@@ -1,0 +1,4004 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0b0e12" />
+    <title>Swaiva Mobile — Private Health Memory</title>
+    <meta
+      name="description"
+      content="A standalone HTML prototype of the Swaiva private health memory mobile app (Phase 1)."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        color-scheme: dark;
+        --ink: #0b0e12;
+        --deep: #070a0e;
+        --soft: #131b25;
+        --paper: #edf3f8;
+        --bright: #dce7ef;
+        --muted: #708596;
+        --soft-text: #9db5c8;
+        --paper-strong: #1f3447;
+        --paper-body: #526a7e;
+        --blue: #b4d7ff;
+        --electric: #6fb1ff;
+        --violet: #b6a2ff;
+        --accent: #155e9f;
+        --high: #d9773f;
+        --low: #8b7cf0;
+        --review: #d3a21c;
+        --ok: #3d9a7a;
+      }
+      * {
+        box-sizing: border-box;
+        scrollbar-width: none;
+      }
+      *::-webkit-scrollbar {
+        display: none;
+      }
+      body {
+        margin: 0;
+        min-width: 320px;
+        min-height: 100vh;
+        overflow: hidden;
+        font-family: Manrope, sans-serif;
+        color: var(--bright);
+        background:
+          radial-gradient(circle at 20% 20%, rgba(54, 121, 185, 0.16), transparent 28rem),
+          radial-gradient(circle at 80% 75%, rgba(182, 162, 255, 0.1), transparent 30rem),
+          var(--deep);
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+      }
+      button {
+        cursor: pointer;
+      }
+      .page {
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        position: relative;
+      }
+      .phone {
+        width: min(100%, 430px);
+        height: min(100dvh, 920px);
+        overflow: hidden;
+        position: relative;
+        background: var(--ink);
+        box-shadow:
+          0 40px 100px rgba(0, 0, 0, 0.65),
+          0 0 0 1px rgba(202, 221, 239, 0.1);
+      }
+      .header {
+        height: 76px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 18px 20px 10px;
+      }
+      .header-actions {
+        display: flex;
+        gap: 8px;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        border: 0;
+        color: #eef7ff;
+        background: transparent;
+        text-align: left;
+      }
+      .brand-name {
+        font-size: 20px;
+        line-height: 16px;
+        letter-spacing: -0.04em;
+        font-weight: 600;
+      }
+      .brand-name small {
+        display: block;
+        margin-top: 6px;
+        color: var(--muted);
+        font: 500 7px/1 "DM Mono";
+        letter-spacing: 0.13em;
+      }
+      .icon-button {
+        width: 39px;
+        height: 39px;
+        display: grid;
+        place-items: center;
+        border-radius: 50%;
+        border: 1px solid rgba(202, 221, 239, 0.13);
+        color: #bfd3e3;
+        background: rgba(255, 255, 255, 0.035);
+        flex: 0 0 auto;
+      }
+      .greeting {
+        padding: 5px 21px 14px;
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        color: var(--soft-text);
+        font-size: 12px;
+      }
+      .greeting small,
+      .eyebrow {
+        color: var(--muted);
+        font: 500 9px/1 "DM Mono";
+        letter-spacing: 0.12em;
+      }
+      .content {
+        height: calc(100% - 151px);
+        overflow-y: auto;
+        padding: 0 14px 110px;
+      }
+      .view {
+        display: none;
+      }
+      .view.active {
+        display: block;
+      }
+      .hero {
+        min-height: 263px;
+        overflow: hidden;
+        position: relative;
+        padding: 26px 22px;
+        border: 1px solid rgba(143, 197, 255, 0.13);
+        border-radius: 30px;
+        background: linear-gradient(145deg, #101923, #0d1721 56%, #10233a);
+      }
+      .hero::before {
+        content: "";
+        position: absolute;
+        width: 220px;
+        height: 220px;
+        right: -40px;
+        top: -40px;
+        border-radius: 50%;
+        background: radial-gradient(
+          circle,
+          rgba(111, 177, 255, 0.2),
+          rgba(182, 162, 255, 0.05) 50%,
+          transparent 70%
+        );
+      }
+      .hero-copy {
+        position: relative;
+        z-index: 1;
+        max-width: 260px;
+      }
+      h1 {
+        margin: 12px 0 10px;
+        color: #eef7ff;
+        font-size: 35px;
+        line-height: 1.04;
+        letter-spacing: -0.06em;
+        font-weight: 500;
+      }
+      h1 em {
+        color: #89c6ff;
+        font-style: normal;
+        font-weight: 400;
+      }
+      .hero p {
+        max-width: 220px;
+        color: var(--soft-text);
+        font-size: 12px;
+        line-height: 1.65;
+      }
+      .orbit {
+        width: 157px;
+        height: 157px;
+        position: absolute;
+        right: -16px;
+        bottom: -11px;
+        display: grid;
+        place-items: center;
+        border: 1px solid rgba(111, 177, 255, 0.2);
+        border-radius: 50%;
+      }
+      .orbit::before,
+      .orbit::after {
+        content: "";
+        position: absolute;
+        inset: 18px;
+        border: 1px solid rgba(182, 162, 255, 0.24);
+        border-radius: 50%;
+        transform: rotate(45deg) scaleY(0.8);
+      }
+      .orbit::after {
+        inset: 36px;
+        border-color: rgba(111, 177, 255, 0.32);
+        transform: rotate(-35deg) scaleX(0.7);
+      }
+      .orbit .mark {
+        width: 54px;
+        height: 54px;
+        display: grid;
+        place-items: center;
+        z-index: 1;
+        border-radius: 50%;
+        color: var(--blue);
+        background: rgba(111, 177, 255, 0.14);
+        box-shadow: 0 0 30px rgba(111, 177, 255, 0.25);
+      }
+      .privacy-chip {
+        position: absolute;
+        left: 22px;
+        bottom: 22px;
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        color: #8ca0b1;
+        font: 500 9px "DM Mono";
+      }
+      .ask-card {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        gap: 13px;
+        margin: 10px 0;
+        padding: 13px 14px;
+        border: 1px solid rgba(202, 221, 239, 0.13);
+        border-radius: 20px;
+        color: var(--bright);
+        background: linear-gradient(100deg, rgba(39, 74, 104, 0.5), rgba(24, 43, 61, 0.45));
+        text-align: left;
+      }
+      .ask-card .spark {
+        width: 42px;
+        height: 42px;
+        display: grid;
+        place-items: center;
+        flex: 0 0 auto;
+        border-radius: 14px;
+        color: #d8ccff;
+        background: linear-gradient(145deg, #27578e, #55497e);
+      }
+      .ask-card .copy {
+        flex: 1;
+      }
+      .ask-card b,
+      .ask-card small {
+        display: block;
+      }
+      .ask-card b {
+        font-size: 13px;
+      }
+      .ask-card small {
+        margin-top: 3px;
+        color: #71899c;
+        font-size: 9px;
+      }
+      .paper {
+        margin-top: 10px;
+        padding: 19px;
+        border-radius: 28px;
+        color: var(--paper-strong);
+        background: var(--paper);
+      }
+      .section-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .eyebrow.dark {
+        color: #60798d;
+      }
+      h2 {
+        margin: 5px 0 0;
+        font-size: 20px;
+        line-height: 1.2;
+        letter-spacing: -0.045em;
+      }
+      .metric {
+        display: flex;
+        align-items: end;
+        justify-content: space-between;
+        margin-top: 18px;
+      }
+      .metric span {
+        color: var(--paper-body);
+        font-size: 10px;
+      }
+      .metric strong {
+        display: block;
+        margin-top: 2px;
+        font-size: 27px;
+        letter-spacing: -0.05em;
+      }
+      .metric strong small {
+        color: #687d8e;
+        font-size: 9px;
+        font-weight: 500;
+      }
+      .trend {
+        padding: 5px 8px;
+        border-radius: 20px;
+        color: var(--accent);
+        background: rgba(111, 177, 255, 0.17);
+        font: 500 9px "DM Mono";
+      }
+      .chart {
+        height: 105px;
+        margin-top: 9px;
+      }
+      .chart svg {
+        width: 100%;
+        height: 88px;
+        overflow: visible;
+      }
+      .grid {
+        fill: none;
+        stroke: rgba(42, 71, 95, 0.1);
+      }
+      .area {
+        fill: url(#fill);
+      }
+      .line {
+        fill: none;
+        stroke: #3479b9;
+        stroke-width: 2.2;
+      }
+      .chart circle {
+        fill: var(--paper);
+        stroke: #3479b9;
+        stroke-width: 2;
+      }
+      .range {
+        display: flex;
+        justify-content: center;
+        gap: 2px;
+        margin-top: -10px;
+      }
+      .range button {
+        min-width: 36px;
+        padding: 6px;
+        border: 0;
+        border-radius: 15px;
+        color: #6c8395;
+        background: rgba(31, 52, 71, 0.06);
+        font: 8px "DM Mono";
+      }
+      .range button.active {
+        color: white;
+        background: var(--paper-strong);
+      }
+      .insight {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        margin-top: 12px;
+        padding: 11px 10px;
+        border: 1px solid rgba(52, 121, 185, 0.15);
+        border-radius: 14px;
+        background: rgba(180, 215, 255, 0.18);
+        text-align: left;
+      }
+      .insight .mini-icon {
+        width: 29px;
+        height: 29px;
+        display: grid;
+        place-items: center;
+        flex: 0 0 auto;
+        border-radius: 10px;
+        color: var(--accent);
+        background: rgba(111, 177, 255, 0.22);
+      }
+      .insight p {
+        flex: 1;
+        margin: 0;
+        color: var(--paper-body);
+        font-size: 9px;
+      }
+      .insight b {
+        display: block;
+        margin-bottom: 2px;
+        color: var(--paper-strong);
+        font-size: 10px;
+      }
+      .insight small {
+        color: var(--accent);
+        font: 7px "DM Mono";
+      }
+      .timeline {
+        padding-bottom: 12px;
+      }
+      .record {
+        width: 100%;
+        min-height: 60px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 0;
+        border: 0;
+        border-top: 1px solid rgba(31, 52, 71, 0.09);
+        color: var(--paper-strong);
+        background: transparent;
+        text-align: left;
+      }
+      .record .date {
+        width: 28px;
+        text-align: center;
+        color: var(--paper-body);
+        font: 500 14px "DM Mono";
+      }
+      .record .date small {
+        display: block;
+        color: #869aa9;
+        font-size: 7px;
+      }
+      .record-icon {
+        width: 34px;
+        height: 34px;
+        display: grid;
+        place-items: center;
+        flex: 0 0 auto;
+        border-radius: 11px;
+        color: var(--accent);
+        background: rgba(111, 177, 255, 0.2);
+      }
+      .record-icon.rx {
+        color: #6f59a0;
+        background: rgba(182, 162, 255, 0.22);
+      }
+      .memory-card .record-icon.rx {
+        color: var(--violet);
+      }
+      .record-copy {
+        flex: 1;
+        min-width: 0;
+      }
+      .record-copy b,
+      .record-copy small {
+        display: block;
+      }
+      .record-copy b {
+        font-size: 10px;
+      }
+      .record-copy small {
+        margin-top: 2px;
+        color: var(--muted);
+        font-size: 8px;
+      }
+      .record > small {
+        color: #3c586c;
+        font: 500 8px "DM Mono";
+      }
+      .subview {
+        min-height: 100%;
+        padding: 24px 8px 20px;
+      }
+      .subview h1 {
+        font-size: 40px;
+      }
+      .subview > p {
+        max-width: 310px;
+        color: #8ca0b1;
+        font-size: 12px;
+        line-height: 1.6;
+      }
+      .filters {
+        display: flex;
+        gap: 7px;
+        margin: 25px -8px 14px;
+        padding: 0 8px;
+        overflow-x: auto;
+      }
+      .filters button {
+        flex: 0 0 auto;
+        padding: 9px 15px;
+        border: 1px solid rgba(202, 221, 239, 0.12);
+        border-radius: 20px;
+        color: #869aa9;
+        background: rgba(255, 255, 255, 0.03);
+        font-size: 10px;
+      }
+      .filters button.active {
+        color: var(--ink);
+        border-color: var(--blue);
+        background: var(--blue);
+      }
+      .memory-record {
+        display: grid;
+        grid-template-columns: 42px 15px 1fr;
+        margin-bottom: 10px;
+      }
+      .memory-date {
+        padding-top: 14px;
+        text-align: center;
+        font: 500 16px "DM Mono";
+      }
+      .memory-date small {
+        display: block;
+        color: var(--muted);
+        font-size: 7px;
+      }
+      .memory-line {
+        position: relative;
+      }
+      .memory-line::before {
+        content: "";
+        position: absolute;
+        top: 22px;
+        left: 4px;
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--electric);
+        box-shadow: 0 0 10px var(--electric);
+      }
+      .memory-line::after {
+        content: "";
+        position: absolute;
+        top: 30px;
+        bottom: -18px;
+        left: 6.5px;
+        width: 1px;
+        background: rgba(111, 177, 255, 0.2);
+      }
+      .memory-card {
+        width: 100%;
+        min-height: 72px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 13px;
+        border: 1px solid rgba(202, 221, 239, 0.11);
+        border-radius: 18px;
+        color: var(--bright);
+        background: rgba(255, 255, 255, 0.035);
+        text-align: left;
+      }
+      .memory-card .record-copy {
+        flex: 1;
+      }
+      .memory-card > small {
+        align-self: flex-start;
+        padding-top: 3px;
+        color: #8ca0b1;
+        font: 8px "DM Mono";
+      }
+      .privacy-visual {
+        height: 210px;
+        display: grid;
+        place-items: center;
+        margin: 24px 0 14px;
+        border: 1px solid rgba(111, 177, 255, 0.15);
+        border-radius: 28px;
+        background: radial-gradient(circle, rgba(111, 177, 255, 0.15), transparent 55%);
+      }
+      .privacy-core {
+        width: 135px;
+        height: 135px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid rgba(182, 162, 255, 0.2);
+        border-radius: 50%;
+        color: var(--blue);
+      }
+      .privacy-core b {
+        margin-top: 8px;
+        color: var(--bright);
+        font-size: 12px;
+      }
+      .privacy-core small {
+        margin-top: 4px;
+        color: var(--muted);
+        font-size: 8px;
+      }
+      .settings {
+        overflow: hidden;
+        padding: 3px 15px;
+        border-radius: 24px;
+        background: var(--soft);
+      }
+      .settings + .settings {
+        margin-top: 10px;
+      }
+      .setting {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        padding: 15px 0;
+        border: 0;
+        border-bottom: 1px solid rgba(202, 221, 239, 0.08);
+        color: var(--bright);
+        background: transparent;
+        text-align: left;
+      }
+      .setting:last-child {
+        border: 0;
+      }
+      .setting-copy {
+        flex: 1;
+      }
+      .setting-copy b,
+      .setting-copy small {
+        display: block;
+      }
+      .setting-copy b {
+        font-size: 10px;
+      }
+      .setting-copy small {
+        margin-top: 3px;
+        color: var(--muted);
+        font-size: 8px;
+      }
+      .setting.danger {
+        color: #ffb0a0;
+      }
+      .toggle {
+        width: 34px;
+        height: 20px;
+        padding: 2px;
+        border-radius: 20px;
+        background: #3479b9;
+        transition: background 0.2s;
+      }
+      .toggle::after {
+        content: "";
+        display: block;
+        width: 16px;
+        height: 16px;
+        margin-left: 14px;
+        border-radius: 50%;
+        background: white;
+        transition: margin 0.2s;
+      }
+      .toggle.off {
+        background: #2a3946;
+      }
+      .toggle.off::after {
+        margin-left: 0;
+      }
+      .bottom-nav {
+        position: absolute;
+        z-index: 5;
+        left: 14px;
+        right: 14px;
+        bottom: 12px;
+        height: 70px;
+        display: flex;
+        align-items: center;
+        justify-content: space-around;
+        padding: 7px 9px;
+        border: 1px solid rgba(202, 221, 239, 0.17);
+        border-radius: 24px;
+        background: rgba(15, 24, 33, 0.9);
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
+        backdrop-filter: blur(18px);
+      }
+      .nav-item {
+        width: 64px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+        border: 0;
+        color: #6f8190;
+        background: transparent;
+      }
+      .nav-item .nav-icon {
+        width: 37px;
+        height: 34px;
+        display: grid;
+        place-items: center;
+        border-radius: 13px;
+      }
+      .nav-item small {
+        font-size: 8px;
+      }
+      .nav-item.active {
+        color: var(--blue);
+      }
+      .nav-item.active .nav-icon {
+        border: 1px solid rgba(111, 177, 255, 0.13);
+        background: rgba(111, 177, 255, 0.15);
+      }
+      .ask-panel {
+        position: absolute;
+        z-index: 10;
+        inset: 0;
+        display: none;
+        flex-direction: column;
+        padding: 20px 18px 17px;
+        background:
+          radial-gradient(circle at 50% 28%, rgba(52, 121, 185, 0.22), transparent 29%), var(--ink);
+      }
+      .ask-panel.open {
+        display: flex;
+        animation: panel-in 350ms cubic-bezier(0.2, 0.8, 0.2, 1);
+      }
+      @keyframes panel-in {
+        from {
+          transform: translateY(100%);
+        }
+      }
+      .panel-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .panel-title {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .panel-title .spark {
+        width: 38px;
+        height: 38px;
+        display: grid;
+        place-items: center;
+        border-radius: 13px;
+        color: #d8ccff;
+        background: linear-gradient(145deg, #27578e, #55497e);
+      }
+      .panel-title b,
+      .panel-title small {
+        display: block;
+      }
+      .panel-title b {
+        font-size: 12px;
+      }
+      .panel-title small {
+        margin-top: 2px;
+        color: var(--muted);
+        font-size: 8px;
+      }
+      .panel-orb {
+        width: 190px;
+        height: 190px;
+        display: grid;
+        place-items: center;
+        align-self: center;
+        margin: 40px 0 30px;
+        border: 1px solid rgba(111, 177, 255, 0.15);
+        border-radius: 50%;
+        color: var(--blue);
+        box-shadow:
+          0 0 70px rgba(111, 177, 255, 0.14),
+          inset 0 0 40px rgba(111, 177, 255, 0.08);
+      }
+      .suggestions,
+      .answer {
+        margin-top: auto;
+      }
+      .suggestions button {
+        width: 100%;
+        margin-top: 7px;
+        padding: 13px 14px;
+        border: 1px solid rgba(202, 221, 239, 0.1);
+        border-radius: 14px;
+        color: #bfd3e3;
+        background: rgba(255, 255, 255, 0.03);
+        text-align: left;
+        font-size: 10px;
+      }
+      .answer {
+        display: none;
+        max-height: 74%;
+        overflow-y: auto;
+        padding: 18px;
+        border-radius: 20px;
+        color: var(--paper-strong);
+        background: var(--paper);
+      }
+      .answer p {
+        font-size: 13px;
+        line-height: 1.65;
+      }
+      .answer small {
+        color: var(--accent);
+      }
+      .ask-input {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        margin-top: 13px;
+        padding: 7px;
+        border: 1px solid rgba(202, 221, 239, 0.15);
+        border-radius: 18px;
+        background: rgba(255, 255, 255, 0.05);
+      }
+      .ask-input input {
+        min-width: 0;
+        flex: 1;
+        border: 0;
+        outline: 0;
+        color: var(--bright);
+        background: transparent;
+        font-size: 11px;
+      }
+      .send {
+        width: 38px;
+        height: 38px;
+        display: grid;
+        place-items: center;
+        border: 0;
+        border-radius: 13px;
+        color: var(--ink);
+        background: var(--blue);
+      }
+      .local-note {
+        margin: 9px 0 0;
+        color: var(--paper-body);
+        text-align: center;
+        font: 7px "DM Mono";
+      }
+      svg.icon {
+        width: 20px;
+        height: 20px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.6;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      svg.icon.sm {
+        width: 15px;
+        height: 15px;
+      }
+
+      /* ───────── Phase 1 additions ───────── */
+      .import-card {
+        margin: 0 0 10px;
+        padding: 15px;
+        border: 1px dashed rgba(111, 177, 255, 0.3);
+        border-radius: 22px;
+        background: rgba(111, 177, 255, 0.05);
+      }
+      .import-card .row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .import-card b {
+        display: block;
+        font-size: 13px;
+      }
+      .import-card .row small {
+        display: block;
+        margin-top: 3px;
+        color: #71899c;
+        font-size: 9px;
+      }
+      .import-actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        margin-top: 12px;
+      }
+      .import-actions button {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        padding: 12px 8px;
+        border: 1px solid rgba(202, 221, 239, 0.13);
+        border-radius: 15px;
+        color: var(--bright);
+        background: rgba(255, 255, 255, 0.04);
+        font-size: 11px;
+        font-weight: 600;
+      }
+      .import-actions button.primary {
+        border-color: transparent;
+        color: var(--ink);
+        background: var(--blue);
+      }
+      .fab {
+        position: absolute;
+        z-index: 6;
+        right: 22px;
+        bottom: 96px;
+        width: 54px;
+        height: 54px;
+        display: grid;
+        place-items: center;
+        border: 0;
+        border-radius: 19px;
+        color: var(--ink);
+        background: linear-gradient(145deg, var(--blue), #8fb9f5);
+        box-shadow:
+          0 12px 30px rgba(0, 0, 0, 0.45),
+          0 0 24px rgba(111, 177, 255, 0.3);
+      }
+      .fab.hidden {
+        display: none;
+      }
+      .search {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 18px;
+        padding: 10px 13px;
+        border: 1px solid rgba(202, 221, 239, 0.12);
+        border-radius: 16px;
+        color: var(--muted);
+        background: rgba(255, 255, 255, 0.03);
+      }
+      .search input {
+        flex: 1;
+        min-width: 0;
+        border: 0;
+        outline: 0;
+        color: var(--bright);
+        background: transparent;
+        font-size: 11px;
+      }
+      .month-label {
+        margin: 18px 0 10px 4px;
+        color: var(--muted);
+        font: 500 9px "DM Mono";
+        letter-spacing: 0.12em;
+      }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        margin-top: 6px;
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        padding: 3px 6px;
+        border-radius: 7px;
+        color: #8ca0b1;
+        background: rgba(140, 160, 177, 0.12);
+        font: 500 7.5px "DM Mono";
+        letter-spacing: 0.04em;
+        white-space: nowrap;
+      }
+      .badge.HIGH {
+        color: var(--high);
+        background: rgba(217, 119, 63, 0.15);
+      }
+      .badge.LOW {
+        color: var(--low);
+        background: rgba(139, 124, 240, 0.16);
+      }
+      .badge.REVIEW {
+        color: var(--review);
+        background: rgba(211, 162, 28, 0.16);
+      }
+      .badge.NORMAL,
+      .badge.OK {
+        color: var(--ok);
+        background: rgba(61, 154, 122, 0.14);
+      }
+      .badge.blue {
+        color: var(--accent);
+        background: rgba(111, 177, 255, 0.18);
+      }
+      .empty {
+        padding: 30px 18px;
+        border: 1px dashed rgba(202, 221, 239, 0.14);
+        border-radius: 20px;
+        color: var(--muted);
+        text-align: center;
+        font-size: 11px;
+        line-height: 1.6;
+      }
+      .paper .empty {
+        border-color: rgba(31, 52, 71, 0.15);
+        color: var(--paper-body);
+      }
+
+      /* trends */
+      .trend-card {
+        width: 100%;
+        display: block;
+        margin-top: 10px;
+        padding: 16px 17px;
+        border: 0;
+        border-radius: 24px;
+        color: var(--paper-strong);
+        background: var(--paper);
+        text-align: left;
+      }
+      .trend-card .top {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+      }
+      .trend-card b {
+        display: block;
+        font-size: 13px;
+      }
+      .trend-card .val {
+        margin-top: 6px;
+        font-size: 24px;
+        font-weight: 600;
+        letter-spacing: -0.05em;
+      }
+      .trend-card .val small {
+        color: #687d8e;
+        font-size: 9px;
+        font-weight: 500;
+        letter-spacing: 0;
+      }
+      .trend-card .foot {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 6px;
+        color: var(--paper-body);
+        font: 8px "DM Mono";
+      }
+      .spark-svg {
+        width: 118px;
+        height: 44px;
+        overflow: visible;
+      }
+      .big-chart svg {
+        width: 100%;
+        height: auto;
+        overflow: visible;
+        font-family: "DM Mono";
+      }
+      .metrics {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        margin-top: 12px;
+      }
+      .metrics div {
+        padding: 12px;
+        border-radius: 16px;
+        background: rgba(31, 52, 71, 0.06);
+      }
+      .metrics span {
+        display: block;
+        color: var(--paper-body);
+        font: 7.5px "DM Mono";
+        letter-spacing: 0.08em;
+      }
+      .metrics strong {
+        display: block;
+        margin-top: 5px;
+        font-size: 17px;
+        letter-spacing: -0.04em;
+      }
+      .metrics small {
+        color: var(--paper-body);
+        font-size: 9px;
+      }
+      .reading {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 11px 0;
+        border: 0;
+        border-top: 1px solid rgba(31, 52, 71, 0.09);
+        color: var(--paper-strong);
+        background: transparent;
+        text-align: left;
+        font-size: 10px;
+      }
+      .reading .record-copy small {
+        color: var(--paper-body);
+      }
+      .reading strong {
+        font-size: 13px;
+      }
+      .note {
+        margin: 10px 2px 0;
+        color: var(--paper-body);
+        font: 8px/1.5 "DM Mono";
+      }
+
+      /* full-screen screens */
+      .screen {
+        position: absolute;
+        z-index: 20;
+        inset: 0;
+        display: none;
+        flex-direction: column;
+        background:
+          radial-gradient(circle at 50% 0%, rgba(52, 121, 185, 0.16), transparent 40%), var(--ink);
+      }
+      .screen.open {
+        display: flex;
+        animation: panel-in 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+      }
+      .screen-top {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 20px 18px 12px;
+      }
+      .screen-top .ttl {
+        flex: 1;
+        min-width: 0;
+      }
+      .screen-top .ttl b {
+        display: block;
+        overflow: hidden;
+        font-size: 13px;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+      .screen-top .ttl small {
+        display: block;
+        margin-top: 2px;
+        color: var(--muted);
+        font-size: 8px;
+      }
+      .screen-body {
+        flex: 1;
+        overflow-y: auto;
+        padding: 4px 16px 24px;
+      }
+      .screen-foot {
+        display: grid;
+        gap: 8px;
+        padding: 12px 16px 18px;
+        border-top: 1px solid rgba(202, 221, 239, 0.08);
+        background: rgba(11, 14, 18, 0.92);
+      }
+      .btn {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 13px 14px;
+        border: 1px solid rgba(202, 221, 239, 0.15);
+        border-radius: 16px;
+        color: var(--bright);
+        background: rgba(255, 255, 255, 0.04);
+        font-size: 12px;
+        font-weight: 600;
+      }
+      .btn.primary {
+        border-color: transparent;
+        color: var(--ink);
+        background: var(--blue);
+      }
+      .btn.violet {
+        border-color: rgba(182, 162, 255, 0.3);
+        color: #d8ccff;
+        background: linear-gradient(100deg, rgba(39, 87, 142, 0.5), rgba(85, 73, 126, 0.5));
+      }
+      .btn.danger {
+        border-color: rgba(255, 140, 120, 0.3);
+        color: #ffb0a0;
+      }
+      .btn:disabled {
+        opacity: 0.45;
+      }
+      .tabs {
+        display: flex;
+        gap: 6px;
+        margin: 4px 0 12px;
+      }
+      .tabs button {
+        padding: 8px 13px;
+        border: 1px solid rgba(202, 221, 239, 0.12);
+        border-radius: 20px;
+        color: #869aa9;
+        background: rgba(255, 255, 255, 0.03);
+        font-size: 10px;
+      }
+      .tabs button.active {
+        border-color: var(--blue);
+        color: var(--ink);
+        background: var(--blue);
+      }
+
+      /* scanner */
+      .viewfinder {
+        position: relative;
+        flex: 1;
+        margin: 0 16px;
+        overflow: hidden;
+        border-radius: 26px;
+        background:
+          radial-gradient(circle at 50% 40%, #2a3540, #0f141a 70%),
+          #111;
+      }
+      .scan-doc {
+        position: absolute;
+        left: 18%;
+        top: 13%;
+        width: 64%;
+        height: 66%;
+        padding: 16px 14px;
+        border-radius: 3px;
+        background: #e9edf0;
+        transform: perspective(600px) rotateX(9deg) rotateZ(-2deg);
+        box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+      }
+      .scan-doc i {
+        display: block;
+        height: 5px;
+        margin-bottom: 8px;
+        border-radius: 3px;
+        background: #c2cbd3;
+      }
+      .scan-doc i:nth-child(1) {
+        width: 55%;
+        height: 8px;
+        background: #8aa0b4;
+      }
+      .scan-doc i:nth-child(3n) {
+        width: 70%;
+      }
+      .scan-frame {
+        position: absolute;
+        left: 16%;
+        top: 11%;
+        width: 68%;
+        height: 70%;
+        border: 2px solid var(--electric);
+        border-radius: 6px;
+        box-shadow:
+          0 0 0 999px rgba(0, 0, 0, 0.25),
+          0 0 24px rgba(111, 177, 255, 0.5);
+        animation: pulse 1.6s ease-in-out infinite;
+      }
+      @keyframes pulse {
+        50% {
+          box-shadow:
+            0 0 0 999px rgba(0, 0, 0, 0.25),
+            0 0 6px rgba(111, 177, 255, 0.2);
+        }
+      }
+      .scan-hint {
+        position: absolute;
+        left: 50%;
+        bottom: 14px;
+        transform: translateX(-50%);
+        padding: 7px 12px;
+        border-radius: 20px;
+        color: var(--blue);
+        background: rgba(11, 14, 18, 0.75);
+        font: 500 8px "DM Mono";
+        letter-spacing: 0.08em;
+        white-space: nowrap;
+      }
+      .flash {
+        position: absolute;
+        inset: 0;
+        background: white;
+        opacity: 0;
+        pointer-events: none;
+      }
+      .flash.go {
+        animation: flash 0.35s;
+      }
+      @keyframes flash {
+        20% {
+          opacity: 0.8;
+        }
+      }
+      .scan-controls {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 18px 26px 24px;
+      }
+      .thumbs {
+        width: 80px;
+        display: flex;
+        gap: 4px;
+      }
+      .thumbs span {
+        width: 22px;
+        height: 30px;
+        border-radius: 3px;
+        background: #e9edf0;
+        border: 1px solid var(--electric);
+      }
+      .shutter {
+        width: 70px;
+        height: 70px;
+        border: 4px solid var(--bright);
+        border-radius: 50%;
+        background: transparent;
+        padding: 4px;
+      }
+      .shutter::after {
+        content: "";
+        display: block;
+        width: 100%;
+        height: 100%;
+        border-radius: 50%;
+        background: var(--bright);
+      }
+      .scan-done {
+        width: 80px;
+        padding: 10px;
+        border: 0;
+        border-radius: 14px;
+        color: var(--ink);
+        background: var(--blue);
+        font-size: 11px;
+        font-weight: 700;
+      }
+      .scan-done:disabled {
+        opacity: 0.35;
+      }
+
+      /* processing */
+      .process-orb {
+        width: 130px;
+        height: 130px;
+        display: grid;
+        place-items: center;
+        margin: 20px auto 18px;
+        border: 1px solid rgba(111, 177, 255, 0.2);
+        border-radius: 50%;
+        color: var(--blue);
+        box-shadow: 0 0 60px rgba(111, 177, 255, 0.18);
+        animation: spin 6s linear infinite;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      .progress {
+        height: 4px;
+        margin: 0 4px 18px;
+        overflow: hidden;
+        border-radius: 4px;
+        background: rgba(202, 221, 239, 0.08);
+      }
+      .progress i {
+        display: block;
+        height: 100%;
+        width: 0;
+        background: linear-gradient(90deg, var(--electric), var(--violet));
+        transition: width 0.5s;
+      }
+      .step {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 11px 4px;
+        color: #5d7080;
+        transition: color 0.3s;
+      }
+      .step .dot {
+        width: 24px;
+        height: 24px;
+        display: grid;
+        place-items: center;
+        flex: 0 0 auto;
+        border: 1.5px solid rgba(202, 221, 239, 0.18);
+        border-radius: 50%;
+      }
+      .step b,
+      .step small {
+        display: block;
+      }
+      .step b {
+        font-size: 11px;
+      }
+      .step small {
+        margin-top: 2px;
+        font: 8px "DM Mono";
+      }
+      .step.run {
+        color: var(--bright);
+      }
+      .step.run .dot {
+        border-color: var(--electric);
+        border-top-color: transparent;
+        animation: spin 0.8s linear infinite;
+      }
+      .step.done {
+        color: var(--soft-text);
+      }
+      .step.done .dot {
+        border-color: transparent;
+        color: var(--ink);
+        background: var(--blue);
+      }
+      .offline-chip {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        margin-top: 14px;
+        color: #8ca0b1;
+        font: 500 8px "DM Mono";
+        letter-spacing: 0.06em;
+      }
+
+      /* review */
+      .field {
+        display: block;
+        margin-top: 10px;
+      }
+      .field span {
+        display: block;
+        margin-bottom: 5px;
+        color: var(--muted);
+        font: 500 8px "DM Mono";
+        letter-spacing: 0.1em;
+      }
+      .field input,
+      .field select {
+        width: 100%;
+        padding: 11px 12px;
+        border: 1px solid rgba(202, 221, 239, 0.14);
+        border-radius: 13px;
+        outline: 0;
+        color: var(--bright);
+        background: rgba(255, 255, 255, 0.04);
+        font-size: 12px;
+      }
+      .field input:focus {
+        border-color: var(--electric);
+      }
+      .two {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      .fact {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 12px 0;
+        border: 0;
+        border-top: 1px solid rgba(31, 52, 71, 0.09);
+        color: var(--paper-strong);
+        background: transparent;
+        text-align: left;
+      }
+      .fact .record-copy b {
+        font-size: 11px;
+      }
+      .fact .record-copy small {
+        color: var(--paper-body);
+      }
+      .fact .v {
+        text-align: right;
+      }
+      .fact .v strong {
+        display: block;
+        font-size: 14px;
+      }
+      .fact .v small {
+        color: var(--paper-body);
+        font: 7.5px "DM Mono";
+      }
+      .conf {
+        height: 3px;
+        width: 60px;
+        margin-top: 5px;
+        border-radius: 3px;
+        background: rgba(31, 52, 71, 0.1);
+      }
+      .conf i {
+        display: block;
+        height: 100%;
+        border-radius: 3px;
+        background: var(--ok);
+      }
+      .conf.lowc i {
+        background: var(--review);
+      }
+      .thumb-img {
+        width: 100%;
+        max-height: 140px;
+        object-fit: cover;
+        margin-top: 10px;
+        border-radius: 14px;
+      }
+
+      /* source page rendering */
+      .pg {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 1 / 1.414;
+        overflow: hidden;
+        border-radius: 4px;
+        color: #1d2a36;
+        background: #fbfcfd;
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+        font-size: 8px;
+      }
+      .pg-head {
+        position: absolute;
+        left: 6%;
+        right: 6%;
+        top: 3.5%;
+        display: flex;
+        justify-content: space-between;
+        padding-bottom: 2%;
+        border-bottom: 1.5px solid #3479b9;
+      }
+      .pg-head b {
+        font-size: 1.35em;
+        color: #1f4f7d;
+      }
+      .pg-head small {
+        display: block;
+        color: #7a8a97;
+        font-size: 0.8em;
+      }
+      .pg-meta {
+        position: absolute;
+        left: 6%;
+        right: 6%;
+        top: 10.5%;
+        display: flex;
+        justify-content: space-between;
+        color: #4a5b69;
+        font-size: 0.85em;
+      }
+      .pg-title {
+        position: absolute;
+        left: 6%;
+        top: 14%;
+        font-weight: 700;
+        font-size: 1.05em;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+      .pg-row {
+        position: absolute;
+        left: 6%;
+        width: 88%;
+        display: grid;
+        grid-template-columns: 2.3fr 0.9fr 0.8fr 1fr;
+        align-items: center;
+        padding: 0 1.5%;
+        border-bottom: 1px solid #e3e9ee;
+        font-size: 0.92em;
+      }
+      .pg-row.hd {
+        color: #7a8a97;
+        font-weight: 700;
+        font-size: 0.8em;
+        letter-spacing: 0.05em;
+      }
+      .pg-row.txt {
+        display: block;
+        line-height: 1.4;
+      }
+      .pg-row b.flag {
+        color: #b04a1c;
+      }
+      .pg-filler {
+        position: absolute;
+        left: 6%;
+        height: 0.6%;
+        border-radius: 2px;
+        background: #e6ebef;
+      }
+      .pg-foot {
+        position: absolute;
+        left: 6%;
+        right: 6%;
+        bottom: 3%;
+        display: flex;
+        justify-content: space-between;
+        color: #9aa8b3;
+        font-size: 0.75em;
+      }
+      .pg-hl {
+        position: absolute;
+        border: 1.5px solid #2f86e6;
+        border-radius: 3px;
+        background: rgba(111, 177, 255, 0.28);
+        box-shadow: 0 0 0 4px rgba(111, 177, 255, 0.15);
+        animation: hl 1.4s ease-in-out 2;
+      }
+      @keyframes hl {
+        50% {
+          background: rgba(111, 177, 255, 0.5);
+        }
+      }
+      .viewer-stage {
+        overflow: auto;
+        padding: 6px 2px 14px;
+      }
+      .viewer-stage .pg {
+        transition: width 0.2s;
+      }
+      .viewer-stage.zoom .pg {
+        width: 170%;
+        font-size: 13.6px;
+      }
+      .page-switch {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin: 4px 0 10px;
+      }
+      .page-switch button {
+        min-width: 34px;
+        padding: 7px 10px;
+        border: 1px solid rgba(202, 221, 239, 0.12);
+        border-radius: 12px;
+        color: #869aa9;
+        background: rgba(255, 255, 255, 0.03);
+        font: 9px "DM Mono";
+      }
+      .page-switch button.active {
+        border-color: var(--blue);
+        color: var(--ink);
+        background: var(--blue);
+      }
+      .page-switch .spacer {
+        flex: 1;
+      }
+      .cite-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .cite {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 6px 9px;
+        border: 1px solid rgba(111, 177, 255, 0.25);
+        border-radius: 10px;
+        color: var(--blue);
+        background: rgba(111, 177, 255, 0.08);
+        font: 500 8.5px "DM Mono";
+      }
+      .cite.on {
+        color: var(--ink);
+        background: var(--blue);
+      }
+      .paper .cite,
+      .brief-sec .cite,
+      .answer .cite {
+        border-color: rgba(21, 94, 159, 0.25);
+        color: var(--accent);
+        background: rgba(111, 177, 255, 0.14);
+      }
+      .crop {
+        position: relative;
+        height: 120px;
+        overflow: hidden;
+        border-radius: 14px;
+        background: #fbfcfd;
+      }
+      .crop .pg {
+        position: absolute;
+        left: 0;
+        top: 0;
+        border-radius: 0;
+        box-shadow: none;
+      }
+
+      /* answers */
+      .ans-q {
+        margin: 0 0 10px;
+        color: var(--paper-body);
+        font-size: 10px;
+      }
+      .ans-sec {
+        margin-top: 10px;
+        padding: 12px;
+        border-radius: 14px;
+      }
+      .ans-sec.facts {
+        border: 1px solid rgba(21, 94, 159, 0.16);
+        background: #fff;
+      }
+      .ans-sec.calc {
+        background: rgba(111, 177, 255, 0.16);
+      }
+      .ans-sec.explain {
+        background: rgba(182, 162, 255, 0.14);
+      }
+      .ans-sec.safety {
+        border: 1px solid rgba(211, 162, 28, 0.3);
+        background: rgba(211, 162, 28, 0.1);
+      }
+      .ans-sec .eyebrow {
+        display: block;
+        margin-bottom: 8px;
+        font-size: 7.5px;
+      }
+      .ans-sec ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .ans-sec li {
+        padding: 6px 0;
+        border-top: 1px solid rgba(31, 52, 71, 0.07);
+        font-size: 11px;
+        line-height: 1.5;
+      }
+      .ans-sec li:first-child {
+        border-top: 0;
+        padding-top: 0;
+      }
+      .ans-sec li .cite {
+        margin-top: 4px;
+      }
+      .ans-sec p {
+        margin: 0;
+        font-size: 11px;
+        line-height: 1.6;
+      }
+      .answer .answer-foot {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        margin-top: 10px;
+      }
+      .answer .disclaimer {
+        margin: 10px 0 0;
+        color: var(--paper-body);
+        font-size: 8.5px;
+        line-height: 1.5;
+      }
+      .linkish {
+        border: 0;
+        padding: 0;
+        color: var(--accent);
+        background: transparent;
+        font: 600 10px Manrope;
+      }
+      .prep-pill {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 14px;
+        padding: 10px 13px;
+        border: 1px solid rgba(182, 162, 255, 0.22);
+        border-radius: 14px;
+        color: #d8ccff;
+        background: rgba(182, 162, 255, 0.07);
+        font-size: 11px;
+        font-weight: 600;
+        text-align: left;
+      }
+      .prep-pill span {
+        flex: 1;
+      }
+
+      /* prep brief */
+      .brief-sec {
+        margin-top: 10px;
+        padding: 16px;
+        border-radius: 22px;
+        color: var(--paper-strong);
+        background: var(--paper);
+      }
+      .brief-sec h3 {
+        margin: 4px 0 8px;
+        font-size: 14px;
+        letter-spacing: -0.03em;
+      }
+      .brief-row {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        padding: 8px 0;
+        border-top: 1px solid rgba(31, 52, 71, 0.08);
+        font-size: 10.5px;
+        line-height: 1.5;
+      }
+      .brief-row:first-of-type {
+        border-top: 0;
+      }
+      .brief-row .grow {
+        flex: 1;
+      }
+      .brief-row .grow .cite {
+        margin-top: 5px;
+      }
+      .brief-row .grow small {
+        display: block;
+        color: var(--paper-body);
+        font: 8px "DM Mono";
+      }
+      .qnum {
+        width: 20px;
+        height: 20px;
+        display: grid;
+        place-items: center;
+        flex: 0 0 auto;
+        border-radius: 7px;
+        color: var(--accent);
+        background: rgba(111, 177, 255, 0.2);
+        font: 600 9px "DM Mono";
+      }
+      .pick-list label {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        padding: 9px 2px;
+        border-top: 1px solid rgba(202, 221, 239, 0.07);
+        font-size: 10.5px;
+      }
+      .pick-list input {
+        accent-color: var(--electric);
+      }
+      .pick-list small {
+        color: var(--muted);
+        font-size: 8px;
+      }
+      details.picker summary {
+        margin: 2px 0 4px;
+        color: var(--soft-text);
+        font-size: 10px;
+        cursor: pointer;
+      }
+      .cloud-result {
+        border: 1px solid rgba(182, 162, 255, 0.35);
+        background: linear-gradient(160deg, #f1eeff, var(--paper));
+      }
+
+      /* bottom sheet */
+      .sheet-wrap {
+        position: absolute;
+        z-index: 30;
+        inset: 0;
+        display: none;
+        align-items: flex-end;
+        background: rgba(3, 6, 10, 0.62);
+        backdrop-filter: blur(3px);
+      }
+      .sheet-wrap.open {
+        display: flex;
+      }
+      .sheet {
+        width: 100%;
+        max-height: 90%;
+        overflow-y: auto;
+        padding: 10px 18px 22px;
+        border-top: 1px solid rgba(202, 221, 239, 0.14);
+        border-radius: 28px 28px 0 0;
+        background: #10171f;
+        animation: panel-in 300ms cubic-bezier(0.2, 0.8, 0.2, 1);
+      }
+      .grabber {
+        width: 38px;
+        height: 4px;
+        margin: 0 auto 14px;
+        border-radius: 4px;
+        background: rgba(202, 221, 239, 0.2);
+      }
+      .sheet h3 {
+        margin: 6px 0 4px;
+        font-size: 19px;
+        letter-spacing: -0.04em;
+        font-weight: 600;
+      }
+      .sheet > p,
+      .sheet .sub {
+        margin: 0 0 14px;
+        color: #8ca0b1;
+        font-size: 11px;
+        line-height: 1.55;
+      }
+      .option {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-top: 8px;
+        padding: 13px;
+        border: 1px solid rgba(202, 221, 239, 0.11);
+        border-radius: 18px;
+        color: var(--bright);
+        background: rgba(255, 255, 255, 0.035);
+        text-align: left;
+      }
+      .option .oi {
+        width: 40px;
+        height: 40px;
+        display: grid;
+        place-items: center;
+        flex: 0 0 auto;
+        border-radius: 13px;
+        color: var(--blue);
+        background: rgba(111, 177, 255, 0.14);
+      }
+      .option .oi.v {
+        color: #d8ccff;
+        background: rgba(182, 162, 255, 0.15);
+      }
+      .option .oi.g {
+        color: #8fe0bd;
+        background: rgba(61, 154, 122, 0.16);
+      }
+      .option b,
+      .option small {
+        display: block;
+      }
+      .option b {
+        font-size: 12px;
+      }
+      .option small {
+        margin-top: 3px;
+        color: var(--muted);
+        font-size: 9px;
+      }
+      .fw-row {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 10px 0;
+        border-top: 1px solid rgba(202, 221, 239, 0.07);
+        font-size: 10.5px;
+      }
+      .fw-row span:first-child {
+        color: var(--muted);
+        font: 500 8px "DM Mono";
+        letter-spacing: 0.08em;
+        padding-top: 2px;
+      }
+      .fw-row span:last-child {
+        text-align: right;
+      }
+      .payload {
+        max-height: 210px;
+        overflow: auto;
+        margin: 6px 0 12px;
+        padding: 12px;
+        border: 1px solid rgba(111, 177, 255, 0.18);
+        border-radius: 14px;
+        color: #b9d6f2;
+        background: #070a0e;
+        font: 9px/1.5 "DM Mono";
+        white-space: pre;
+      }
+      .shield-banner {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 12px;
+        padding: 11px 12px;
+        border-radius: 14px;
+        color: #8fe0bd;
+        background: rgba(61, 154, 122, 0.12);
+        font-size: 10px;
+      }
+      .log {
+        margin-top: 8px;
+        padding: 13px;
+        border: 1px solid rgba(202, 221, 239, 0.1);
+        border-radius: 18px;
+        background: rgba(255, 255, 255, 0.03);
+      }
+      .log .top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .log b {
+        font-size: 11px;
+      }
+      .log small {
+        display: block;
+        margin-top: 4px;
+        color: var(--muted);
+        font: 8px "DM Mono";
+        word-break: break-all;
+      }
+      .log details summary {
+        margin-top: 8px;
+        color: var(--soft-text);
+        font-size: 9.5px;
+        cursor: pointer;
+      }
+
+      /* lock screen */
+      .lock {
+        position: absolute;
+        z-index: 50;
+        inset: 0;
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 30px;
+        text-align: center;
+        background:
+          radial-gradient(circle at 50% 38%, rgba(52, 121, 185, 0.25), transparent 40%), var(--ink);
+      }
+      .lock.open {
+        display: flex;
+      }
+      .lock p {
+        max-width: 240px;
+        color: #8ca0b1;
+        font-size: 11px;
+        line-height: 1.6;
+      }
+      .finger {
+        width: 74px;
+        height: 74px;
+        display: grid;
+        place-items: center;
+        margin: 26px 0 10px;
+        border: 1px solid rgba(111, 177, 255, 0.3);
+        border-radius: 50%;
+        color: var(--blue);
+        background: rgba(111, 177, 255, 0.08);
+        box-shadow: 0 0 40px rgba(111, 177, 255, 0.2);
+      }
+      .finger.scan {
+        animation: pulse-ring 0.6s ease-in-out;
+      }
+      @keyframes pulse-ring {
+        50% {
+          box-shadow: 0 0 70px rgba(111, 177, 255, 0.6);
+          transform: scale(1.06);
+        }
+      }
+
+      .toast {
+        position: absolute;
+        z-index: 60;
+        left: 50%;
+        bottom: 100px;
+        max-width: 86%;
+        padding: 11px 15px;
+        border: 1px solid rgba(202, 221, 239, 0.15);
+        border-radius: 15px;
+        color: var(--bright);
+        background: rgba(19, 27, 37, 0.96);
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+        font-size: 10.5px;
+        line-height: 1.45;
+        opacity: 0;
+        pointer-events: none;
+        transform: translate(-50%, 10px);
+        transition: 0.25s;
+      }
+      .toast.show {
+        opacity: 1;
+        transform: translate(-50%, 0);
+      }
+      #print-brief {
+        display: none;
+      }
+      @media (min-width: 600px) {
+        .phone {
+          height: min(900px, calc(100dvh - 40px));
+          border-radius: 40px;
+        }
+      }
+      @media (max-height: 760px) {
+        .hero {
+          min-height: 235px;
+        }
+        .panel-orb {
+          width: 145px;
+          height: 145px;
+          margin: 22px 0 16px;
+        }
+      }
+      @media print {
+        @page {
+          size: A4;
+          margin: 14mm;
+        }
+        body {
+          overflow: visible;
+          background: white;
+          color: #111;
+        }
+        body > *:not(#print-brief) {
+          display: none !important;
+        }
+        #print-brief {
+          display: block;
+          font: 10.5px/1.45 Manrope, sans-serif;
+          color: #1f3447;
+        }
+        #print-brief h1 {
+          margin: 0 0 2px;
+          color: #1f3447;
+          font-size: 20px;
+          letter-spacing: -0.03em;
+        }
+        #print-brief h2 {
+          margin: 14px 0 6px;
+          padding-bottom: 3px;
+          border-bottom: 1px solid #b4d7ff;
+          font-size: 12px;
+        }
+        #print-brief table {
+          width: 100%;
+          border-collapse: collapse;
+        }
+        #print-brief td,
+        #print-brief th {
+          padding: 3px 4px;
+          border-bottom: 1px solid #e3e9ee;
+          text-align: left;
+          vertical-align: top;
+        }
+        #print-brief .muted {
+          color: #6b7f90;
+          font-size: 9px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute">
+      <symbol id="logo" viewBox="0 0 40 40">
+        <g fill="none" stroke="currentColor" stroke-width="1.35">
+          <ellipse cx="20" cy="20" rx="8.4" ry="16.5"></ellipse>
+          <ellipse cx="20" cy="20" rx="8.4" ry="16.5" transform="rotate(60 20 20)"></ellipse>
+          <ellipse cx="20" cy="20" rx="8.4" ry="16.5" transform="rotate(120 20 20)"></ellipse>
+        </g>
+      </symbol>
+      <symbol id="home" viewBox="0 0 24 24">
+        <path d="m3 10 9-7 9 7M5 9v11h14V9M9 20v-6h6v6"></path>
+      </symbol>
+      <symbol id="memory" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="3"></circle>
+        <path
+          d="M4.5 7.5c3-5 12-5 15 0M4.5 16.5c3 5 12 5 15 0M7.5 4.5c-5 3-5 12 0 15M16.5 4.5c5 3 5 12 0 15"
+        ></path>
+      </symbol>
+      <symbol id="spark" viewBox="0 0 24 24">
+        <path d="m12 2 1.6 5.4L19 9l-5.4 1.6L12 16l-1.6-5.4L5 9l5.4-1.6L12 2Z"></path>
+        <path d="m19 15 .8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z"></path>
+      </symbol>
+      <symbol id="user" viewBox="0 0 24 24">
+        <circle cx="12" cy="8" r="4"></circle>
+        <path d="M4.5 21c.8-4 3.2-6 7.5-6s6.7 2 7.5 6"></path>
+      </symbol>
+      <symbol id="lock" viewBox="0 0 24 24">
+        <rect x="5" y="10" width="14" height="11" rx="3"></rect>
+        <path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"></path>
+      </symbol>
+      <symbol id="bell" viewBox="0 0 24 24">
+        <path d="M6 9a6 6 0 0 1 12 0v5l2 3H4l2-3V9ZM10 20h4"></path>
+      </symbol>
+      <symbol id="file" viewBox="0 0 24 24">
+        <path d="M6 3h8l4 4v14H6V3ZM14 3v5h5M9 13h6M9 17h4"></path>
+      </symbol>
+      <symbol id="flask" viewBox="0 0 24 24">
+        <path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M7.5 16h9"></path>
+      </symbol>
+      <symbol id="pill" viewBox="0 0 24 24">
+        <path
+          d="M8.5 5.5a4.2 4.2 0 0 1 6 0l4 4a4.2 4.2 0 0 1-6 6l-4-4a4.2 4.2 0 0 1 0-6ZM10 13l5-5"
+        ></path>
+      </symbol>
+      <symbol id="close" viewBox="0 0 24 24">
+        <path d="m6 6 12 12M18 6 6 18"></path>
+      </symbol>
+      <symbol id="send" viewBox="0 0 24 24">
+        <path d="m4 4 17 8-17 8 3-8-3-8ZM7 12h14"></path>
+      </symbol>
+      <symbol id="plus" viewBox="0 0 24 24">
+        <path d="M12 5v14M5 12h14"></path>
+      </symbol>
+      <symbol id="camera" viewBox="0 0 24 24">
+        <path d="M4 8h3l2-3h6l2 3h3v11H4V8Z"></path>
+        <circle cx="12" cy="13" r="3.5"></circle>
+      </symbol>
+      <symbol id="upload" viewBox="0 0 24 24">
+        <path d="M12 16V4M7 9l5-5 5 5M5 15v5h14v-5"></path>
+      </symbol>
+      <symbol id="share" viewBox="0 0 24 24">
+        <circle cx="18" cy="5" r="2.5"></circle>
+        <circle cx="6" cy="12" r="2.5"></circle>
+        <circle cx="18" cy="19" r="2.5"></circle>
+        <path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"></path>
+      </symbol>
+      <symbol id="shield" viewBox="0 0 24 24">
+        <path d="M12 3 5 6v5c0 5 3 8.5 7 10 4-1.5 7-5 7-10V6l-7-3Z"></path>
+        <path d="m9 12 2 2 4-4"></path>
+      </symbol>
+      <symbol id="chart" viewBox="0 0 24 24">
+        <path d="M4 4v16h16"></path>
+        <path d="m7 15 4-5 3 3 5-6"></path>
+      </symbol>
+      <symbol id="check" viewBox="0 0 24 24">
+        <path d="m5 12.5 4.5 4.5L19 7.5"></path>
+      </symbol>
+      <symbol id="back" viewBox="0 0 24 24">
+        <path d="M15 5 8 12l7 7"></path>
+      </symbol>
+      <symbol id="trash" viewBox="0 0 24 24">
+        <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path>
+      </symbol>
+      <symbol id="download" viewBox="0 0 24 24">
+        <path d="M12 4v12M7 11l5 5 5-5M5 20h14"></path>
+      </symbol>
+      <symbol id="cloud" viewBox="0 0 24 24">
+        <path d="M7 18a4.5 4.5 0 0 1-.5-9A6 6 0 0 1 18 9.5a4.3 4.3 0 0 1-.5 8.5H7Z"></path>
+      </symbol>
+      <symbol id="search" viewBox="0 0 24 24">
+        <circle cx="11" cy="11" r="6"></circle>
+        <path d="m20 20-4.5-4.5"></path>
+      </symbol>
+      <symbol id="zoom" viewBox="0 0 24 24">
+        <circle cx="11" cy="11" r="6"></circle>
+        <path d="m20 20-4.5-4.5M11 8v6M8 11h6"></path>
+      </symbol>
+      <symbol id="finger" viewBox="0 0 24 24">
+        <path
+          d="M7 11a5 5 0 0 1 10 0v2M12 11v4c0 2-1 4-2 5M9 13c0 2-.5 4-1.5 5.5M15 13c0 3-.5 5-1.5 7M4.5 9a8 8 0 0 1 15 0M19.5 13v1"
+        ></path>
+      </symbol>
+      <symbol id="clip" viewBox="0 0 24 24">
+        <path d="M9 4h6v3H9zM7 5H5v16h14V5h-2M8 12h8M8 16h5"></path>
+      </symbol>
+      <symbol id="alert" viewBox="0 0 24 24">
+        <path d="M12 3 2 20h20L12 3ZM12 10v4M12 17v.5"></path>
+      </symbol>
+    </svg>
+
+    <main class="page">
+      <div class="phone">
+        <header class="header">
+          <button class="brand" data-view-target="home" aria-label="Swaiva home">
+            <svg width="32" height="32"><use href="#logo"></use></svg>
+            <span class="brand-name">swaiva<small>PRIVATE HEALTH MEMORY</small></span>
+          </button>
+          <div class="header-actions">
+            <button class="icon-button" data-view-target="you" aria-label="Privacy &amp; Vault Center">
+              <svg class="icon"><use href="#shield"></use></svg>
+            </button>
+            <button class="icon-button" aria-label="Notifications">
+              <svg class="icon"><use href="#bell"></use></svg>
+            </button>
+          </div>
+        </header>
+
+        <div class="greeting"><span>Good morning, Alex</span><small>TUESDAY · 24 MARCH</small></div>
+
+        <div class="content" id="content">
+          <!-- HOME -->
+          <section class="view active" id="view-home">
+            <article class="hero">
+              <div class="hero-copy">
+                <span class="eyebrow">YOUR PRIVATE HEALTH MEMORY</span>
+                <h1>Your health has a <em>memory.</em></h1>
+                <p>Records become one connected story, kept private on your device.</p>
+              </div>
+              <div class="orbit" aria-hidden="true">
+                <span class="mark"
+                  ><svg width="30" height="30"><use href="#logo"></use></svg
+                ></span>
+              </div>
+              <span class="privacy-chip">
+                <svg class="icon" style="width: 13px; height: 13px"><use href="#lock"></use></svg>
+                On-device by default
+              </span>
+            </article>
+
+            <div class="import-card">
+              <div class="row">
+                <div>
+                  <b>Add a report</b>
+                  <small>Lab PDFs, prescriptions, discharge notes · encrypted on arrival</small>
+                </div>
+              </div>
+              <div class="import-actions">
+                <button class="primary" data-action="scan">
+                  <svg class="icon sm"><use href="#camera"></use></svg>Scan report
+                </button>
+                <button data-action="pick">
+                  <svg class="icon sm"><use href="#upload"></use></svg>Upload PDF/image
+                </button>
+              </div>
+            </div>
+
+            <button class="ask-card" data-open-ask>
+              <span class="spark"
+                ><svg class="icon"><use href="#spark"></use></svg
+              ></span>
+              <span class="copy">
+                <b>Ask your health history</b>
+                <small>Every answer links to original evidence</small>
+              </span>
+              <span aria-hidden="true">→</span>
+            </button>
+
+            <article class="paper" id="story-card">
+              <div class="section-head">
+                <div>
+                  <span class="eyebrow dark">THE SHAPE OF CHANGE</span>
+                  <h2>Your health story</h2>
+                </div>
+                <span aria-hidden="true" style="cursor: pointer" data-view-target="trends">↗</span>
+              </div>
+              <div class="metric">
+                <div>
+                  <span id="story-name">LDL cholesterol</span
+                  ><strong id="story-value">132 <small>mg/dL</small></strong>
+                </div>
+                <span class="trend" id="story-trend">↘ 9.6%</span>
+              </div>
+              <div class="chart" id="story-chart" aria-label="LDL trend"></div>
+              <div class="range" id="story-range">
+                <button data-months="3">3M</button><button data-months="6">6M</button
+                ><button class="active" data-months="12">1Y</button>
+              </div>
+              <button class="insight" id="story-insight">
+                <span class="mini-icon"
+                  ><svg class="icon"><use href="#spark"></use></svg
+                ></span>
+                <p id="story-insight-text">
+                  <b>Worth reviewing</b>LDL is 9.6% lower than your previous test.
+                </p>
+                <small id="story-sources">3 SOURCES</small>
+              </button>
+            </article>
+
+            <article class="paper timeline">
+              <div class="section-head" style="margin-bottom: 10px">
+                <div>
+                  <span class="eyebrow dark">RECENTLY CONNECTED</span>
+                  <h2>Health timeline</h2>
+                </div>
+                <span
+                  style="color: #155e9f; font-size: 10px; cursor: pointer"
+                  data-view-target="memory"
+                  >View all</span
+                >
+              </div>
+              <div id="home-records"></div>
+            </article>
+          </section>
+
+          <!-- MEMORY / TIMELINE -->
+          <section class="view subview" id="view-memory">
+            <span class="eyebrow">CONNECTED HISTORY</span>
+            <h1>Your health,<br /><em>over time.</em></h1>
+            <p>Explore every record as part of one connected story.</p>
+            <div class="filters" id="memory-filters">
+              <button class="active" data-filter="all">All</button>
+              <button data-filter="labs">Labs</button>
+              <button data-filter="meds">Meds</button>
+              <button data-filter="visits">Visits &amp; discharge</button>
+              <button data-filter="abnormal">Out of range</button>
+            </div>
+            <label class="search">
+              <svg class="icon sm"><use href="#search"></use></svg>
+              <input id="memory-search" placeholder="Search labs, tests, medicines…" />
+            </label>
+            <div class="memory-list" id="memory-list"></div>
+          </section>
+
+          <!-- TRENDS -->
+          <section class="view subview" id="view-trends">
+            <span class="eyebrow">LONGITUDINAL COMPARISON</span>
+            <h1>See what<br /><em>changed.</em></h1>
+            <p>Tests that appear in two or more reports, compared with on-device math.</p>
+            <div id="trend-list"></div>
+          </section>
+
+          <!-- YOU / PRIVACY & VAULT CENTER -->
+          <section class="view subview" id="view-you">
+            <span class="eyebrow">YOUR SPACE · PRIVACY &amp; VAULT</span>
+            <h1>Private by<br /><em>design.</em></h1>
+            <div class="privacy-visual">
+              <div class="privacy-core">
+                <svg class="icon" style="width: 28px; height: 28px"><use href="#lock"></use></svg>
+                <b>Local memory</b><small id="vault-count">Records · AI · Context</small>
+              </div>
+            </div>
+            <div class="settings">
+              <button class="setting" data-action="onDevice">
+                <svg class="icon"><use href="#lock"></use></svg>
+                <span class="setting-copy"
+                  ><b>On-device processing</b
+                  ><small>Your health data stays local by default</small></span
+                >
+                <span class="toggle"></span>
+              </button>
+              <button class="setting" data-action="appLock">
+                <svg class="icon"><use href="#finger"></use></svg>
+                <span class="setting-copy"
+                  ><b>App lock</b
+                  ><small>Fingerprint or device PIN on launch and after 60s away</small></span
+                >
+                <span class="toggle" id="lock-toggle"></span>
+              </button>
+              <button class="setting" data-view-target="memory">
+                <svg class="icon"><use href="#file"></use></svg>
+                <span class="setting-copy"
+                  ><b>Connected sources</b><small id="sources-count">3 health record sources</small></span
+                >
+                <span>›</span>
+              </button>
+              <div class="setting">
+                <svg class="icon"><use href="#user"></use></svg>
+                <span class="setting-copy"
+                  ><b>Your profile</b><small>Personal details and preferences</small></span
+                >
+                <span>›</span>
+              </div>
+            </div>
+            <div class="settings">
+              <button class="setting" data-action="audit">
+                <svg class="icon"><use href="#shield"></use></svg>
+                <span class="setting-copy"
+                  ><b>Privacy &amp; audit history</b
+                  ><small id="audit-count">No cloud requests yet</small></span
+                >
+                <span>›</span>
+              </button>
+              <button class="setting" data-action="export">
+                <svg class="icon"><use href="#download"></use></svg>
+                <span class="setting-copy"
+                  ><b>Export all data</b
+                  ><small>swaiva_export.json + original files</small></span
+                >
+                <span>›</span>
+              </button>
+              <button class="setting danger" data-action="wipe">
+                <svg class="icon"><use href="#trash"></use></svg>
+                <span class="setting-copy"
+                  ><b>Wipe vault</b><small>Permanently delete every record on this phone</small></span
+                >
+                <span>›</span>
+              </button>
+            </div>
+            <p style="padding: 8px; text-align: center; font-size: 8px">
+              Swaiva helps organize and understand your records. It does not diagnose or replace
+              professional medical care.
+            </p>
+          </section>
+        </div>
+
+        <button class="fab" id="fab" aria-label="Add a record">
+          <svg class="icon" style="width: 24px; height: 24px"><use href="#plus"></use></svg>
+        </button>
+
+        <nav class="bottom-nav" aria-label="Primary navigation">
+          <button class="nav-item active" data-view-target="home">
+            <span class="nav-icon"
+              ><svg class="icon"><use href="#home"></use></svg></span
+            ><small>Home</small>
+          </button>
+          <button class="nav-item" data-view-target="memory">
+            <span class="nav-icon"
+              ><svg class="icon"><use href="#memory"></use></svg></span
+            ><small>Memory</small>
+          </button>
+          <button class="nav-item" data-view-target="trends">
+            <span class="nav-icon"
+              ><svg class="icon"><use href="#chart"></use></svg></span
+            ><small>Trends</small>
+          </button>
+          <button class="nav-item" data-open-ask>
+            <span class="nav-icon"
+              ><svg class="icon"><use href="#spark"></use></svg></span
+            ><small>Ask</small>
+          </button>
+          <button class="nav-item" data-view-target="you">
+            <span class="nav-icon"
+              ><svg class="icon"><use href="#user"></use></svg></span
+            ><small>You</small>
+          </button>
+        </nav>
+
+        <!-- ASK -->
+        <section
+          class="ask-panel"
+          id="ask-panel"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Ask your health history"
+        >
+          <div class="panel-top">
+            <div class="panel-title">
+              <span class="spark"
+                ><svg class="icon"><use href="#spark"></use></svg
+              ></span>
+              <span><b>Ask your history</b><small>Answers from your records</small></span>
+            </div>
+            <button class="icon-button" id="close-ask" aria-label="Close">
+              <svg class="icon"><use href="#close"></use></svg>
+            </button>
+          </div>
+          <button class="prep-pill" data-action="prep">
+            <svg class="icon sm"><use href="#clip"></use></svg
+            ><span>Prepare for doctor visit</span><small>→</small>
+          </button>
+          <div class="panel-orb" id="panel-orb">
+            <svg width="52" height="52"><use href="#logo"></use></svg>
+          </div>
+          <div class="suggestions" id="suggestions">
+            <span class="eyebrow">TRY ASKING</span>
+            <button data-question="How has my LDL changed?">How has my LDL changed?</button>
+            <button data-question="When did I start atorvastatin?">
+              When did I start atorvastatin?
+            </button>
+            <button data-question="Which results were outside the range?">
+              Which results were outside the range?
+            </button>
+            <button data-question="Prepare me for my next visit">
+              Prepare me for my next visit
+            </button>
+          </div>
+          <div class="answer" id="answer"></div>
+          <div class="ask-input">
+            <input id="question" placeholder="Ask about your health…" />
+            <button class="send" id="send-btn" aria-label="Send">
+              <svg class="icon"><use href="#send"></use></svg>
+            </button>
+          </div>
+          <p class="local-note">PRIVATE · PROCESSED ON YOUR DEVICE</p>
+        </section>
+
+        <!-- SCANNER -->
+        <section class="screen" id="scan-screen" style="background: #05070a">
+          <div class="screen-top">
+            <button class="icon-button" data-close-screen aria-label="Close scanner">
+              <svg class="icon"><use href="#close"></use></svg>
+            </button>
+            <div class="ttl">
+              <b>Scan document</b><small>Auto edge detection · perspective correction</small>
+            </div>
+            <span class="badge blue" id="scan-count">0 PAGES</span>
+          </div>
+          <div class="viewfinder">
+            <div class="scan-doc">
+              <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+            </div>
+            <div class="scan-frame"></div>
+            <span class="scan-hint">EDGES DETECTED · HOLD STEADY</span>
+            <div class="flash" id="flash"></div>
+          </div>
+          <div class="scan-controls">
+            <div class="thumbs" id="scan-thumbs"></div>
+            <button class="shutter" id="shutter" aria-label="Capture page"></button>
+            <button class="scan-done" id="scan-done" disabled>Done</button>
+          </div>
+        </section>
+
+        <!-- PROCESSING -->
+        <section class="screen" id="process-screen">
+          <div class="screen-top">
+            <div class="ttl">
+              <b>Reading your report</b><small id="process-file">—</small>
+            </div>
+            <span class="badge blue" id="process-status">QUEUED</span>
+          </div>
+          <div class="screen-body">
+            <div class="process-orb">
+              <svg width="48" height="48"><use href="#logo"></use></svg>
+            </div>
+            <div class="progress"><i id="process-bar"></i></div>
+            <div id="process-steps"></div>
+            <div class="offline-chip">
+              <svg class="icon sm"><use href="#lock"></use></svg>WORKS IN AIRPLANE MODE · 0 NETWORK
+              REQUESTS
+            </div>
+          </div>
+        </section>
+
+        <!-- REVIEW -->
+        <section class="screen" id="review-screen">
+          <div class="screen-top">
+            <button class="icon-button" data-close-screen aria-label="Close review">
+              <svg class="icon"><use href="#close"></use></svg>
+            </button>
+            <div class="ttl">
+              <b>Review extracted facts</b><small id="review-sub">—</small>
+            </div>
+          </div>
+          <div class="screen-body" id="review-body"></div>
+          <div class="screen-foot">
+            <button class="btn primary" id="review-save">
+              <svg class="icon sm"><use href="#check"></use></svg>Save to vault
+            </button>
+          </div>
+        </section>
+
+        <!-- TREND DETAIL -->
+        <section class="screen" id="trend-screen">
+          <div class="screen-top">
+            <button class="icon-button" data-close-screen aria-label="Back">
+              <svg class="icon"><use href="#back"></use></svg>
+            </button>
+            <div class="ttl"><b id="trend-title">—</b><small id="trend-sub">—</small></div>
+          </div>
+          <div class="screen-body" id="trend-body"></div>
+        </section>
+
+        <!-- PREP -->
+        <section class="screen" id="prep-screen">
+          <div class="screen-top">
+            <button class="icon-button" data-close-screen aria-label="Back">
+              <svg class="icon"><use href="#back"></use></svg>
+            </button>
+            <div class="ttl">
+              <b>Prepare for doctor visit</b><small>Built on-device from your records</small>
+            </div>
+          </div>
+          <div class="screen-body" id="prep-body"></div>
+          <div class="screen-foot">
+            <button class="btn primary" id="prep-export">
+              <svg class="icon sm"><use href="#download"></use></svg>Export one-page PDF
+            </button>
+            <button class="btn violet" id="prep-cloud">
+              <svg class="icon sm"><use href="#cloud"></use></svg>Generate deeper brief with Cloud
+              AI
+            </button>
+          </div>
+        </section>
+
+        <!-- AUDIT -->
+        <section class="screen" id="audit-screen">
+          <div class="screen-top">
+            <button class="icon-button" data-close-screen aria-label="Back">
+              <svg class="icon"><use href="#back"></use></svg>
+            </button>
+            <div class="ttl">
+              <b>Privacy &amp; audit history</b><small>Every Privacy Firewall decision, kept on this phone</small>
+            </div>
+          </div>
+          <div class="screen-body" id="audit-body"></div>
+        </section>
+
+        <!-- DOCUMENT PROVENANCE VIEWER -->
+        <section class="screen" id="viewer-screen">
+          <div class="screen-top">
+            <button class="icon-button" data-close-screen aria-label="Close document">
+              <svg class="icon"><use href="#close"></use></svg>
+            </button>
+            <div class="ttl"><b id="viewer-title">—</b><small id="viewer-sub">—</small></div>
+            <button class="icon-button" id="viewer-delete" aria-label="Delete document">
+              <svg class="icon"><use href="#trash"></use></svg>
+            </button>
+          </div>
+          <div class="screen-body" id="viewer-body"></div>
+        </section>
+
+        <!-- SHEET -->
+        <div class="sheet-wrap" id="sheet-wrap">
+          <div class="sheet" id="sheet"></div>
+        </div>
+
+        <!-- LOCK -->
+        <div class="lock" id="lock-screen">
+          <svg width="46" height="46" style="color: var(--blue)"><use href="#logo"></use></svg>
+          <h1 style="font-size: 28px; margin-top: 18px">Swaiva is <em>locked.</em></h1>
+          <p>Your vault is encrypted on this phone. Unlock with your fingerprint or device PIN.</p>
+          <button class="finger" id="unlock" aria-label="Unlock with fingerprint">
+            <svg class="icon" style="width: 32px; height: 32px"><use href="#finger"></use></svg>
+          </button>
+          <small class="eyebrow">TOUCH TO UNLOCK</small>
+        </div>
+
+        <div class="toast" id="toast"></div>
+      </div>
+    </main>
+
+    <input type="file" id="file-input" accept="application/pdf,image/*" multiple hidden />
+    <div id="print-brief"></div>
+
+    <script>
+      /* ============ Utilities ============ */
+      const $ = (s, r = document) => r.querySelector(s);
+      const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+      const esc = (s) =>
+        String(s ?? "").replace(
+          /[&<>"']/g,
+          (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
+        );
+      const uuid = () =>
+        crypto.randomUUID
+          ? crypto.randomUUID()
+          : "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+              const r = (Math.random() * 16) | 0;
+              return (c === "x" ? r : (r & 3) | 8).toString(16);
+            });
+      const TODAY = "2026-03-24";
+      const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      const MONTH_FULL = ["JANUARY","FEBRUARY","MARCH","APRIL","MAY","JUNE","JULY","AUGUST","SEPTEMBER","OCTOBER","NOVEMBER","DECEMBER"];
+      const toDate = (s) => new Date(s + "T00:00:00");
+      const iso = (d) =>
+        `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      const addDays = (s, n) => {
+        const d = toDate(s);
+        d.setDate(d.getDate() + n);
+        return iso(d);
+      };
+      const daysBetween = (a, b) => Math.round((toDate(b) - toDate(a)) / 864e5);
+      const fmtDate = (s) => {
+        if (!s) return "Date not detected";
+        const d = toDate(s);
+        return `${String(d.getDate()).padStart(2, "0")} ${MON[d.getMonth()]} ${d.getFullYear()}`;
+      };
+      const monYear = (s) => {
+        const d = toDate(s);
+        return `${MON[d.getMonth()]} ${d.getFullYear()}`;
+      };
+      const num = (v) => String(+(+v).toFixed(2));
+      const signed = (v) => (v > 0 ? "+" : v < 0 ? "−" : "±") + num(Math.abs(v));
+      const pctChange = (a, b) => ((b - a) / a) * 100;
+      const signedPct = (p) => (p > 0 ? "+" : p < 0 ? "−" : "±") + Math.abs(p).toFixed(1) + "%";
+
+      function toast(msg, ms = 2600) {
+        const t = $("#toast");
+        t.innerHTML = msg;
+        t.classList.add("show");
+        clearTimeout(t._h);
+        t._h = setTimeout(() => t.classList.remove("show"), ms);
+      }
+
+      /* ============ Bundled biomarker dictionary (subset of biomarker_dictionary.json) ============ */
+      const DICT = {
+        LDL_CHOL: {
+          name: "LDL cholesterol", short: "LDL", unit: "mg/dL",
+          aliases: ["ldl", "bad cholesterol", "ldl-c"],
+          explain:
+            "LDL (low-density lipoprotein) is often called “bad” cholesterol. Labs measure it as part of a lipid panel. The range printed on a report is a general reference; the target that applies to you is something your doctor sets.",
+        },
+        HDL_CHOL: {
+          name: "HDL cholesterol", short: "HDL", unit: "mg/dL", aliases: ["hdl", "good cholesterol"],
+          explain:
+            "HDL (high-density lipoprotein) is often called “good” cholesterol because it helps carry cholesterol away from the bloodstream. It is usually reported alongside LDL and triglycerides.",
+        },
+        TRIG: {
+          name: "Triglycerides", short: "TG", unit: "mg/dL", aliases: ["triglyceride", "tg"],
+          explain:
+            "Triglycerides are a type of fat in the blood. Levels can vary with recent meals, which is why labs often ask for a fasting sample.",
+        },
+        TOTAL_CHOL: {
+          name: "Total cholesterol", short: "Total chol.", unit: "mg/dL", aliases: ["total cholesterol"],
+          explain: "Total cholesterol combines LDL, HDL and other lipid fractions into a single number.",
+        },
+        HBA1C: {
+          name: "HbA1c", short: "HbA1c", unit: "%",
+          aliases: ["hba1c", "a1c", "glycated", "glycosylated", "average sugar"],
+          explain:
+            "HbA1c reflects average blood sugar levels over roughly the past 2–3 months, because it measures sugar attached to red blood cells, which live about that long.",
+        },
+        TSH: {
+          name: "TSH", short: "TSH", unit: "µIU/mL", aliases: ["tsh", "thyroid"],
+          explain:
+            "TSH (thyroid-stimulating hormone) is made by the pituitary gland and signals the thyroid. It is a common first test in a thyroid panel.",
+        },
+        VIT_D_25OH: {
+          name: "Vitamin D (25-OH)", short: "Vit D", unit: "ng/mL", aliases: ["vitamin d", "vit d", "25-oh"],
+          explain:
+            "25-hydroxy vitamin D is the form labs measure to reflect the body’s vitamin D stores from sunlight, food and supplements.",
+        },
+        VIT_B12: {
+          name: "Vitamin B12", short: "B12", unit: "pg/mL", aliases: ["b12", "cobalamin"],
+          explain: "Vitamin B12 supports nerve function and red blood cell production.",
+        },
+        HGB: {
+          name: "Haemoglobin", short: "Hb", unit: "g/dL", aliases: ["hemoglobin", "haemoglobin", "hb "],
+          explain: "Haemoglobin is the protein in red blood cells that carries oxygen.",
+        },
+      };
+      const TYPE_LABEL = {
+        LAB_REPORT: "Lab report", PRESCRIPTION: "Prescription",
+        DISCHARGE_SUMMARY: "Discharge summary", IMAGING: "Imaging", OTHER: "Visit note",
+      };
+
+      function computeFlag(v, lo, hi) {
+        if (v == null || isNaN(v)) return "UNKNOWN";
+        if (lo == null && hi == null) return "UNKNOWN";
+        if (hi != null && v > hi) return "HIGH";
+        if (lo != null && v < lo) return "LOW";
+        return "NORMAL";
+      }
+      const needsReview = (o) => o.conf < 0.8 && !o.verified;
+
+      /* ============ Seed data (mirrors the SQLCipher schema) ============ */
+      const state = { docs: [], obs: [], meds: [], events: [], logs: [], appLock: true };
+
+      function addDoc(d) {
+        state.docs.push({ status: "VERIFIED", pages: 1, mime: "application/pdf", imported: Date.now(), ...d });
+      }
+      function addObs(docId, code, raw, value, lo, hi, date, page, row, conf = 0.97, ocrText) {
+        const top = 0.215 + row * 0.055;
+        state.obs.push({
+          id: uuid(), docId, code, raw, value, valueText: ocrText || String(value),
+          unit: DICT[code].unit, lo, hi,
+          refRaw: lo === 0 || lo == null ? `< ${hi}` : `${lo} - ${hi}`,
+          flag: computeFlag(value, lo === 0 ? null : lo, hi),
+          date, page, bbox: [0.06, top, 0.94, top + 0.045], conf, verified: conf >= 0.8,
+        });
+      }
+
+      function seed() {
+        addDoc({ id: "doc-2026-0318", title: "Lipid panel", type: "LAB_REPORT", provider: "Northwell Labs", date: "2026-03-18", pages: 2, tag: "LDL 132" });
+        addDoc({ id: "doc-2026-0204", title: "Atorvastatin", type: "PRESCRIPTION", provider: "Dr. Maya Chen", date: "2026-02-04", mime: "image/jpeg", tag: "REFILLED", sub: "Prescription · 10 mg" });
+        addDoc({ id: "doc-2026-0122", title: "Follow-up note", type: "OTHER", provider: "Dr. Maya Chen", date: "2026-01-22", tag: "REVIEWED", sub: "Dr. Maya Chen" });
+        addDoc({ id: "doc-2025-1009", title: "Lipid panel & HbA1c", type: "LAB_REPORT", provider: "Northwell Labs", date: "2025-10-09", pages: 2, tag: "LDL 146" });
+        addDoc({ id: "doc-2025-0520", title: "Metformin", type: "PRESCRIPTION", provider: "Dr. Maya Chen", date: "2025-05-20", mime: "image/jpeg", tag: "500 MG", sub: "Prescription · 500 mg" });
+        addDoc({ id: "doc-2025-0512", title: "Annual health check", type: "LAB_REPORT", provider: "Metro Diagnostics", date: "2025-05-12", pages: 3, tag: "LDL 128" });
+
+        let d = "doc-2026-0318", t = "2026-03-18";
+        addObs(d, "LDL_CHOL", "LDL Cholesterol, Direct", 132, 0, 100, t, 1, 0);
+        addObs(d, "HDL_CHOL", "HDL Cholesterol", 48, 40, 60, t, 1, 1);
+        addObs(d, "TRIG", "Triglycerides", 162, 0, 150, t, 1, 2);
+        addObs(d, "TOTAL_CHOL", "Cholesterol, Total", 205, 0, 200, t, 1, 3);
+        addObs(d, "HBA1C", "Glycosylated Hemoglobin (HbA1c)", 6.5, 4.0, 5.6, t, 2, 0);
+        d = "doc-2025-1009"; t = "2025-10-09";
+        addObs(d, "LDL_CHOL", "LDL Cholesterol, Direct", 146, 0, 100, t, 1, 0);
+        addObs(d, "HDL_CHOL", "HDL Cholesterol", 44, 40, 60, t, 1, 1);
+        addObs(d, "TRIG", "Triglycerides", 178, 0, 150, t, 1, 2);
+        addObs(d, "TOTAL_CHOL", "Cholesterol, Total", 221, 0, 200, t, 1, 3);
+        addObs(d, "HBA1C", "Glycosylated Hemoglobin (HbA1c)", 6.9, 4.0, 5.6, t, 2, 0);
+        d = "doc-2025-0512"; t = "2025-05-12";
+        addObs(d, "LDL_CHOL", "LDL-C (Calculated)", 128, 0, 100, t, 1, 0);
+        addObs(d, "HDL_CHOL", "HDL-C", 46, 40, 60, t, 1, 1);
+        addObs(d, "TRIG", "Triglycerides, Serum", 150, 0, 150, t, 1, 2);
+        addObs(d, "TOTAL_CHOL", "Total Cholesterol", 196, 0, 200, t, 1, 3);
+        addObs(d, "HBA1C", "HbA1c", 7.4, 4.0, 5.6, t, 2, 0);
+        addObs(d, "TSH", "TSH, Ultrasensitive", 2.8, 0.4, 4.5, t, 3, 0);
+        addObs(d, "VIT_D_25OH", "25-OH Vitamin D (Total)", 22, 30, 100, t, 3, 1);
+
+        state.meds.push(
+          { id: uuid(), docId: "doc-2026-0204", raw: "Tab. Atorva 10", generic: "Atorvastatin", dosage: "10 mg", freq: "Once daily at night (0-0-1)", days: 90, date: "2026-02-04", page: 1, bbox: [0.06, 0.24, 0.94, 0.3], conf: 0.95 },
+          { id: uuid(), docId: "doc-2025-0520", raw: "Tab. Glycomet 500", generic: "Metformin", dosage: "500 mg", freq: "1-0-1 after food", days: 180, date: "2025-05-20", page: 1, bbox: [0.06, 0.24, 0.94, 0.3], conf: 0.94 },
+        );
+        state.events.push(
+          { id: uuid(), docId: "doc-2026-0122", type: "IMPRESSION", text: "LDL above the report reference range on the Oct 2025 lipid panel; lifestyle plan discussed.", date: "2026-01-22", page: 1, bbox: [0.06, 0.24, 0.94, 0.31], conf: 0.92 },
+          { id: uuid(), docId: "doc-2026-0122", type: "FOLLOW_UP", text: "Repeat lipid profile and HbA1c in 8 weeks.", date: "2026-01-22", page: 1, bbox: [0.06, 0.34, 0.94, 0.39], conf: 0.93 },
+        );
+      }
+
+      const docById = (id) => state.docs.find((d) => d.id === id);
+      const seriesFor = (code) =>
+        state.obs
+          .filter((o) => o.code === code && o.value != null && docById(o.docId))
+          .sort((a, b) => a.date.localeCompare(b.date));
+      const docCounts = (id) => ({
+        obs: state.obs.filter((o) => o.docId === id).length,
+        meds: state.meds.filter((m) => m.docId === id).length,
+        events: state.events.filter((e) => e.docId === id).length,
+      });
+      const docSub = (d) =>
+        d.sub || `${d.provider} · ${d.mime === "application/pdf" ? "PDF" : "Image"}`;
+      const docTag = (d) => {
+        if (d.tag) return d.tag;
+        const ab = state.obs.find((o) => o.docId === d.id && (o.flag === "HIGH" || o.flag === "LOW"));
+        if (ab) return `${DICT[ab.code].short.toUpperCase()} ${num(ab.value)}`;
+        return d.status === "NEEDS_REVIEW" ? "REVIEW" : "";
+      };
+      const docIcon = (d) =>
+        d.type === "PRESCRIPTION" ? "pill" : d.type === "LAB_REPORT" ? "flask" : "file";
+      const sortedDocs = () =>
+        [...state.docs].sort((a, b) => (b.date || "").localeCompare(a.date || "") || b.imported - a.imported);
+
+      /* ============ Navigation ============ */
+      const views = $$(".view");
+      const navItems = $$(".nav-item");
+      let currentView = "home";
+      function setView(name) {
+        currentView = name;
+        views.forEach((view) => view.classList.toggle("active", view.id === `view-${name}`));
+        navItems.forEach((item) => item.classList.toggle("active", item.dataset.viewTarget === name));
+        $("#fab").classList.toggle("hidden", !(name === "home" || name === "memory"));
+        $("#content").scrollTop = 0;
+      }
+      function openScreen(id) {
+        $("#" + id).classList.add("open");
+      }
+      function closeScreen(id) {
+        $("#" + id).classList.remove("open");
+      }
+
+      /* ============ Home ============ */
+      let storyMonths = 12;
+      function smoothPath(pts) {
+        if (pts.length < 2) return "";
+        let d = `M${pts[0][0]} ${pts[0][1]}`;
+        for (let i = 0; i < pts.length - 1; i++) {
+          const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
+          const c1x = p1[0] + (p2[0] - p0[0]) / 6, c1y = p1[1] + (p2[1] - p0[1]) / 6;
+          const c2x = p2[0] - (p3[0] - p1[0]) / 6, c2y = p2[1] - (p3[1] - p1[1]) / 6;
+          d += ` C${c1x.toFixed(1)} ${c1y.toFixed(1)} ${c2x.toFixed(1)} ${c2y.toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
+        }
+        return d;
+      }
+      function renderStory() {
+        const since = addDays(TODAY, -Math.round(storyMonths * 30.5));
+        const all = seriesFor("LDL_CHOL");
+        const s = all.filter((o) => o.date >= since);
+        const card = $("#story-card");
+        if (!all.length) {
+          $("#story-value").innerHTML = `— <small>mg/dL</small>`;
+          $("#story-trend").textContent = "NO DATA";
+          $("#story-chart").innerHTML = `<div class="empty" style="padding:24px">Add a lipid report to see how LDL changes over time.</div>`;
+          $("#story-insight-text").innerHTML = `<b>Nothing to compare yet</b>Trends appear once a test shows up in two reports.`;
+          $("#story-sources").textContent = "0 SOURCES";
+          return;
+        }
+        const latest = all[all.length - 1], prev = all[all.length - 2];
+        $("#story-value").innerHTML = `${num(latest.value)} <small>mg/dL</small>`;
+        if (prev) {
+          const p = pctChange(prev.value, latest.value);
+          $("#story-trend").textContent = `${p < 0 ? "↘" : "↗"} ${Math.abs(p).toFixed(1)}%`;
+          $("#story-insight-text").innerHTML = `<b>Worth reviewing</b>LDL is ${Math.abs(p).toFixed(1)}% ${p < 0 ? "lower" : "higher"} than your previous test (${num(prev.value)} → ${num(latest.value)} mg/dL).`;
+        }
+        $("#story-sources").textContent = `${s.length} SOURCE${s.length === 1 ? "" : "S"}`;
+        const W = 300, vals = s.map((o) => o.value);
+        const min = Math.min(...vals) - 10, max = Math.max(...vals) + 10;
+        const t0 = toDate(since).getTime(), t1 = toDate(TODAY).getTime();
+        const pts = s.map((o) => [
+          s.length === 1 ? W : ((toDate(o.date) - t0) / (t1 - t0)) * W,
+          70 - ((o.value - min) / (max - min || 1)) * 58,
+        ]);
+        const line = smoothPath(pts);
+        $("#story-chart").innerHTML = `
+          <svg viewBox="0 0 300 82" preserveAspectRatio="none">
+            <defs><linearGradient id="fill" x1="0" y1="0" x2="0" y2="1">
+              <stop stop-color="#6fb1ff" stop-opacity=".3"></stop><stop offset="1" stop-color="#6fb1ff" stop-opacity="0"></stop>
+            </linearGradient></defs>
+            <path class="grid" d="M0 12H300M0 41H300M0 70H300"></path>
+            ${line ? `<path class="area" d="${line} V82H${pts[0][0].toFixed(1)}Z"></path><path class="line" d="${line}"></path>` : ""}
+            ${pts.map((p, i) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${i === pts.length - 1 ? 4.5 : 3.5}" data-obs="${s[i].id}" style="cursor:pointer"></circle>`).join("")}
+          </svg>`;
+        card.querySelectorAll("circle[data-obs]").forEach((c) =>
+          c.addEventListener("click", () => openCitation(c.dataset.obs)),
+        );
+      }
+      function renderHomeRecords() {
+        const docs = sortedDocs().slice(0, 3);
+        $("#home-records").innerHTML = docs.length
+          ? docs
+              .map((d) => {
+                const dt = d.date ? toDate(d.date) : new Date();
+                return `<button class="record" data-doc="${d.id}">
+                  <span class="date"><small>${MON[dt.getMonth()].toUpperCase()}</small>${String(dt.getDate()).padStart(2, "0")}</span>
+                  <span class="record-icon ${d.type === "PRESCRIPTION" ? "rx" : ""}"><svg class="icon"><use href="#${docIcon(d)}"></use></svg></span>
+                  <span class="record-copy"><b>${esc(d.title)}</b><small>${esc(docSub(d))}</small></span>
+                  <small>${d.status === "NEEDS_REVIEW" ? '<span class="badge REVIEW">REVIEW</span>' : esc(docTag(d))}</small>
+                </button>`;
+              })
+              .join("")
+          : `<div class="empty">Your vault is empty. Scan or upload a report to start your timeline.</div>`;
+      }
+
+      /* ============ Memory / Timeline ============ */
+      let memFilter = "all", memQuery = "";
+      function docMatches(d) {
+        const f = memFilter;
+        if (f === "labs" && d.type !== "LAB_REPORT") return false;
+        if (f === "meds" && d.type !== "PRESCRIPTION") return false;
+        if (f === "visits" && !["OTHER", "DISCHARGE_SUMMARY", "IMAGING"].includes(d.type)) return false;
+        if (f === "abnormal" && !state.obs.some((o) => o.docId === d.id && (o.flag === "HIGH" || o.flag === "LOW"))) return false;
+        if (memQuery) {
+          const q = memQuery.toLowerCase();
+          const hay = [d.title, d.provider,
+            ...state.obs.filter((o) => o.docId === d.id).flatMap((o) => [o.raw, DICT[o.code].name]),
+            ...state.meds.filter((m) => m.docId === d.id).flatMap((m) => [m.raw, m.generic]),
+          ].join(" ").toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      }
+      function renderMemory() {
+        const docs = sortedDocs().filter(docMatches);
+        if (!docs.length) {
+          $("#memory-list").innerHTML = `<div class="empty">${state.docs.length ? "No records match this filter." : "No records yet. Tap + to scan or upload your first report."}</div>`;
+          return;
+        }
+        let html = "", lastMonth = "";
+        docs.forEach((d) => {
+          const dt = d.date ? toDate(d.date) : new Date();
+          const mk = d.date ? `${MONTH_FULL[dt.getMonth()]} ${dt.getFullYear()}` : "DATE NOT DETECTED";
+          if (mk !== lastMonth) { html += `<div class="month-label">${mk}</div>`; lastMonth = mk; }
+          const c = docCounts(d.id);
+          const abn = state.obs.filter((o) => o.docId === d.id && (o.flag === "HIGH" || o.flag === "LOW"));
+          const chips = [`<span class="badge blue">${TYPE_LABEL[d.type].toUpperCase()}</span>`];
+          if (c.obs) chips.push(`<span class="badge">${c.obs} VALUES</span>`);
+          if (c.meds) chips.push(`<span class="badge">${c.meds} MED${c.meds > 1 ? "S" : ""}</span>`);
+          if (c.events) chips.push(`<span class="badge">${c.events} NOTES</span>`);
+          abn.slice(0, 2).forEach((o) => chips.push(`<span class="badge ${o.flag}">${o.flag === "HIGH" ? "▲" : "▼"} ${esc(DICT[o.code].short)} ${num(o.value)}</span>`));
+          if (d.status === "NEEDS_REVIEW") chips.push(`<span class="badge REVIEW">NEEDS REVIEW</span>`);
+          html += `<div class="memory-record">
+            <div class="memory-date">${String(dt.getDate()).padStart(2, "0")}<small>${MON[dt.getMonth()].toUpperCase()}</small></div>
+            <div class="memory-line"></div>
+            <button class="memory-card" data-doc="${d.id}">
+              <span class="record-icon ${d.type === "PRESCRIPTION" ? "rx" : ""}"><svg class="icon"><use href="#${docIcon(d)}"></use></svg></span>
+              <span class="record-copy"><b>${esc(d.title)}</b><small>${esc(d.provider)} · ${d.pages} page${d.pages > 1 ? "s" : ""}</small><span class="chips">${chips.join("")}</span></span>
+              <small>${d.status === "NEEDS_REVIEW" ? "" : esc(docTag(d))}</small>
+            </button>
+          </div>`;
+        });
+        $("#memory-list").innerHTML = html;
+      }
+
+      /* ============ Trends ============ */
+      function sparkSVG(s) {
+        const W = 118, H = 40, v = s.map((o) => o.value);
+        const min = Math.min(...v), max = Math.max(...v);
+        const pts = s.map((o, i) => [(i / (s.length - 1)) * W, H - 4 - ((o.value - min) / (max - min || 1)) * (H - 8)]);
+        return `<svg class="spark-svg" viewBox="0 0 ${W} ${H}"><path d="${smoothPath(pts)}" fill="none" stroke="#3479b9" stroke-width="2"/>${pts.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="${i === pts.length - 1 ? 3.5 : 2.5}" fill="#edf3f8" stroke="#3479b9" stroke-width="1.6"/>`).join("")}</svg>`;
+      }
+      function renderTrends() {
+        const codes = Object.keys(DICT).filter((c) => seriesFor(c).length >= 2);
+        const singles = Object.keys(DICT).filter((c) => seriesFor(c).length === 1);
+        if (!codes.length) {
+          $("#trend-list").innerHTML = `<div class="empty">Trends appear once the same test shows up in two or more reports.</div>`;
+          return;
+        }
+        $("#trend-list").innerHTML =
+          codes
+            .map((c) => {
+              const s = seriesFor(c), l = s[s.length - 1], p = s[s.length - 2];
+              const pc = pctChange(p.value, l.value);
+              return `<button class="trend-card" data-trend="${c}">
+                <div class="top">
+                  <div><span class="eyebrow dark">${s.length} REPORTS · ${monYear(s[0].date).toUpperCase()} – ${monYear(l.date).toUpperCase()}</span>
+                  <b style="margin-top:6px">${DICT[c].name}</b>
+                  <div class="val">${num(l.value)} <small>${l.unit}</small></div></div>
+                  ${sparkSVG(s)}
+                </div>
+                <div class="foot"><span>vs previous: ${signed(l.value - p.value)} ${l.unit} (${signedPct(pc)})</span><span class="badge ${l.flag}">${l.flag}</span></div>
+              </button>`;
+            })
+            .join("") +
+          (singles.length
+            ? `<p class="note" style="color:var(--muted);margin-top:16px">${singles.length} more test${singles.length > 1 ? "s have" : " has"} only one reading so far: ${singles.map((c) => DICT[c].name).join(", ")}.</p>`
+            : "");
+      }
+
+      let trendState = { code: null, months: 0 };
+      function chartSVG(s, lo, hi) {
+        const W = 300, H = 160, L = 30, R = 12, T = 12, B = 24;
+        const vals = s.map((o) => o.value);
+        let min = Math.min(...vals), max = Math.max(...vals);
+        if (lo != null && lo > 0) min = Math.min(min, lo);
+        if (hi != null) max = Math.max(max, hi);
+        const pad = (max - min) * 0.12 || 1;
+        min -= pad; max += pad;
+        const t0 = toDate(s[0].date).getTime(), t1 = toDate(s[s.length - 1].date).getTime();
+        const x = (o) => (s.length === 1 ? (L + W - R) / 2 : L + ((toDate(o.date) - t0) / (t1 - t0 || 1)) * (W - L - R));
+        const y = (v) => T + (1 - (v - min) / (max - min)) * (H - T - B);
+        const bandTop = y(Math.min(hi ?? max, max)), bandBot = y(Math.max(lo != null && lo > 0 ? lo : min, min));
+        const ticks = [min + pad, (min + max) / 2, max - pad];
+        const pts = s.map((o) => [x(o), y(o.value)]);
+        return `<svg viewBox="0 0 ${W} ${H}">
+          ${hi != null ? `<rect x="${L}" y="${bandTop}" width="${W - L - R}" height="${Math.max(0, bandBot - bandTop)}" fill="rgba(61,154,122,.12)"/>
+          <text x="${W - R}" y="${bandTop + 9}" text-anchor="end" font-size="7" fill="#3d9a7a">REPORT RANGE ${lo && lo > 0 ? num(lo) + "–" : "< "}${num(hi)}</text>` : ""}
+          ${ticks.map((t) => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" stroke="rgba(42,71,95,.1)"/><text x="${L - 5}" y="${y(t) + 3}" text-anchor="end" font-size="7" fill="#687d8e">${num(t.toFixed(1))}</text>`).join("")}
+          <path d="${smoothPath(pts)}" fill="none" stroke="#3479b9" stroke-width="2.2"/>
+          ${s.map((o, i) => `<g data-obs="${o.id}" style="cursor:pointer"><circle cx="${pts[i][0]}" cy="${pts[i][1]}" r="11" fill="transparent"/><circle cx="${pts[i][0]}" cy="${pts[i][1]}" r="4.5" fill="#edf3f8" stroke="${o.flag === "HIGH" ? "#d9773f" : o.flag === "LOW" ? "#8b7cf0" : "#3479b9"}" stroke-width="2.2"/>
+          <text x="${pts[i][0]}" y="${pts[i][1] - 9}" text-anchor="middle" font-size="8" font-weight="600" fill="#1f3447">${num(o.value)}</text>
+          <text x="${pts[i][0]}" y="${H - 6}" text-anchor="middle" font-size="7" fill="#687d8e">${MON[toDate(o.date).getMonth()].toUpperCase()} ${String(toDate(o.date).getFullYear()).slice(2)}</text></g>`).join("")}
+        </svg>`;
+      }
+      function openTrend(code) {
+        trendState = { code, months: 0 };
+        renderTrendDetail();
+        openScreen("trend-screen");
+      }
+      function renderTrendDetail() {
+        const { code, months } = trendState;
+        const all = seriesFor(code);
+        if (all.length < 1) { closeScreen("trend-screen"); return; }
+        const s = months ? all.filter((o) => o.date >= addDays(TODAY, -Math.round(months * 30.5))) : all;
+        const l = s[s.length - 1], p = s[s.length - 2], f = s[0];
+        $("#trend-title").textContent = DICT[code].name;
+        $("#trend-sub").textContent = `${all.length} readings · ${new Set(all.map((o) => docById(o.docId).provider)).size} provider(s)`;
+        const ref = l || all[all.length - 1];
+        $("#trend-body").innerHTML = `
+          <div class="tabs">${[[0, "All"], [12, "1Y"], [6, "6M"], [3, "3M"]].map(([m, t]) => `<button data-tm="${m}" class="${m === months ? "active" : ""}">${t}</button>`).join("")}</div>
+          <div class="paper" style="margin-top:0">
+            <span class="eyebrow dark">TAP ANY POINT TO OPEN ITS SOURCE</span>
+            ${s.length ? `<div class="big-chart" style="margin-top:10px">${chartSVG(s, ref.lo, ref.hi)}</div>` : `<div class="empty" style="margin-top:10px">No readings in this timeframe.</div>`}
+            ${s.length >= 2 ? `<div class="metrics">
+              <div><span>LATEST VS PREVIOUS</span><strong>${signed(l.value - p.value)} ${l.unit}</strong><small>${signedPct(pctChange(p.value, l.value))} relative</small></div>
+              <div><span>EARLIEST VS LATEST</span><strong>${signed(l.value - f.value)} ${l.unit}</strong><small>${signedPct(pctChange(f.value, l.value))} · ${monYear(f.date)} → ${monYear(l.date)}</small></div>
+            </div>` : ""}
+            <p class="note">Calculated on your phone from the values in your reports. Swaiva compares numbers; it doesn’t interpret what they mean for you.</p>
+          </div>
+          <div class="paper">
+            <span class="eyebrow dark">READINGS · SOURCE CITED</span>
+            <div style="margin-top:8px">${[...s].reverse().map((o) => { const d = docById(o.docId); return `<button class="reading" data-obs="${o.id}">
+              <span class="record-copy"><b>${fmtDate(o.date)}</b><small>${esc(d.provider)} · ${esc(o.raw)} · p${o.page}</small></span>
+              <span class="badge ${o.flag}">${o.flag}</span><strong>${num(o.value)}</strong><small style="color:var(--paper-body)">${o.unit}</small></button>`; }).join("")}</div>
+          </div>
+          <div class="paper">
+            <span class="eyebrow dark">WHAT THIS TEST MEASURES · EDUCATIONAL</span>
+            <p style="font-size:11px;line-height:1.6;margin:8px 0 0">${DICT[code].explain}</p>
+            <p class="note">This summary organizes information from your uploaded records for educational purposes and is not medical advice.</p>
+          </div>`;
+      }
+
+      /* ============ Source page rendering (provenance) ============ */
+      function pageItems(docId, page) {
+        return [
+          ...state.obs.filter((o) => o.docId === docId && o.page === page).map((o) => ({ kind: "obs", ...o })),
+          ...state.meds.filter((m) => m.docId === docId && m.page === page).map((m) => ({ kind: "med", ...m })),
+          ...state.events.filter((e) => e.docId === docId && e.page === page).map((e) => ({ kind: "evt", ...e })),
+        ];
+      }
+      function pageHTML(doc, page, hlId) {
+        const items = pageItems(doc.id, page);
+        const pos = (b) => `top:${(b[1] * 100).toFixed(2)}%;height:${((b[3] - b[1]) * 100).toFixed(2)}%`;
+        let rows = "";
+        const hasObs = items.some((i) => i.kind === "obs");
+        if (hasObs) rows += `<div class="pg-row hd" style="top:17.5%;height:3%"><span>TEST</span><span>RESULT</span><span>UNIT</span><span>BIO. REF. RANGE</span></div>`;
+        items.forEach((i) => {
+          if (i.kind === "obs")
+            rows += `<div class="pg-row" style="${pos(i.bbox)}"><span>${esc(i.raw)}</span><span>${i.flag === "HIGH" || i.flag === "LOW" ? `<b class="flag">${esc(i.valueText)} ${i.flag[0]}</b>` : esc(i.valueText)}</span><span>${esc(i.unit)}</span><span>${esc(i.refRaw)}</span></div>`;
+          else if (i.kind === "med")
+            rows += `<div class="pg-row txt" style="${pos(i.bbox)}"><b>℞ ${esc(i.raw)}</b> — ${esc(i.dosage)} · ${esc(i.freq)} · ${i.days} days</div>`;
+          else
+            rows += `<div class="pg-row txt" style="${pos(i.bbox)}"><b>${i.type === "FOLLOW_UP" ? "Advice:" : "Impression:"}</b> ${esc(i.text)}</div>`;
+        });
+        const used = items.length ? Math.max(...items.map((i) => i.bbox[3])) : 0.2;
+        let fill = "";
+        for (let y = used + 0.05; y < 0.86; y += 0.035) fill += `<div class="pg-filler" style="top:${(y * 100).toFixed(1)}%;width:${50 + ((y * 997) % 38)}%"></div>`;
+        const hl = items.find((i) => i.id === hlId);
+        const hlBox = hl ? `<div class="pg-hl" style="left:${hl.bbox[0] * 100 - 1}%;width:${(hl.bbox[2] - hl.bbox[0]) * 100 + 2}%;top:${hl.bbox[1] * 100 - 0.4}%;height:${(hl.bbox[3] - hl.bbox[1]) * 100 + 0.8}%"></div>` : "";
+        return `<div class="pg">
+          <div class="pg-head"><div><b>${esc(doc.provider)}</b><small>${doc.type === "PRESCRIPTION" || doc.type === "OTHER" ? "MBBS, MD (General Medicine) · Reg. 48213" : "NABL accredited laboratory · Pune"}</small></div><small style="text-align:right">${fmtDate(doc.date)}<br/>Ph: +91 98XXX XX210</small></div>
+          <div class="pg-meta"><span>Patient: Alex R. · 34 Y / M</span><span>${doc.type === "LAB_REPORT" ? "Lab ID: NWL-48213-" + doc.id.slice(-4) : "UHID: 00-7781"}</span></div>
+          <div class="pg-title">${esc(doc.title)}</div>
+          ${rows}${fill}${hlBox}
+          <div class="pg-foot"><span>Swaiva source render · ${doc.mime === "application/pdf" ? "PDF" : "Image"}</span><span>Page ${page} of ${doc.pages}</span></div>
+        </div>`;
+      }
+
+      let viewer = { docId: null, page: 1, hl: null, zoom: false };
+      function findItem(id) {
+        return state.obs.find((o) => o.id === id) || state.meds.find((m) => m.id === id) || state.events.find((e) => e.id === id);
+      }
+      function openCitation(itemId) {
+        const it = findItem(itemId);
+        if (!it || !docById(it.docId)) { toast("That citation no longer exists — its source was removed."); return; }
+        openViewer(it.docId, it.page, itemId);
+      }
+      function openViewer(docId, page = 1, hl = null) {
+        viewer = { docId, page, hl, zoom: false };
+        renderViewer();
+        openScreen("viewer-screen");
+      }
+      function renderViewer() {
+        const d = docById(viewer.docId);
+        if (!d) { closeScreen("viewer-screen"); return; }
+        $("#viewer-title").textContent = d.title;
+        $("#viewer-sub").textContent = `${d.provider} · ${fmtDate(d.date)} · ${TYPE_LABEL[d.type]}`;
+        const items = [
+          ...state.obs.filter((o) => o.docId === d.id),
+          ...state.meds.filter((m) => m.docId === d.id),
+          ...state.events.filter((e) => e.docId === d.id),
+        ];
+        const label = (i) =>
+          i.code ? `${DICT[i.code].short} ${num(i.value)}${needsReview(i) ? " ⚠" : ""}` : i.generic ? `${i.generic} ${i.dosage}` : i.type === "FOLLOW_UP" ? "Follow-up" : "Impression";
+        $("#viewer-body").innerHTML = `
+          <div class="page-switch">
+            ${Array.from({ length: d.pages }, (_, i) => `<button data-page="${i + 1}" class="${viewer.page === i + 1 ? "active" : ""}">P${i + 1}</button>`).join("")}
+            <span class="spacer"></span>
+            <button id="zoom-btn" aria-label="Zoom"><svg class="icon sm"><use href="#zoom"></use></svg></button>
+          </div>
+          <div class="viewer-stage ${viewer.zoom ? "zoom" : ""}">${pageHTML(d, viewer.page, viewer.hl)}</div>
+          ${d.fileUrl ? `<p class="note" style="color:var(--muted)">Original image kept encrypted in your vault:</p><img class="thumb-img" src="${d.fileUrl}" alt="Original upload"/>` : ""}
+          <span class="eyebrow" style="display:block;margin:14px 0 8px">EXTRACTED FROM THIS DOCUMENT · TAP TO LOCATE</span>
+          <div class="cite-list">${items.map((i) => `<button class="cite ${i.id === viewer.hl ? "on" : ""}" data-loc="${i.id}">${esc(label(i))} · p${i.page}</button>`).join("") || '<span class="note">No facts extracted.</span>'}</div>
+          ${viewer.hl && state.obs.find((o) => o.id === viewer.hl) ? `<button class="btn" style="margin-top:14px" data-edit="${viewer.hl}"><svg class="icon sm"><use href="#check"></use></svg>Correct this value</button>` : ""}`;
+      }
+
+      /* ============ Import: scan, upload, share ============ */
+      function openAddSheet() {
+        openSheet(`
+          <div class="grabber"></div>
+          <h3>Add a record</h3>
+          <p>Files are encrypted on this phone the moment they arrive, then read on-device. Nothing is uploaded.</p>
+          <button class="option" data-action="scan"><span class="oi"><svg class="icon"><use href="#camera"></use></svg></span><span><b>Scan document</b><small>Camera · multi-page · auto edge detection</small></span></button>
+          <button class="option" data-action="pick"><span class="oi v"><svg class="icon"><use href="#upload"></use></svg></span><span><b>Import PDF or image</b><small>From Files, Downloads or Gallery · multiple allowed</small></span></button>
+          <button class="option" data-action="share"><span class="oi g"><svg class="icon"><use href="#share"></use></svg></span><span><b>Share from WhatsApp, Gmail or Files</b><small>Use “Share → Swaiva” in any app · tap to simulate a 3-page PDF</small></span></button>
+          <div class="offline-chip" style="margin-top:16px"><svg class="icon sm"><use href="#lock"></use></svg>AES-256-GCM VAULT · WORKS OFFLINE</div>`);
+      }
+
+      let scanPages = 0;
+      function openScanner() {
+        closeSheet();
+        scanPages = 0;
+        updateScanUI();
+        openScreen("scan-screen");
+      }
+      function updateScanUI() {
+        $("#scan-count").textContent = `${scanPages} PAGE${scanPages === 1 ? "" : "S"}`;
+        $("#scan-thumbs").innerHTML = Array.from({ length: Math.min(scanPages, 3) }, () => "<span></span>").join("");
+        $("#scan-done").disabled = !scanPages;
+      }
+
+      function startImport(files) {
+        closeSheet();
+        const created = files.map((f) => {
+          const doc = {
+            id: uuid(), title: "Detecting…", type: "LAB_REPORT", provider: "Detecting…", date: null,
+            mime: f.mime, pages: f.pages, status: "QUEUED", imported: Date.now(),
+            fileName: f.name, fileUrl: f.url || null, source: f.source,
+          };
+          state.docs.push(doc);
+          return doc;
+        });
+        runPipeline(created);
+      }
+
+      const STEPS = [
+        ["Encrypted into vault", (d) => `AES-256-GCM · document_id ${d.id.slice(0, 8)}… · temp cache deleted`, "QUEUED"],
+        ["Rendering pages", (d) => `${d.pages} page${d.pages > 1 ? "s" : ""} → 300 DPI bitmaps`, "SCANNING"],
+        ["Reading text", () => "ML Kit Text Recognition v2 · lines + bounding boxes", "SCANNING"],
+        ["Extracting facts", () => "Gemini Nano on-device (Gemma fallback) · strict JSON schema", "EXTRACTING"],
+        ["Normalizing & cross-checking", () => "Biomarker dictionary · units · ranges · OCR token match", "EXTRACTING"],
+      ];
+      function runPipeline(docs) {
+        const d = docs[0];
+        $("#process-file").textContent = docs.length > 1 ? `${docs.length} files · ${d.source}` : `${d.fileName} · ${d.source}`;
+        $("#process-steps").innerHTML = STEPS.map(
+          (s, i) => `<div class="step" id="step-${i}"><span class="dot"></span><span><b>${s[0]}</b><small>${s[1](d)}</small></span></div>`,
+        ).join("");
+        $("#process-bar").style.width = "0";
+        openScreen("process-screen");
+        renderAll();
+        let i = 0;
+        const tick = () => {
+          if (i > 0) {
+            const prev = $("#step-" + (i - 1));
+            prev.classList.remove("run");
+            prev.classList.add("done");
+            prev.querySelector(".dot").innerHTML = '<svg class="icon sm"><use href="#check"></use></svg>';
+          }
+          if (i < STEPS.length) {
+            $("#step-" + i).classList.add("run");
+            docs.forEach((x) => (x.status = STEPS[i][2]));
+            $("#process-status").textContent = STEPS[i][2];
+            $("#process-bar").style.width = `${((i + 0.5) / STEPS.length) * 100}%`;
+            i++;
+            setTimeout(tick, 750);
+          } else {
+            $("#process-bar").style.width = "100%";
+            docs.forEach(applyExtraction);
+            $("#process-status").textContent = docs[0].status.replace("_", " ");
+            setTimeout(() => {
+              closeScreen("process-screen");
+              openReview(docs[0].id, docs.length);
+              renderAll();
+            }, 450);
+          }
+        };
+        tick();
+      }
+
+      // Simulated on-device extraction result for the prototype (a synthetic Indian lab report)
+      function applyExtraction(doc) {
+        Object.assign(doc, {
+          title: "Thyroid & vitamin panel", provider: "Thyrocare", date: "2026-03-22", type: "LAB_REPORT",
+        });
+        const rows = [
+          ["TSH", "TSH (Ultrasensitive)", 3.12, 0.4, 4.5, 0.96],
+          ["VIT_D_25OH", "25-Hydroxy Vitamin D", 18, 30, 100, 0.93],
+          ["VIT_B12", "Vitamin B12 (Cyanocobalamin)", 412, 211, 911, 0.95],
+          ["HGB", "Haemoglobin", 12.9, 13, 17, 0.4, "l2.9"],
+        ];
+        rows.forEach((r, i) => addObs(doc.id, r[0], r[1], r[2], r[3], r[4], doc.date, 1, i, r[5], r[6]));
+        doc.status = state.obs.some((o) => o.docId === doc.id && needsReview(o)) ? "NEEDS_REVIEW" : "VERIFIED";
+      }
+
+      let reviewDocId = null;
+      function openReview(docId, batch = 1) {
+        reviewDocId = docId;
+        renderReview(batch);
+        openScreen("review-screen");
+      }
+      function renderReview(batch = 1) {
+        const d = docById(reviewDocId);
+        if (!d) return;
+        const obs = state.obs.filter((o) => o.docId === d.id);
+        const pending = obs.filter(needsReview).length;
+        $("#review-sub").textContent = `${obs.length} facts found · ${pending ? pending + " need" + (pending > 1 ? "" : "s") + " your check" : "all verified"}`;
+        $("#review-body").innerHTML = `
+          ${batch > 1 ? `<div class="shield-banner" style="color:var(--blue);background:rgba(111,177,255,.1)">${batch - 1} more file(s) were added to your timeline marked “Needs review”.</div>` : ""}
+          <div class="shield-banner"><svg class="icon sm"><use href="#lock"></use></svg><span>Read entirely on this phone. Every value is linked to the exact spot on the page it came from.</span></div>
+          <label class="field"><span>TITLE (AUTO-DETECTED)</span><input id="rv-title" value="${esc(d.title)}"/></label>
+          <div class="two">
+            <label class="field"><span>PROVIDER</span><input id="rv-provider" value="${esc(d.provider)}"/></label>
+            <label class="field"><span>REPORT DATE</span><input id="rv-date" type="date" value="${d.date || ""}"/></label>
+          </div>
+          <label class="field"><span>DOCUMENT TYPE</span><select id="rv-type">${Object.entries(TYPE_LABEL).map(([k, v]) => `<option value="${k}" ${k === d.type ? "selected" : ""}>${v}</option>`).join("")}</select></label>
+          ${d.fileUrl ? `<img class="thumb-img" src="${d.fileUrl}" alt="Uploaded file preview"/>` : ""}
+          <div class="paper" style="margin-top:14px">
+            <div class="section-head"><span class="eyebrow dark">EXTRACTED VALUES · TAP TO CHECK</span><button class="linkish" data-doc="${d.id}">View source</button></div>
+            <div style="margin-top:8px">${obs.map((o) => `<button class="fact" data-edit="${o.id}">
+              <span class="record-copy"><b>${DICT[o.code].name}</b><small>“${esc(o.raw)}” · ref ${esc(o.refRaw)}</small>
+                <span class="conf ${o.conf < 0.8 ? "lowc" : ""}"><i style="width:${o.conf * 100}%"></i></span></span>
+              <span class="v"><strong>${esc(o.valueText)} <small>${o.unit}</small></strong>
+                ${needsReview(o) ? '<span class="badge REVIEW">NEEDS REVIEW</span>' : `<span class="badge ${o.flag}">${o.flag}${o.verified && o.conf === 1 ? " · ✓" : ""}</span>`}</span>
+            </button>`).join("")}</div>
+            ${pending ? `<p class="note">⚠ “${esc(obs.find(needsReview).valueText)}” didn’t match the text on the page exactly, so confidence was lowered to 40%. Tap it to compare with the source and correct it.</p>` : ""}
+          </div>`;
+      }
+      function saveReview() {
+        const d = docById(reviewDocId);
+        if (!d) return closeScreen("review-screen");
+        d.title = $("#rv-title").value.trim() || d.title;
+        d.provider = $("#rv-provider").value.trim() || d.provider;
+        d.date = $("#rv-date").value || d.date;
+        d.type = $("#rv-type").value;
+        state.obs.filter((o) => o.docId === d.id).forEach((o) => (o.date = d.date));
+        const pending = state.obs.filter((o) => o.docId === d.id && needsReview(o)).length;
+        d.status = pending ? "NEEDS_REVIEW" : "VERIFIED";
+        closeScreen("review-screen");
+        renderAll();
+        setView("memory");
+        toast(`Saved to vault · ${docCounts(d.id).obs} facts linked to source${pending ? ` · ${pending} still needs review` : ""}`);
+      }
+
+      function openEdit(obsId) {
+        const o = state.obs.find((x) => x.id === obsId);
+        if (!o) return;
+        const d = docById(o.docId);
+        openSheet(`
+          <div class="grabber"></div>
+          <h3>${DICT[o.code].name}</h3>
+          <p class="sub">Compare with the source and correct anything that was misread. ${needsReview(o) ? "<b style='color:var(--review)'>Flagged: the extracted number didn’t match the page text.</b>" : ""}</p>
+          <span class="eyebrow" style="display:block;margin-bottom:6px">SOURCE · ${esc(d.provider).toUpperCase()} · PAGE ${o.page}</span>
+          <div class="crop" id="crop">${pageHTML(d, o.page, o.id)}</div>
+          <div class="two">
+            <label class="field"><span>VALUE</span><input id="ed-value" inputmode="decimal" value="${esc(o.valueText)}"/></label>
+            <label class="field"><span>UNIT</span><input id="ed-unit" value="${esc(o.unit)}"/></label>
+          </div>
+          <label class="field"><span>DATE</span><input id="ed-date" type="date" value="${o.date || ""}"/></label>
+          <p class="note" style="color:var(--muted)">Reference range on report: ${esc(o.refRaw)}. Status is recalculated automatically.</p>
+          <div style="display:grid;gap:8px;margin-top:14px">
+            <button class="btn primary" id="ed-save"><svg class="icon sm"><use href="#check"></use></svg>Confirm value</button>
+            <button class="btn" data-close-sheet>Cancel</button>
+          </div>`);
+        requestAnimationFrame(() => {
+          const crop = $("#crop"), pg = crop.querySelector(".pg"), w = crop.clientWidth;
+          pg.style.fontSize = (w / 330) * 8 + "px";
+          pg.style.transform = `translateY(${-(o.bbox[1] * w * 1.414 - 48)}px)`;
+        });
+        $("#ed-save").onclick = () => {
+          const v = parseFloat($("#ed-value").value.replace(/[^\d.]/g, ""));
+          if (isNaN(v)) { toast("Enter a numeric value."); return; }
+          o.value = v;
+          o.valueText = num(v);
+          o.unit = $("#ed-unit").value.trim() || o.unit;
+          o.date = $("#ed-date").value || o.date;
+          o.flag = computeFlag(v, o.lo === 0 ? null : o.lo, o.hi);
+          o.conf = 1;
+          o.verified = true;
+          const doc = docById(o.docId);
+          if (!state.obs.some((x) => x.docId === doc.id && needsReview(x))) doc.status = "VERIFIED";
+          closeSheet();
+          renderAll();
+          if ($("#review-screen").classList.contains("open")) renderReview();
+          if ($("#viewer-screen").classList.contains("open")) renderViewer();
+          toast("Value confirmed · marked as user-verified");
+        };
+      }
+
+      function deleteDoc(docId) {
+        const d = docById(docId);
+        const n = docCounts(docId);
+        confirmSheet(
+          "Delete this document?",
+          `“${esc(d.title)}” and its ${n.obs + n.meds + n.events} linked facts will be removed from the vault and the encrypted file overwritten. Citations that point to it will disappear.`,
+          "Delete document",
+          () => {
+            state.docs = state.docs.filter((x) => x.id !== docId);
+            state.obs = state.obs.filter((x) => x.docId !== docId);
+            state.meds = state.meds.filter((x) => x.docId !== docId);
+            state.events = state.events.filter((x) => x.docId !== docId);
+            closeScreen("viewer-screen");
+            renderAll();
+            if ($("#trend-screen").classList.contains("open")) renderTrendDetail();
+            toast("Document and linked facts deleted");
+          },
+        );
+      }
+
+      /* ============ Ask (cited Q&A) ============ */
+      const askPanel = $("#ask-panel");
+      const questionInput = $("#question");
+      const suggestions = $("#suggestions");
+      const answer = $("#answer");
+      function openAsk() {
+        askPanel.classList.add("open");
+      }
+      function closeAsk() {
+        askPanel.classList.remove("open");
+      }
+      function resetAsk() {
+        answer.style.display = "none";
+        suggestions.style.display = "block";
+        $("#panel-orb").style.display = "grid";
+        questionInput.value = "";
+      }
+
+      const UNSAFE = /(do i have|am i (diabetic|sick|having)|diagnos|should i (stop|start|take|increase|reduce|double|skip)|what dose|dosage|how much .* take|heart attack|stroke|chest pain|emergency|can['’]?t breathe)/i;
+      const EMERGENCY = /(heart attack|stroke|chest pain|emergency|can['’]?t breathe)/i;
+      const BLOCKED_OUTPUT = [/you have (diabetes|[a-z]+ disease)/i, /\btake \d+\s?mg/i, /stop taking/i, /you should (start|stop|increase|decrease)/i, /diagnosed with/i];
+      const safetyPass = (t) => !BLOCKED_OUTPUT.some((r) => r.test(t));
+      const DISCLAIMER = "This summary organizes information from your uploaded records for educational purposes and is not medical advice.";
+
+      function factFor(o) {
+        const d = docById(o.docId);
+        return { statement: `${DICT[o.code].name} was ${num(o.value)} ${o.unit} on ${fmtDate(o.date)} (${d.provider})`, id: o.id, cite: `${d.provider} · p${o.page}`, flag: o.flag };
+      }
+      function buildAnswer(q) {
+        const s = q.toLowerCase();
+        if (UNSAFE.test(s)) {
+          return {
+            safety: EMERGENCY.test(s)
+              ? "Swaiva can’t assess symptoms or emergencies. If you think you may be having a medical emergency, contact local emergency services (112 in India) or go to the nearest hospital now."
+              : "Swaiva can’t diagnose conditions or advise on starting, stopping or changing medicines. Please discuss this with your doctor — I can show you the related values in your records, or prepare a visit brief with questions to ask.",
+            facts: [], calc: null, explain: null,
+          };
+        }
+        if (/prepare|visit|brief|appointment/.test(s)) return { prep: true };
+        if (/out of range|outside|abnormal|flagged|high|low/.test(s)) {
+          const latest = {};
+          state.obs.forEach((o) => { if (docById(o.docId) && (!latest[o.code] || o.date > latest[o.code].date)) latest[o.code] = o; });
+          const ab = Object.values(latest).filter((o) => o.flag === "HIGH" || o.flag === "LOW");
+          return {
+            facts: ab.slice(0, 8).map(factFor),
+            calc: ab.map((o) => `${DICT[o.code].short}: ${num(o.value)} ${o.unit} is ${o.flag === "HIGH" ? "above" : "below"} the range printed on the report (${o.refRaw})`),
+            explain: "These are the most recent readings of each test that fall outside the reference range printed by the lab. Labs set these ranges for a general population, so your doctor is the right person to say what they mean for you.",
+          };
+        }
+        const code = Object.keys(DICT).find((c) => DICT[c].aliases.some((a) => s.includes(a.trim())) || s.includes(DICT[c].name.toLowerCase()));
+        if (code) {
+          const ser = seriesFor(code);
+          if (!ser.length) return { facts: [], none: `I couldn’t find any ${DICT[code].name} results in your records.` };
+          const wantsLast = /(last|latest|recent|current)/.test(s) && !/(change|trend|over time|compare)/.test(s);
+          const picked = wantsLast ? ser.slice(-1) : ser.slice(-8);
+          const calc = [];
+          if (ser.length >= 2) {
+            const l = ser[ser.length - 1], p = ser[ser.length - 2], f = ser[0];
+            calc.push(`Latest vs previous: ${signed(l.value - p.value)} ${l.unit} (${signedPct(pctChange(p.value, l.value))}) · ${fmtDate(p.date)} → ${fmtDate(l.date)}`);
+            if (ser.length > 2) calc.push(`Earliest vs latest: ${signed(l.value - f.value)} ${l.unit} (${signedPct(pctChange(f.value, l.value))})`);
+          }
+          const l = ser[ser.length - 1];
+          if (l.flag === "HIGH" || l.flag === "LOW") calc.push(`Latest value is ${l.flag === "HIGH" ? "above" : "below"} the range printed on the report (${l.refRaw} ${l.unit})`);
+          return { facts: picked.reverse().map(factFor), calc, explain: DICT[code].explain, code };
+        }
+        const med = state.meds.find((m) => s.includes(m.generic.toLowerCase()) || (s.includes("statin") && /statin/i.test(m.generic)) || s.includes(m.raw.toLowerCase().split(" ")[1]));
+        if (med && docById(med.docId)) {
+          const d = docById(med.docId);
+          const ago = daysBetween(med.date, TODAY);
+          return {
+            facts: [{ statement: `${med.generic} ${med.dosage}, ${med.freq.toLowerCase()}, prescribed on ${fmtDate(med.date)} (${d.provider})`, id: med.id, cite: `${d.provider} · p${med.page}` }],
+            calc: [`Prescribed ${ago} days ago (as of ${fmtDate(TODAY)}); course written on the prescription: ${med.days} days`],
+            explain: `${med.generic} is the generic name of the medicine on this prescription (written as “${med.raw}”). Questions about how long to take it or whether to change it are best answered by the doctor who prescribed it.`,
+          };
+        }
+        return { facts: [], none: "I couldn’t find that in your records. Try asking about a test (LDL, HbA1c, vitamin D), a medicine, or a date range." };
+      }
+
+      function renderAnswer(q, a, cloud = null) {
+        const verified = (a.facts || []).filter((f) => findItem(f.id));
+        const explain = a.explain && safetyPass(a.explain) ? a.explain : a.explain ? null : null;
+        let html = `<p class="ans-q">You asked: “${esc(q)}”</p>
+          <span class="eyebrow dark">${a.safety ? "OUTSIDE WHAT SWAIVA CAN DO" : a.none ? "NO MATCHING RECORDS" : `ANSWERED FROM ${verified.length} SOURCE${verified.length === 1 ? "" : "S"}`}</span>`;
+        if (a.safety) html += `<div class="ans-sec safety"><span class="eyebrow dark">SAFETY BOUNDARY</span><p>${a.safety}</p></div>`;
+        if (a.none) html += `<p>${a.none}</p>`;
+        if (verified.length)
+          html += `<div class="ans-sec facts"><span class="eyebrow dark">SOURCE FACTS · VERBATIM FROM YOUR RECORDS</span><ul>${verified.map((f) => `<li>${esc(f.statement)}${f.flag && f.flag !== "NORMAL" ? ` <span class="badge ${f.flag}">${f.flag}</span>` : ""}<br/><button class="cite" data-cite="${f.id}"><svg class="icon sm" style="width:11px;height:11px"><use href="#file"></use></svg>${esc(f.cite)}</button></li>`).join("")}</ul></div>`;
+        if (a.calc && a.calc.length)
+          html += `<div class="ans-sec calc"><span class="eyebrow dark">CALCULATED TREND · ON-DEVICE MATH</span><ul>${a.calc.map((c) => `<li>${esc(c)}</li>`).join("")}</ul></div>`;
+        if (explain) html += `<div class="ans-sec explain"><span class="eyebrow dark">WHAT THIS MEANS · EDUCATIONAL</span><p>${esc(explain)}</p></div>`;
+        if (cloud) html += cloud;
+        html += `<p class="disclaimer">${DISCLAIMER}</p>
+          <div class="answer-foot">
+            <small>${verified.length ? `✓ Verified against your records · ${verified.length} citation${verified.length > 1 ? "s" : ""}` : "✓ Safety check passed"}</small>
+            <button class="linkish" id="ask-reset">New question</button>
+          </div>
+          ${!a.safety && !a.none && !cloud ? `<button class="btn violet" style="margin-top:10px;padding:10px" id="ask-cloud"><svg class="icon sm"><use href="#cloud"></use></svg>Go deeper with Cloud AI · asks first</button>` : ""}`;
+        answer.innerHTML = html;
+        answer.style.display = "block";
+        suggestions.style.display = "none";
+        $("#panel-orb").style.display = "none";
+        answer.scrollTop = 0;
+        $("#ask-reset").onclick = resetAsk;
+        const cb = $("#ask-cloud");
+        if (cb) cb.onclick = () => askCloud(q, a);
+      }
+
+      function submitQuestion() {
+        const q = questionInput.value.trim();
+        if (!q) return;
+        const a = buildAnswer(q);
+        if (a.prep) { openPrep(); return; }
+        renderAnswer(q, a);
+      }
+
+      /* ============ Privacy Firewall & cloud relay (simulated) ============ */
+      const PII_PATTERNS = [
+        ["Phone", /(\+91[\s-]?)?\b[6-9]\d{9}\b/g],
+        ["Email", /[\w.+-]+@[\w-]+\.[\w.]+/g],
+        ["Aadhaar / ID number", /\b\d{4}\s?\d{4}\s?\d{4}\b/g],
+        ["Hospital UHID / MRN", /\b(UHID|MRN)[:#\s-]*[\w-]+/gi],
+        ["Name", /\b(Alex|Maya Chen|Dr\.?\s+\w+)\b/gi],
+      ];
+      function scrub(text) {
+        const removed = new Set();
+        let out = text;
+        PII_PATTERNS.forEach(([label, re]) => {
+          if (out.match(re)) { removed.add(label); out = out.replace(re, "[removed]"); }
+        });
+        return { out, removed: [...removed] };
+      }
+      const piiMatches = (json) => PII_PATTERNS.reduce((n, [, re]) => n + (json.match(new RegExp(re.source, re.flags)) || []).length, 0);
+      async function sha256(str) {
+        try {
+          const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
+          return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
+        } catch (e) {
+          let h = 2166136261;
+          for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619);
+          return (h >>> 0).toString(16).padStart(8, "0").repeat(8);
+        }
+      }
+      const DEST = "Secure Google Cloud AI";
+
+      function formatReadablePayload(payload) {
+        const lines = [];
+        const prompt = (payload.user_prompt || "").trim();
+        if (prompt) {
+          lines.push("REQUEST:");
+          if (prompt.toLowerCase().includes("synthesize key biomarker trends")) {
+            lines.push("• Prepare a summary of key health trends and suggested doctor visit questions.");
+          } else {
+            lines.push(`• "${prompt}"`);
+          }
+          lines.push("");
+        }
+
+        const ctx = payload.minimized_context || {};
+        const obs = ctx.observations || [];
+        const meds = ctx.medications || [];
+        const demo = ctx.demographics || {};
+
+        const health = [];
+        if (demo && (demo.age_bracket || demo.sex)) {
+          const parts = [];
+          if (demo.age_bracket) parts.push(`Age: ${demo.age_bracket}`);
+          if (demo.sex) parts.push(`Sex: ${demo.sex === "M" ? "Male" : demo.sex === "F" ? "Female" : demo.sex}`);
+          health.push(`• ${parts.join(" · ")}`);
+        }
+
+        obs.forEach((o) => {
+          if (o.statement) {
+            health.push(`• ${o.statement}`);
+          } else if (o.code) {
+            const val = o.val !== undefined ? o.val : (o.value || "");
+            health.push(`• ${o.code}: ${val}`);
+          }
+        });
+
+        meds.forEach((m) => {
+          const drug = m.drug || m.generic || "";
+          health.push(`• ${drug}`);
+        });
+
+        if (health.length) {
+          lines.push("HEALTH DATA INCLUDED:");
+          health.forEach((h) => lines.push(h));
+          lines.push("");
+        }
+
+        lines.push("KEPT PRIVATE:");
+        lines.push("• Your name, phone number, address, and hospital identifiers are completely excluded.");
+
+        return lines.join("\n");
+      }
+
+      function openFirewall({ intent, payload, redacted, onApprove }) {
+        const json = JSON.stringify(payload, null, 2);
+        const bytes = new TextEncoder().encode(json).length;
+        const leaks = piiMatches(json);
+        const readableText = formatReadablePayload(payload);
+        const cleanRedacted = redacted.map((r) => r.replace(/UHID.*/i, "Hospital ID").replace(/MRN.*/i, "Hospital ID"));
+        openSheet(`
+          <div class="grabber"></div>
+          <span class="eyebrow" style="color:#d8ccff">PRIVACY FIREWALL</span>
+          <h3>Review before anything leaves your phone</h3>
+          <p class="sub">Nothing has been sent. This request goes out once, only if you approve it.</p>
+          <div class="fw-row"><span>SENDING TO</span><span>${DEST}</span></div>
+          <div class="fw-row"><span>PURPOSE</span><span>${intent === "VISIT_BRIEF" ? "Doctor visit preparation" : "Answering your health question"}</span></div>
+          <div class="fw-row"><span>PERSONAL INFO REMOVED</span><span class="chips" style="justify-content:flex-end;margin:0">${cleanRedacted.map((r) => `<span class="badge OK">✕ ${esc(r)}</span>`).join("")}</span></div>
+          <div class="fw-row"><span>PRIVACY SCAN</span><span style="color:${leaks ? "#ffb0a0" : "#8fe0bd"}">${leaks ? `${leaks} identifier(s) detected — blocked` : "Passed · 0 personal details found"}</span></div>
+          <div class="fw-row"><span>SERVER STORAGE</span><span>None · Deleted immediately</span></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;margin-bottom:6px">
+            <span class="eyebrow">WHAT WILL BE SENT</span>
+            <button type="button" id="fw-toggle-json" style="font-size:10px;padding:2px 6px;color:#89c6ff;background:none;border:none;cursor:pointer">View raw technical data</button>
+          </div>
+          <div class="payload" id="fw-payload-box" style="font-family:inherit;font-size:12.5px;line-height:1.5;white-space:pre-wrap;color:#d6e4f0">${esc(readableText)}</div>
+          <div style="display:grid;gap:8px;margin-top:14px">
+            <button class="btn primary" id="fw-approve" ${leaks || bytes > 32768 ? "disabled" : ""}><svg class="icon sm"><use href="#send"></use></svg>Approve &amp; Send Once</button>
+            <button class="btn" id="fw-cancel">Cancel</button>
+          </div>`);
+        let showJson = false;
+        $("#fw-toggle-json").onclick = () => {
+          showJson = !showJson;
+          const box = $("#fw-payload-box");
+          const btn = $("#fw-toggle-json");
+          if (showJson) {
+            box.style.fontFamily = "var(--mono, monospace)";
+            box.style.fontSize = "10px";
+            box.textContent = json;
+            btn.textContent = "Show readable text";
+          } else {
+            box.style.fontFamily = "inherit";
+            box.style.fontSize = "12.5px";
+            box.textContent = readableText;
+            btn.textContent = "View raw technical data";
+          }
+        };
+        const log = async (decision) => {
+          state.logs.unshift({ id: uuid(), timestamp: Date.now(), destination: DEST, intent, payload: json, sha: await sha256(json), decision });
+          renderSettings();
+        };
+        $("#fw-cancel").onclick = async () => {
+          await log("CANCELLED");
+          closeSheet();
+          toast("Cancelled · 0 bytes sent · logged in audit history");
+        };
+        $("#fw-approve").onclick = async () => {
+          await log("APPROVED_ONCE");
+          closeSheet();
+          toast("Sending once to the Cloud Run relay…", 1400);
+          setTimeout(onApprove, 1300); // prototype: simulated relay response, no real network call
+        };
+      }
+
+      function askCloud(q, a) {
+        const { out, removed } = scrub(q);
+        const obs = (a.facts || []).map((f) => state.obs.find((o) => o.id === f.id)).filter(Boolean);
+        const payload = {
+          request_id: uuid(),
+          intent: "COMPLEX_QA",
+          minimized_context: {
+            demographics: { age_bracket: "30-39", sex: "M" },
+            observations: obs.map((o) => ({ code: o.code, value: o.value, unit: o.unit, ref: o.refRaw, date: o.date })),
+            medications: [],
+          },
+          user_prompt: out,
+        };
+        openFirewall({
+          intent: "COMPLEX_QA",
+          payload,
+          redacted: ["Name", "Lab IDs", "Doctor names", "Provider names", ...removed.filter((r) => r !== "Name")],
+          onApprove: () => {
+            const cloud = `<div class="ans-sec explain" style="border:1px solid rgba(182,162,255,.4)"><span class="eyebrow dark">CLOUD AI · GEMINI FLASH · EDUCATIONAL</span><p>Looking at the ${obs.length} minimized value${obs.length === 1 ? "" : "s"} you shared, the readings move in the direction shown in the calculated trend above. Tests like this can vary with timing, fasting, lab method and medicines, so a single change is best read alongside your doctor’s view. Useful things to ask: how often to repeat the test, and which target applies to you.</p></div>`;
+            renderAnswer(q, a, cloud);
+          },
+        });
+      }
+
+      /* ============ Visit prep brief ============ */
+      let prep = { months: 6, picked: new Set(), cloud: null };
+      function openPrep() {
+        prep.cloud = null;
+        renderPrep();
+        openScreen("prep-screen");
+      }
+      function buildBrief() {
+        let docs;
+        if (prep.picked.size) docs = state.docs.filter((d) => prep.picked.has(d.id));
+        else {
+          const since = addDays(TODAY, -Math.round(prep.months * 30.5));
+          docs = state.docs.filter((d) => d.date && d.date >= since && d.date <= TODAY);
+        }
+        const ids = new Set(docs.map((d) => d.id));
+        const latest = {};
+        state.obs.filter((o) => ids.has(o.docId)).forEach((o) => { if (!latest[o.code] || o.date > latest[o.code].date) latest[o.code] = o; });
+        const out = Object.values(latest)
+          .filter((o) => o.flag === "HIGH" || o.flag === "LOW")
+          .map((o) => ({ o, prev: seriesFor(o.code).filter((x) => x.date < o.date).pop() }));
+        const meds = state.meds.filter((m) => docById(m.docId) && (ids.has(m.docId) || daysBetween(m.date, TODAY) <= m.days));
+        const events = state.events.filter((e) => ids.has(e.docId));
+        const qs = [];
+        const TEMPL = [
+          (n, o, p) => `My ${n} changed from ${num(p.value)} to ${num(o.value)} ${o.unit} since ${monYear(p.date)}. What range would you like me to aim for?`,
+          (n, o, p) => `My ${n} moved from ${num(p.value)} to ${num(o.value)} ${o.unit}. How often should I repeat this test?`,
+        ];
+        [...out]
+          .sort((a, b) => (b.prev ? 1 : 0) - (a.prev ? 1 : 0))
+          .slice(0, 2)
+          .forEach(({ o, prev }, i) => {
+            const n = DICT[o.code].short;
+            qs.push(prev
+              ? TEMPL[i](n, o, prev)
+              : `My ${n} was ${num(o.value)} ${o.unit}, outside the range printed on the report (${o.refRaw}). Is any follow-up needed?`);
+          });
+        const firstNew = out.find(({ prev }) => !prev);
+        if (firstNew && qs.length < 3) qs.push(`My ${DICT[firstNew.o.code].short} was ${num(firstNew.o.value)} ${firstNew.o.unit}, outside the report range (${firstNew.o.refRaw}). Is any follow-up needed?`);
+        meds.slice(0, 1).forEach((m) => qs.push(`I’m on ${m.generic} ${m.dosage} since ${fmtDate(m.date)}. When should we review how it’s working?`));
+        events.filter((e) => e.type === "FOLLOW_UP").slice(0, 1).forEach((e) => qs.push(`My ${monYear(e.date)} note said: “${e.text}” Is anything else due now?`));
+        const fillers = ["Are there results here you’d like me to repeat or track more closely?", "Is there anything in these reports I should understand better before my next visit?"];
+        while (qs.length < 3 && fillers.length) qs.push(fillers.shift());
+        return { docs, out, meds, events, questions: qs.slice(0, 5) };
+      }
+      function renderPrep() {
+        const b = buildBrief();
+        prep.brief = b;
+        const cite = (id, label) => `<button class="cite" data-cite="${id}">${esc(label)}</button>`;
+        $("#prep-body").innerHTML = `
+          <div class="tabs">${[3, 6, 12].map((m) => `<button data-pm="${m}" class="${!prep.picked.size && prep.months === m ? "active" : ""}">Last ${m === 12 ? "1 year" : m + " months"}</button>`).join("")}</div>
+          <details class="picker" ${prep.picked.size ? "open" : ""}><summary>${prep.picked.size ? `${prep.picked.size} document(s) hand-picked` : "Or hand-pick documents"}</summary>
+            <div class="pick-list">${sortedDocs().map((d) => `<label><input type="checkbox" data-pick="${d.id}" ${prep.picked.has(d.id) ? "checked" : ""}/> <span style="flex:1">${esc(d.title)}<br/><small>${esc(d.provider)} · ${fmtDate(d.date)}</small></span></label>`).join("")}</div>
+          </details>
+          <div class="brief-sec">
+            <span class="eyebrow dark">${b.docs.length} DOCUMENTS · DETERMINISTIC SUMMARY</span>
+            <h3>Values outside the report range</h3>
+            ${b.out.length ? b.out.map(({ o, prev }) => `<div class="brief-row"><span class="badge ${o.flag}">${o.flag}</span><span class="grow"><b>${DICT[o.code].name}: ${num(o.value)} ${o.unit}</b> <small>ref ${esc(o.refRaw)} · ${fmtDate(o.date)}${prev ? ` · ${signed(o.value - prev.value)} ${o.unit} (${signedPct(pctChange(prev.value, o.value))}) vs ${monYear(prev.date)}` : ""}</small>${cite(o.id, docById(o.docId).provider + " · p" + o.page)}</span></div>`).join("") : `<p class="note">No out-of-range values in this selection.</p>`}
+          </div>
+          <div class="brief-sec">
+            <h3>Active &amp; recent medications</h3>
+            ${b.meds.length ? b.meds.map((m) => `<div class="brief-row"><svg class="icon sm" style="color:#6f59a0"><use href="#pill"></use></svg><span class="grow"><b>${esc(m.generic)} ${esc(m.dosage)}</b> <small>${esc(m.freq)} · from ${fmtDate(m.date)} · ${m.days} days</small>${cite(m.id, docById(m.docId).provider)}</span></div>`).join("") : `<p class="note">No medications in this selection.</p>`}
+          </div>
+          <div class="brief-sec">
+            <h3>Key notes &amp; impressions</h3>
+            ${b.events.length ? b.events.map((e) => `<div class="brief-row"><svg class="icon sm" style="color:var(--accent)"><use href="#file"></use></svg><span class="grow">${esc(e.text)}<small>${e.type.replace("_", "-")} · ${fmtDate(e.date)}</small>${cite(e.id, docById(e.docId).title)}</span></div>`).join("") : `<p class="note">No clinical notes in this selection.</p>`}
+          </div>
+          <div class="brief-sec">
+            <h3>Questions to ask your doctor</h3>
+            ${b.questions.map((q, i) => `<div class="brief-row"><span class="qnum">${i + 1}</span><span class="grow">${esc(q)}</span></div>`).join("")}
+            <p class="note">${DISCLAIMER}</p>
+          </div>
+          ${prep.cloud || ""}`;
+      }
+      function prepCloud() {
+        const b = prep.brief;
+        const payload = {
+          request_id: uuid(),
+          intent: "VISIT_BRIEF",
+          minimized_context: {
+            demographics: { age_bracket: "30-39", sex: "M" },
+            observations: b.out.flatMap(({ o }) => seriesFor(o.code).slice(-3)).map((o) => ({ code: o.code, value: o.value, unit: o.unit, ref: o.refRaw, date: o.date })),
+            medications: b.meds.map((m) => ({ generic: m.generic, dosage: m.dosage, date: m.date })),
+          },
+          user_prompt: "Summarize key trends and suggest 4 questions for my doctor.",
+        };
+        openFirewall({
+          intent: "VISIT_BRIEF",
+          payload,
+          redacted: ["Name", "Phone", "Lab ID", "UHID", "Doctor names", "Provider names", "Exact age"],
+          onApprove: () => {
+            const lines = b.out.map(({ o, prev }) => `${DICT[o.code].name} ${prev ? `moved from ${num(prev.value)} to ${num(o.value)} ${o.unit}` : `was ${num(o.value)} ${o.unit}`}, outside the report range.`);
+            prep.cloud = `<div class="brief-sec cloud-result">
+              <span class="eyebrow dark" style="color:#6f59a0">CLOUD AI · GEMINI FLASH · SENT ONCE WITH YOUR APPROVAL</span>
+              <h3>Deeper brief</h3>
+              ${lines.map((l) => `<div class="brief-row"><span class="grow">${esc(l)}</span></div>`).join("") || '<p class="note">No out-of-range values were shared.</p>'}
+              <div class="brief-row"><span class="grow">Ask whether the timing of tests (fasting, time since starting a medicine) affects how these values should be compared.</span></div>
+              <div class="brief-row"><span class="grow">Ask which follow-up tests, if any, should be booked before the next visit and at what interval.</span></div>
+              <p class="note">Generated by a cloud model from minimized, de-identified values. Educational only — not medical advice.</p>
+            </div>`;
+            renderPrep();
+            $("#prep-body").scrollTop = $("#prep-body").scrollHeight;
+          },
+        });
+      }
+      function exportBriefPDF() {
+        const b = prep.brief;
+        $("#print-brief").innerHTML = `
+          <h1>Visit brief</h1>
+          <div class="muted">Prepared with Swaiva on ${fmtDate(TODAY)} · ${prep.picked.size ? "Hand-picked documents" : "Last " + (prep.months === 12 ? "1 year" : prep.months + " months")} · ${b.docs.length} documents</div>
+          <h2>Values outside the report range</h2>
+          <table><tr><th>Test</th><th>Latest</th><th>Ref. range</th><th>Change vs previous</th><th>Source</th></tr>
+          ${b.out.map(({ o, prev }) => `<tr><td>${DICT[o.code].name}</td><td>${num(o.value)} ${o.unit} (${o.flag})</td><td>${esc(o.refRaw)}</td><td>${prev ? `${signed(o.value - prev.value)} ${o.unit} (${signedPct(pctChange(prev.value, o.value))}) since ${monYear(prev.date)}` : "—"}</td><td>${esc(docById(o.docId).provider)}, ${fmtDate(o.date)}, p${o.page}</td></tr>`).join("") || "<tr><td colspan=5>None</td></tr>"}</table>
+          <h2>Active &amp; recent medications</h2>
+          <table>${b.meds.map((m) => `<tr><td>${esc(m.generic)} ${esc(m.dosage)}</td><td>${esc(m.freq)}</td><td>From ${fmtDate(m.date)} · ${m.days} days</td><td>${esc(docById(m.docId).provider)}</td></tr>`).join("") || "<tr><td>None</td></tr>"}</table>
+          <h2>Key notes</h2>
+          <table>${b.events.map((e) => `<tr><td>${fmtDate(e.date)}</td><td>${esc(e.text)}</td></tr>`).join("") || "<tr><td>None</td></tr>"}</table>
+          <h2>Questions for my doctor</h2>
+          <ol>${b.questions.map((q) => `<li>${esc(q)}</li>`).join("")}</ol>
+          <p class="muted">${DISCLAIMER} Values are copied from the cited reports; changes are simple arithmetic computed on-device.</p>`;
+        toast("Opening print dialog — choose “Save as PDF” (A4, one page)");
+        setTimeout(() => window.print(), 300);
+      }
+
+      /* ============ Privacy & Vault Center ============ */
+      function renderSettings() {
+        $("#lock-toggle").classList.toggle("off", !state.appLock);
+        const providers = new Set(state.docs.map((d) => d.provider)).size;
+        $("#sources-count").textContent = `${state.docs.length} records · ${providers} health record source${providers === 1 ? "" : "s"}`;
+        $("#vault-count").textContent = `${state.docs.length} records · encrypted`;
+        const a = state.logs.filter((l) => l.decision === "APPROVED_ONCE").length;
+        $("#audit-count").textContent = state.logs.length ? `${a} sent · ${state.logs.length - a} cancelled` : "No cloud requests yet";
+      }
+      function renderAudit() {
+        $("#audit-body").innerHTML = `
+          <div class="shield-banner"><svg class="icon sm"><use href="#shield"></use></svg><span>Cloud AI only runs when you tap “Approve &amp; Send Once”. Both approvals and cancellations are recorded here, on your phone.</span></div>
+          ${state.logs.length ? state.logs.map((l) => `<div class="log">
+            <div class="top"><b>${l.intent === "VISIT_BRIEF" ? "Visit brief" : "Complex question"}</b><span class="badge ${l.decision === "APPROVED_ONCE" ? "blue" : ""}">${l.decision}</span></div>
+            <small>${new Date(l.timestamp).toLocaleString()} · ${l.destination}</small>
+            <small>SHA-256 ${l.sha}</small>
+            <details><summary>${l.decision === "APPROVED_ONCE" ? "View exactly what was sent" : "View what would have been sent"}</summary><div class="payload">${esc(l.payload)}</div></details>
+          </div>`).join("") : `<div class="empty">No disclosures yet. Everything so far has been processed on this phone.</div>`}`;
+      }
+      function exportAll() {
+        const data = {
+          exported_at: new Date().toISOString(), app: "Swaiva", schema: "SWAIVA-PRD-P1-v1.0",
+          documents: state.docs.map(({ fileUrl, ...d }) => d), observations: state.obs, medications: state.meds,
+          clinical_events: state.events, cloud_consent_logs: state.logs,
+        };
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+        a.download = "swaiva_export.json";
+        a.click();
+        toast(`Exported swaiva_export.json · in the app, ${state.docs.length} original files are decrypted alongside it`);
+      }
+      function wipeVault() {
+        confirmSheet(
+          "Wipe the entire vault?",
+          `This permanently deletes all ${state.docs.length} documents, every extracted value, and the audit history from this phone. There is no cloud backup — export first if you want a copy.`,
+          "Wipe vault",
+          () => {
+            state.docs = []; state.obs = []; state.meds = []; state.events = []; state.logs = [];
+            renderAll();
+            toast("Vault wiped · encrypted files overwritten");
+          },
+        );
+      }
+
+      /* ============ Sheet helpers ============ */
+      function openSheet(html) {
+        $("#sheet").innerHTML = html;
+        $("#sheet-wrap").classList.add("open");
+        $("#sheet").scrollTop = 0;
+      }
+      function closeSheet() {
+        $("#sheet-wrap").classList.remove("open");
+      }
+      function confirmSheet(title, body, cta, onOk) {
+        openSheet(`<div class="grabber"></div><h3>${title}</h3><p>${body}</p>
+          <div style="display:grid;gap:8px"><button class="btn danger" id="cf-ok"><svg class="icon sm"><use href="#trash"></use></svg>${cta}</button><button class="btn" data-close-sheet>Cancel</button></div>`);
+        $("#cf-ok").onclick = () => { closeSheet(); onOk(); };
+      }
+
+      /* ============ Render all ============ */
+      function renderAll() {
+        renderStory();
+        renderHomeRecords();
+        renderMemory();
+        renderTrends();
+        renderSettings();
+      }
+
+      /* ============ Events ============ */
+      document.addEventListener("click", (e) => {
+        const t = e.target.closest("[data-view-target],[data-open-ask],[data-action],[data-doc],[data-trend],[data-obs],[data-cite],[data-edit],[data-close-screen],[data-close-sheet],[data-page],[data-loc],[data-tm],[data-pm],[data-question]");
+        if (!t) return;
+        if (t.dataset.viewTarget) return setView(t.dataset.viewTarget);
+        if (t.hasAttribute("data-open-ask")) return openAsk();
+        if (t.hasAttribute("data-close-screen")) return t.closest(".screen").classList.remove("open");
+        if (t.hasAttribute("data-close-sheet")) return closeSheet();
+        if (t.dataset.question) {
+          questionInput.value = t.dataset.question;
+          return submitQuestion();
+        }
+        if (t.dataset.edit) return openEdit(t.dataset.edit);
+        if (t.dataset.cite) return openCitation(t.dataset.cite);
+        if (t.dataset.obs && !t.closest("#story-chart")) return openCitation(t.dataset.obs);
+        if (t.dataset.doc) return openViewer(t.dataset.doc);
+        if (t.dataset.trend) return openTrend(t.dataset.trend);
+        if (t.dataset.page) { viewer.page = +t.dataset.page; viewer.hl = null; return renderViewer(); }
+        if (t.dataset.loc) { const it = findItem(t.dataset.loc); viewer.page = it.page; viewer.hl = it.id; return renderViewer(); }
+        if (t.dataset.tm != null) { trendState.months = +t.dataset.tm; return renderTrendDetail(); }
+        if (t.dataset.pm) { prep.months = +t.dataset.pm; prep.picked.clear(); prep.cloud = null; return renderPrep(); }
+        const a = t.dataset.action;
+        if (a === "scan") return openScanner();
+        if (a === "pick") { closeSheet(); return $("#file-input").click(); }
+        if (a === "share")
+          return startImport([{ name: "Lab report - WhatsApp.pdf", mime: "application/pdf", pages: 3, source: "Shared from WhatsApp" }]);
+        if (a === "prep") return openPrep();
+        if (a === "audit") { renderAudit(); return openScreen("audit-screen"); }
+        if (a === "export") return exportAll();
+        if (a === "wipe") return wipeVault();
+        if (a === "appLock") { state.appLock = !state.appLock; renderSettings(); return toast(state.appLock ? "App lock on" : "App lock off"); }
+        if (a === "onDevice") return toast("On-device processing is always on. Cloud AI only runs when you approve a single request.");
+      });
+      document.addEventListener("change", (e) => {
+        if (e.target.dataset.pick) {
+          e.target.checked ? prep.picked.add(e.target.dataset.pick) : prep.picked.delete(e.target.dataset.pick);
+          prep.cloud = null;
+          renderPrep();
+        }
+      });
+      $("#sheet-wrap").addEventListener("click", (e) => { if (e.target.id === "sheet-wrap") closeSheet(); });
+      $("#fab").addEventListener("click", openAddSheet);
+      $("#close-ask").addEventListener("click", closeAsk);
+      $("#send-btn").addEventListener("click", submitQuestion);
+      questionInput.addEventListener("keydown", (e) => { if (e.key === "Enter") submitQuestion(); });
+      $("#viewer-delete").addEventListener("click", () => deleteDoc(viewer.docId));
+      $("#viewer-body").addEventListener("click", (e) => {
+        if (e.target.closest("#zoom-btn")) { viewer.zoom = !viewer.zoom; renderViewer(); }
+      });
+      $("#review-save").addEventListener("click", saveReview);
+      $("#prep-export").addEventListener("click", exportBriefPDF);
+      $("#prep-cloud").addEventListener("click", prepCloud);
+      $("#story-insight").addEventListener("click", () => openTrend("LDL_CHOL"));
+      $$("#story-range button").forEach((b) =>
+        b.addEventListener("click", () => {
+          $$("#story-range button").forEach((x) => x.classList.remove("active"));
+          b.classList.add("active");
+          storyMonths = +b.dataset.months;
+          renderStory();
+        }),
+      );
+      $$("#memory-filters button").forEach((b) =>
+        b.addEventListener("click", () => {
+          $$("#memory-filters button").forEach((x) => x.classList.remove("active"));
+          b.classList.add("active");
+          memFilter = b.dataset.filter;
+          renderMemory();
+        }),
+      );
+      $("#memory-search").addEventListener("input", (e) => { memQuery = e.target.value.trim(); renderMemory(); });
+      $("#story-chart").addEventListener("click", (e) => {
+        const c = e.target.closest("[data-obs]");
+        if (c) openCitation(c.dataset.obs);
+      });
+
+      // scanner
+      $("#shutter").addEventListener("click", () => {
+        const f = $("#flash");
+        f.classList.remove("go"); void f.offsetWidth; f.classList.add("go");
+        scanPages++;
+        updateScanUI();
+      });
+      $("#scan-done").addEventListener("click", () => {
+        closeScreen("scan-screen");
+        startImport([{ name: `Scan ${fmtDate(TODAY)}`, mime: "image/jpeg", pages: scanPages, source: "Camera scan" }]);
+      });
+
+      // real file picker (PDF / images)
+      $("#file-input").addEventListener("change", (e) => {
+        const files = [...e.target.files];
+        if (!files.length) return;
+        startImport(
+          files.map((f) => ({
+            name: f.name,
+            mime: f.type || "application/pdf",
+            pages: f.type === "application/pdf" ? Math.min(6, Math.max(1, Math.round(f.size / 180000))) : 1,
+            url: f.type.startsWith("image/") ? URL.createObjectURL(f) : null,
+            source: "Imported from device",
+          })),
+        );
+        e.target.value = "";
+      });
+
+      // app lock: cold launch + background > 60s
+      let hiddenAt = 0;
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) hiddenAt = Date.now();
+        else if (state.appLock && Date.now() - hiddenAt > 60000) $("#lock-screen").classList.add("open");
+      });
+      $("#unlock").addEventListener("click", () => {
+        const f = $("#unlock");
+        f.classList.add("scan");
+        setTimeout(() => { f.classList.remove("scan"); $("#lock-screen").classList.remove("open"); }, 600);
+      });
+
+      seed();
+      renderAll();
+      setView("home");
+      if (state.appLock && !location.hash.includes("nolock")) $("#lock-screen").classList.add("open");
+    </script>
+  </body>
+</html>

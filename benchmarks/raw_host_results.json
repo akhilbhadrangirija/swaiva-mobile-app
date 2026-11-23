@@ -1,0 +1,181 @@
+{
+  "environment": {
+    "os": "macos",
+    "os_version": "Version 26.6.2 (Build 25G83)",
+    "cpus": 8,
+    "dart": "3.13.2 (stable) (Tue Aug 25 01:01:12 2026 -0700) on \"macos_arm64\"",
+    "mode": "flutter test (Dart VM, JIT, debug asserts on)"
+  },
+  "results": [
+    {
+      "name": "vault_encrypt_write_100KB",
+      "n": 15,
+      "median_ms": 7.117,
+      "p90_ms": 9.935,
+      "min_ms": 6.906,
+      "max_ms": 12.637
+    },
+    {
+      "name": "vault_read_decrypt_100KB",
+      "n": 15,
+      "median_ms": 6.799,
+      "p90_ms": 7.798,
+      "min_ms": 6.584,
+      "max_ms": 17.465
+    },
+    {
+      "name": "vault_encrypt_write_1024KB",
+      "n": 15,
+      "median_ms": 65.267,
+      "p90_ms": 68.38,
+      "min_ms": 64.034,
+      "max_ms": 69.124
+    },
+    {
+      "name": "vault_read_decrypt_1024KB",
+      "n": 15,
+      "median_ms": 63.988,
+      "p90_ms": 66.367,
+      "min_ms": 62.544,
+      "max_ms": 66.931
+    },
+    {
+      "name": "vault_encrypt_write_5120KB",
+      "n": 5,
+      "median_ms": 322.348,
+      "p90_ms": 372.839,
+      "min_ms": 317.718,
+      "max_ms": 372.839
+    },
+    {
+      "name": "vault_read_decrypt_5120KB",
+      "n": 5,
+      "median_ms": 316.022,
+      "p90_ms": 317.477,
+      "min_ms": 311.643,
+      "max_ms": 317.477
+    },
+    {
+      "name": "db_insert_100_observations_txn",
+      "n": 30,
+      "median_ms": 1.143,
+      "p90_ms": 2.54,
+      "min_ms": 0.851,
+      "max_ms": 4.217,
+      "note": "includes schema init + 10 doc inserts + 100-row transactional insert"
+    },
+    {
+      "name": "timeline_getAllDocuments_200docs_sorted",
+      "n": 30,
+      "median_ms": 0.605,
+      "p90_ms": 1.014,
+      "min_ms": 0.44,
+      "max_ms": 1.609
+    },
+    {
+      "name": "db_getObservationsByCanonicalCode_200pts",
+      "n": 30,
+      "median_ms": 0.544,
+      "p90_ms": 0.603,
+      "min_ms": 0.399,
+      "max_ms": 0.947
+    },
+    {
+      "name": "db_fts5_search_200docs",
+      "n": 30,
+      "median_ms": 0.332,
+      "p90_ms": 0.387,
+      "min_ms": 0.276,
+      "max_ms": 0.574
+    },
+    {
+      "name": "trend_computeTrends_100obs",
+      "n": 30,
+      "median_ms": 0.033,
+      "p90_ms": 0.046,
+      "min_ms": 0.028,
+      "max_ms": 0.334
+    },
+    {
+      "name": "trend_computeTrends_1000obs",
+      "n": 30,
+      "median_ms": 0.171,
+      "p90_ms": 0.186,
+      "min_ms": 0.17,
+      "max_ms": 0.273
+    },
+    {
+      "name": "trend_computeTrends_10000obs",
+      "n": 30,
+      "median_ms": 1.04,
+      "p90_ms": 1.201,
+      "min_ms": 0.995,
+      "max_ms": 2.013
+    },
+    {
+      "name": "pii_scrubRawText_1report",
+      "n": 200,
+      "median_ms": 0.1,
+      "p90_ms": 0.11,
+      "min_ms": 0.097,
+      "max_ms": 0.161
+    },
+    {
+      "name": "pii_scrubRawText_20reports_8419chars",
+      "n": 50,
+      "median_ms": 1.793,
+      "p90_ms": 1.833,
+      "min_ms": 1.742,
+      "max_ms": 1.95
+    },
+    {
+      "name": "safety_evaluate_query",
+      "n": 200,
+      "median_ms": 0.011,
+      "p90_ms": 0.013,
+      "min_ms": 0.011,
+      "max_ms": 0.14
+    },
+    {
+      "name": "extract_from_text_1page",
+      "n": 30,
+      "median_ms": 2.468,
+      "p90_ms": 2.666,
+      "min_ms": 2.323,
+      "max_ms": 4.557,
+      "note": "parse + normalise + DB persist of a 10-biomarker synthetic page"
+    },
+    {
+      "name": "qa_answer_deterministic_trend_question",
+      "n": 30,
+      "median_ms": 0.972,
+      "p90_ms": 1.154,
+      "min_ms": 0.839,
+      "max_ms": 1.32
+    },
+    {
+      "name": "qa_answer_safety_deflection",
+      "n": 30,
+      "median_ms": 0.013,
+      "p90_ms": 0.014,
+      "min_ms": 0.013,
+      "max_ms": 0.014
+    },
+    {
+      "name": "visit_brief_build",
+      "n": 30,
+      "median_ms": 0.701,
+      "p90_ms": 0.785,
+      "min_ms": 0.604,
+      "max_ms": 1.129
+    },
+    {
+      "name": "visit_brief_pdf_generate",
+      "n": 15,
+      "median_ms": 2.67,
+      "p90_ms": 3.675,
+      "min_ms": 1.465,
+      "max_ms": 3.81
+    }
+  ]
+}

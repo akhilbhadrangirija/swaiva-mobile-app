@@ -1,0 +1,212 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../../core/ai/ai_engine_types.dart';
+import '../../../core/ai/local_llm_service.dart';
+import '../../../core/database/app_database.dart';
+import '../../../core/database/models/chat_message_entry.dart';
+import '../../../core/normalizer/biomarker_dictionary.dart';
+import '../../vault/presentation/vault_providers.dart';
+import '../domain/grounded_qa_service.dart';
+
+class ChatState {
+  final List<ChatMessageEntry> messages;
+  final bool isThinking;
+  final bool isStreaming;
+  final AiInferenceEngine activeEngine;
+  final String? activeSessionId;
+
+  const ChatState({
+    required this.messages,
+    this.isThinking = false,
+    this.isStreaming = false,
+    this.activeEngine = AiInferenceEngine.deterministicEngine,
+    this.activeSessionId = 'default_session',
+  });
+
+  ChatState copyWith({
+    List<ChatMessageEntry>? messages,
+    bool? isThinking,
+    bool? isStreaming,
+    AiInferenceEngine? activeEngine,
+    String? activeSessionId,
+  }) {
+    return ChatState(
+      messages: messages ?? this.messages,
+      isThinking: isThinking ?? this.isThinking,
+      isStreaming: isStreaming ?? this.isStreaming,
+      activeEngine: activeEngine ?? this.activeEngine,
+      activeSessionId: activeSessionId ?? this.activeSessionId,
+    );
+  }
+}
+
+final localLlmServiceProvider = Provider<LocalLlmService>((ref) {
+  return LocalLlmService(simulateStreamDelay: true);
+});
+
+final activeAiEngineProvider = FutureProvider<AiInferenceEngine>((ref) async {
+  final llm = ref.watch(localLlmServiceProvider);
+  return await llm.resolveActiveEngine();
+});
+
+final groundedQaServiceProvider = Provider<GroundedQaService>((ref) {
+  final db = ref.watch(databaseProvider);
+  final dictAsync = ref.watch(biomarkerDictionaryProvider);
+  final dict = dictAsync.value ?? BiomarkerDictionary(const []);
+  final llm = ref.watch(localLlmServiceProvider);
+  return GroundedQaService(db: db, dictionary: dict, localLlmService: llm);
+});
+
+class ChatNotifier extends StateNotifier<ChatState> {
+  final AppDatabase _db;
+  final Ref _ref;
+  final Uuid _uuid;
+
+  ChatNotifier(this._db, this._ref, {Uuid? uuid})
+      : _uuid = uuid ?? const Uuid(),
+        super(ChatState(
+          messages: _db.getChatMessages(sessionId: 'default_session'),
+        )) {
+    _initEngine();
+  }
+
+  Future<void> _initEngine() async {
+    final activeEngine = await _ref.read(localLlmServiceProvider).resolveActiveEngine();
+    state = state.copyWith(activeEngine: activeEngine);
+  }
+
+  Future<void> refreshEngine() async {
+    final activeEngine = await _ref.read(localLlmServiceProvider).resolveActiveEngine();
+    state = state.copyWith(activeEngine: activeEngine);
+  }
+
+  Future<void> sendMessage(String query) async {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) return;
+
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final userMsg = ChatMessageEntry(
+      id: _uuid.v4(),
+      sessionId: state.activeSessionId ?? 'default_session',
+      role: 'user',
+      content: trimmed,
+      createdAt: now,
+    );
+
+    // Capture current history before adding the new user message
+    final previousHistory = List<ChatMessageEntry>.from(state.messages);
+
+    // Persist and show user message
+    _db.insertChatMessage(userMsg);
+    state = state.copyWith(
+      messages: [...state.messages, userMsg],
+      isThinking: true,
+    );
+
+    final stopwatch = Stopwatch()..start();
+    try {
+      final qaService = _ref.read(groundedQaServiceProvider);
+      final stream = qaService.streamQuestionResponse(trimmed, history: previousHistory);
+
+      final assistantId = _uuid.v4();
+      bool hasEmittedFirst = false;
+      ChatMessageEntry? liveAssistantMsg;
+
+      await for (final event in stream) {
+        ChatTrendSummary? trendSummary;
+        if (event.calculatedTrend != null) {
+          trendSummary = ChatTrendSummary.fromBiomarkerTrend(event.calculatedTrend!);
+        }
+
+        liveAssistantMsg = ChatMessageEntry(
+          id: assistantId,
+          sessionId: state.activeSessionId ?? 'default_session',
+          role: 'assistant',
+          content: event.accumulatedText,
+          engine: event.engineUsed,
+          citations: event.sourceFacts,
+          trend: trendSummary,
+          createdAt: DateTime.now().millisecondsSinceEpoch,
+          latencyMs: stopwatch.elapsedMilliseconds,
+          isDeflected: event.isDeflected,
+        );
+
+        if (!hasEmittedFirst) {
+          hasEmittedFirst = true;
+          state = state.copyWith(
+            messages: [...state.messages, liveAssistantMsg],
+            isThinking: false,
+            isStreaming: !event.isDone,
+            activeEngine: event.engineUsed,
+          );
+        } else {
+          final updatedList = List<ChatMessageEntry>.from(state.messages);
+          if (updatedList.isNotEmpty && updatedList.last.id == assistantId) {
+            updatedList[updatedList.length - 1] = liveAssistantMsg;
+          } else {
+            updatedList.add(liveAssistantMsg);
+          }
+          state = state.copyWith(
+            messages: updatedList,
+            isThinking: false,
+            isStreaming: !event.isDone,
+            activeEngine: event.engineUsed,
+          );
+        }
+      }
+
+      stopwatch.stop();
+
+      if (liveAssistantMsg != null) {
+        final finalMsg = liveAssistantMsg.copyWith(
+          latencyMs: stopwatch.elapsedMilliseconds,
+        );
+        _db.insertChatMessage(finalMsg);
+        final updatedList = List<ChatMessageEntry>.from(state.messages);
+        if (updatedList.isNotEmpty && updatedList.last.id == assistantId) {
+          updatedList[updatedList.length - 1] = finalMsg;
+        }
+        state = state.copyWith(
+          messages: updatedList,
+          isStreaming: false,
+          isThinking: false,
+        );
+      }
+    } catch (e) {
+      stopwatch.stop();
+      final errorMsg = ChatMessageEntry(
+        id: _uuid.v4(),
+        sessionId: state.activeSessionId ?? 'default_session',
+        role: 'assistant',
+        content: 'Unable to process query at this time. Please try again.',
+        engine: state.activeEngine,
+        createdAt: DateTime.now().millisecondsSinceEpoch,
+        latencyMs: stopwatch.elapsedMilliseconds,
+      );
+
+      _db.insertChatMessage(errorMsg);
+      state = state.copyWith(
+        messages: [...state.messages, errorMsg],
+        isThinking: false,
+        isStreaming: false,
+      );
+    }
+  }
+
+  void clearHistory() {
+    final sessionId = state.activeSessionId ?? 'default_session';
+    _db.clearChatMessages(sessionId: sessionId);
+    state = state.copyWith(messages: []);
+  }
+
+  void addMessage(ChatMessageEntry msg) {
+    _db.insertChatMessage(msg);
+    state = state.copyWith(messages: [...state.messages, msg]);
+  }
+}
+
+final chatNotifierProvider = StateNotifierProvider<ChatNotifier, ChatState>((ref) {
+  final db = ref.watch(databaseProvider);
+  return ChatNotifier(db, ref);
+});

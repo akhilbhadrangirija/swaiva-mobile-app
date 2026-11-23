@@ -1,0 +1,1194 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:printing/printing.dart';
+import 'package:uuid/uuid.dart';
+
+import '../database/app_database.dart';
+import '../database/models/document_entry.dart';
+import '../database/models/medication_entry.dart';
+import '../database/models/observation_entry.dart';
+import '../normalizer/biomarker_dictionary.dart';
+import '../normalizer/ocr_token_verifier.dart';
+
+class LocalExtractionSummary {
+  final String? detectedProvider;
+  final int? detectedReportDate;
+  final List<ObservationEntry> observations;
+  final List<MedicationEntry> medications;
+  final String rawOcrText;
+
+  const LocalExtractionSummary({
+    this.detectedProvider,
+    this.detectedReportDate,
+    required this.observations,
+    required this.medications,
+    required this.rawOcrText,
+  });
+}
+
+class _OcrRow {
+  final List<TextLine> lines;
+  final Rect boundingBox;
+  final String text;
+
+  const _OcrRow({
+    required this.lines,
+    required this.boundingBox,
+    required this.text,
+  });
+}
+
+/// On-device OCR and structured clinical fact extraction service.
+/// Uses Google ML Kit Text Recognition with local Indian Biomarker Dictionary.
+class LocalDocumentExtractor {
+  final BiomarkerDictionary dictionary;
+  final Uuid _uuid;
+
+  LocalDocumentExtractor({required this.dictionary, Uuid? uuid})
+    : _uuid = uuid ?? const Uuid();
+
+  /// Extracts clinical facts from an encrypted document (Image or PDF)
+  Future<LocalExtractionSummary> extractAndSaveDocument({
+    required String docId,
+    required List<int> bytes,
+    required String mimeType,
+    required AppDatabase db,
+    int? fallbackDate,
+  }) async {
+    if (mimeType == 'application/pdf') {
+      return extractAndSaveFromPdf(
+        docId: docId,
+        pdfBytes: bytes,
+        db: db,
+        fallbackDate: fallbackDate,
+      );
+    } else {
+      final tempDir = await getTemporaryDirectory();
+      final tempFile = File('${tempDir.path}/temp_ocr_$docId.jpg');
+      await tempFile.writeAsBytes(bytes);
+      try {
+        return await extractAndSaveFromImage(
+          docId: docId,
+          imageFile: tempFile,
+          db: db,
+          fallbackDate: fallbackDate,
+        );
+      } finally {
+        try {
+          await tempFile.delete();
+        } catch (_) {}
+      }
+    }
+  }
+
+  /// Extracts observations from a PDF document by rasterizing its pages on-device,
+  /// passing each page to ML Kit OCR, and persisting the results.
+  Future<LocalExtractionSummary> extractAndSaveFromPdf({
+    required String docId,
+    required List<int> pdfBytes,
+    required AppDatabase db,
+    int? fallbackDate,
+  }) async {
+    final observations = <ObservationEntry>[];
+    final medications = <MedicationEntry>[];
+    String? detectedProvider;
+    int? detectedReportDate;
+    final buffer = StringBuffer();
+
+    try {
+      final tempDir = await getTemporaryDirectory();
+      int pageNum = 1;
+
+      // Rasterize first 3 pages on-device at 150 DPI
+      await for (final page in Printing.raster(Uint8List.fromList(pdfBytes), pages: [0, 1, 2], dpi: 150)) {
+        final pngBytes = await page.toPng();
+        final tempFile = File('${tempDir.path}/temp_pdf_${docId}_p$pageNum.png');
+        await tempFile.writeAsBytes(pngBytes);
+
+        try {
+          final summary = await extractAndSaveFromImage(
+            docId: docId,
+            imageFile: tempFile,
+            db: db,
+            fallbackDate: fallbackDate,
+          );
+          observations.addAll(summary.observations);
+          medications.addAll(summary.medications);
+          detectedProvider ??= summary.detectedProvider;
+          detectedReportDate ??= summary.detectedReportDate;
+          buffer.writeln(summary.rawOcrText);
+        } finally {
+          try {
+            await tempFile.delete();
+          } catch (_) {}
+        }
+        pageNum++;
+      }
+    } catch (e) {
+      debugPrint('PDF raster extraction failed, falling back to text: $e');
+      String text = '';
+      try {
+        text = utf8.decode(pdfBytes);
+      } catch (_) {
+        text = String.fromCharCodes(pdfBytes);
+      }
+      return extractAndSaveFromText(
+        docId: docId,
+        rawText: text,
+        db: db,
+        fallbackDate: fallbackDate,
+      );
+    }
+
+    return LocalExtractionSummary(
+      detectedProvider: detectedProvider,
+      detectedReportDate: detectedReportDate,
+      observations: observations,
+      medications: medications,
+      rawOcrText: buffer.toString(),
+    );
+  }
+
+  /// Processes an image file with ML Kit OCR, extracts clinical observations,
+  /// medications, and provider metadata, and persists them into the database.
+  Future<LocalExtractionSummary> extractAndSaveFromImage({
+    required String docId,
+    required File imageFile,
+    required AppDatabase db,
+    int? fallbackDate,
+  }) async {
+    final bytes = await imageFile.readAsBytes();
+    double imgWidth = 1000.0;
+    double imgHeight = 1400.0;
+
+    try {
+      final ui.Codec codec = await ui.instantiateImageCodec(bytes);
+      final ui.FrameInfo frameInfo = await codec.getNextFrame();
+      imgWidth = frameInfo.image.width.toDouble();
+      imgHeight = frameInfo.image.height.toDouble();
+    } catch (_) {}
+
+    RecognizedText? recognizedText;
+    final textRecognizer = TextRecognizer(script: TextRecognitionScript.latin);
+    try {
+      final inputImage = InputImage.fromFilePath(imageFile.path);
+      recognizedText = await textRecognizer.processImage(inputImage);
+      debugPrint('ML Kit OCR processImage succeeded. Blocks: ${recognizedText.blocks.length}, chars: ${recognizedText.text.length}');
+    } catch (e, stack) {
+      debugPrint('ML Kit recognition failed: $e\n$stack');
+    } finally {
+      await textRecognizer.close();
+    }
+
+    if (recognizedText == null || recognizedText.text.trim().isEmpty) {
+      debugPrint('ML Kit recognized 0 characters of text from ${imageFile.path}');
+      return const LocalExtractionSummary(
+        observations: [],
+        medications: [],
+        rawOcrText: '',
+      );
+    }
+
+    final summary = extractFromRecognizedText(
+      docId: docId,
+      recognizedText: recognizedText,
+      imageWidth: imgWidth,
+      imageHeight: imgHeight,
+      fallbackDate: fallbackDate,
+    );
+
+    // Persist observations
+    if (summary.observations.isNotEmpty) {
+      db.insertObservations(summary.observations);
+    }
+
+    // Persist medications
+    if (summary.medications.isNotEmpty) {
+      db.insertMedications(summary.medications);
+    }
+
+    // Index raw OCR text in FTS5 full-text index
+    if (summary.rawOcrText.trim().isNotEmpty) {
+      db.insertOcrFts(
+        docId: docId,
+        pageNum: 1,
+        rawText: summary.rawOcrText,
+      );
+    }
+
+    // Update document record with detected provider and date
+    final existingDoc = db.getDocumentById(docId);
+    if (existingDoc != null) {
+      final updatedDoc = existingDoc.copyWith(
+        providerName: summary.detectedProvider ?? existingDoc.providerName,
+        reportDate: summary.detectedReportDate ?? existingDoc.reportDate,
+        processingStatus: summary.observations.any((o) => o.confidence < 0.85)
+            ? ProcessingStatus.needsReview
+            : ProcessingStatus.verified,
+      );
+      db.updateDocument(updatedDoc);
+    }
+
+    return summary;
+  }
+
+  /// Reconstructs 2D horizontal rows from recognized OCR lines to handle multi-column tables
+  List<_OcrRow> _reconstructSpatialRows(RecognizedText recognizedText) {
+    final allLines = <TextLine>[];
+    for (final block in recognizedText.blocks) {
+      allLines.addAll(block.lines);
+    }
+    if (allLines.isEmpty) return [];
+
+    // Sort lines by Y (top to bottom), then by X (left to right)
+    allLines.sort((a, b) {
+      final yComp = a.boundingBox.top.compareTo(b.boundingBox.top);
+      if (yComp != 0) return yComp;
+      return a.boundingBox.left.compareTo(b.boundingBox.left);
+    });
+
+    final rowClusters = <List<TextLine>>[];
+
+    for (final line in allLines) {
+      final lineBox = line.boundingBox;
+      final lineCenterY = (lineBox.top + lineBox.bottom) / 2;
+      final lineHeight = lineBox.height;
+
+      List<TextLine>? matchedRow;
+      double bestDistance = double.infinity;
+
+      for (final row in rowClusters) {
+        final rowTop = row.map((l) => l.boundingBox.top).reduce((a, b) => a < b ? a : b);
+        final rowBottom = row.map((l) => l.boundingBox.bottom).reduce((a, b) => a > b ? a : b);
+        final rowCenterY = (rowTop + rowBottom) / 2;
+        final rowAvgHeight = row.map((l) => l.boundingBox.height).reduce((a, b) => a + b) / row.length;
+        final allowedTolerance = (lineHeight > rowAvgHeight ? lineHeight : rowAvgHeight) * 0.75;
+
+        final dist = (lineCenterY - rowCenterY).abs();
+        if (dist <= allowedTolerance && dist < bestDistance) {
+          final overlap = (lineBox.bottom < rowBottom ? lineBox.bottom : rowBottom) -
+              (lineBox.top > rowTop ? lineBox.top : rowTop);
+          if (overlap > 0 || dist <= 14.0) {
+            bestDistance = dist;
+            matchedRow = row;
+          }
+        }
+      }
+
+      if (matchedRow != null) {
+        matchedRow.add(line);
+      } else {
+        rowClusters.add([line]);
+      }
+    }
+
+    final result = <_OcrRow>[];
+    for (final cluster in rowClusters) {
+      cluster.sort((a, b) => a.boundingBox.left.compareTo(b.boundingBox.left));
+      final text = cluster.map((l) => l.text.trim()).where((t) => t.isNotEmpty).join(' ');
+      final left = cluster.map((l) => l.boundingBox.left).reduce((a, b) => a < b ? a : b);
+      final top = cluster.map((l) => l.boundingBox.top).reduce((a, b) => a < b ? a : b);
+      final right = cluster.map((l) => l.boundingBox.right).reduce((a, b) => a > b ? a : b);
+      final bottom = cluster.map((l) => l.boundingBox.bottom).reduce((a, b) => a > b ? a : b);
+
+      result.add(_OcrRow(
+        lines: cluster,
+        boundingBox: Rect.fromLTRB(left, top, right, bottom),
+        text: text,
+      ));
+    }
+
+    result.sort((a, b) => a.boundingBox.top.compareTo(b.boundingBox.top));
+    return result;
+  }
+
+  /// Parses recognized OCR text blocks and lines into structured observations and metadata
+  LocalExtractionSummary extractFromRecognizedText({
+    required String docId,
+    required RecognizedText recognizedText,
+    required double imageWidth,
+    required double imageHeight,
+    int? fallbackDate,
+  }) {
+    final fullText = recognizedText.text;
+    final detectedProvider = _extractProviderName(recognizedText);
+    final detectedDate =
+        _extractReportDate(fullText) ??
+        fallbackDate ??
+        DateTime.now().millisecondsSinceEpoch;
+
+    final observations = <ObservationEntry>[];
+    final processedCanonicalCodes = <String>{};
+
+    // 1. Reconstruct spatial 2D horizontal rows to handle multi-column lab tables
+    final spatialRows = _reconstructSpatialRows(recognizedText);
+
+    for (int i = 0; i < spatialRows.length; i++) {
+      final row = spatialRows[i];
+      final rowText = row.text.trim();
+      if (rowText.length < 3) continue;
+
+      // Check if row matches a known biomarker in the dictionary
+      final canonicalCode = dictionary.matchCanonicalCode(rowText);
+
+      if (canonicalCode != null &&
+          !processedCanonicalCodes.contains(canonicalCode)) {
+        final def = dictionary.getDefinition(canonicalCode);
+        final obs = _extractObservationFromRow(
+          docId: docId,
+          canonicalCode: canonicalCode,
+          def: def,
+          row: row,
+          nextRow: (i + 1 < spatialRows.length) ? spatialRows[i + 1] : null,
+          fullOcrText: fullText,
+          imageWidth: imageWidth,
+          imageHeight: imageHeight,
+          reportDate: detectedDate,
+        );
+
+        if (obs != null) {
+          observations.add(obs);
+          processedCanonicalCodes.add(canonicalCode);
+          continue;
+        }
+      }
+
+      // Generic lab test pattern match on the reconstructed row: [Test Name] :? [Number] [Unit] [Range?]
+      final genericObs = _extractGenericTestRow(
+        docId: docId,
+        row: row,
+        imageWidth: imageWidth,
+        imageHeight: imageHeight,
+        reportDate: detectedDate,
+        fullOcrText: fullText,
+      );
+
+      if (genericObs != null &&
+          !processedCanonicalCodes.contains(genericObs.canonicalCode)) {
+        observations.add(genericObs);
+        processedCanonicalCodes.add(genericObs.canonicalCode);
+      }
+    }
+
+    // Fallback: If 0 observations extracted via rows, also scan raw individual lines
+    if (observations.isEmpty) {
+      final allLines = <TextLine>[];
+      for (final block in recognizedText.blocks) {
+        allLines.addAll(block.lines);
+      }
+      for (int i = 0; i < allLines.length; i++) {
+        final line = allLines[i];
+        final lineText = line.text.trim();
+        if (lineText.length < 3) continue;
+
+        final canonicalCode = dictionary.matchCanonicalCode(lineText);
+        if (canonicalCode != null &&
+            !processedCanonicalCodes.contains(canonicalCode)) {
+          final def = dictionary.getDefinition(canonicalCode);
+          final obs = _extractObservationFromLine(
+            docId: docId,
+            canonicalCode: canonicalCode,
+            def: def,
+            line: line,
+            nextLine: (i + 1 < allLines.length) ? allLines[i + 1] : null,
+            fullOcrText: fullText,
+            imageWidth: imageWidth,
+            imageHeight: imageHeight,
+            reportDate: detectedDate,
+          );
+
+          if (obs != null) {
+            observations.add(obs);
+            processedCanonicalCodes.add(canonicalCode);
+            continue;
+          }
+        }
+
+        final genericObs = _extractGenericTestLine(
+          docId: docId,
+          line: line,
+          imageWidth: imageWidth,
+          imageHeight: imageHeight,
+          reportDate: detectedDate,
+          fullOcrText: fullText,
+        );
+
+        if (genericObs != null &&
+            !processedCanonicalCodes.contains(genericObs.canonicalCode)) {
+          observations.add(genericObs);
+          processedCanonicalCodes.add(genericObs.canonicalCode);
+        }
+      }
+    }
+
+    // 3. Extract medications mentioned in the text
+    final medications = _extractMedications(
+      docId: docId,
+      fullText: fullText,
+      reportDate: detectedDate,
+    );
+
+    debugPrint('LocalDocumentExtractor: extracted ${observations.length} observations, ${medications.length} meds from doc $docId');
+
+    return LocalExtractionSummary(
+      detectedProvider: detectedProvider,
+      detectedReportDate: detectedDate,
+      observations: observations,
+      medications: medications,
+      rawOcrText: fullText,
+    );
+  }
+
+  /// Extracts observations from raw text string (for PDF or text document import)
+  Future<LocalExtractionSummary> extractAndSaveFromText({
+    required String docId,
+    required String rawText,
+    required AppDatabase db,
+    int? fallbackDate,
+  }) async {
+    final detectedProvider = _extractProviderFromText(rawText);
+    final detectedDate =
+        _extractReportDate(rawText) ??
+        fallbackDate ??
+        DateTime.now().millisecondsSinceEpoch;
+
+    final observations = <ObservationEntry>[];
+    final processedCanonicalCodes = <String>{};
+    final lines = rawText.split('\n');
+
+    for (int i = 0; i < lines.length; i++) {
+      final lineText = lines[i].trim();
+      if (lineText.length < 3) continue;
+
+      final canonicalCode = dictionary.matchCanonicalCode(lineText);
+      if (canonicalCode != null &&
+          !processedCanonicalCodes.contains(canonicalCode)) {
+        final def = dictionary.getDefinition(canonicalCode);
+        final obs = _parseObservationFromTextLine(
+          docId: docId,
+          canonicalCode: canonicalCode,
+          def: def,
+          lineText: lineText,
+          nextLineText: (i + 1 < lines.length) ? lines[i + 1].trim() : null,
+          fullOcrText: rawText,
+          reportDate: detectedDate,
+        );
+        if (obs != null) {
+          observations.add(obs);
+          processedCanonicalCodes.add(canonicalCode);
+        }
+      }
+    }
+
+    if (observations.isNotEmpty) {
+      db.insertObservations(observations);
+    }
+
+    final medications = _extractMedications(
+      docId: docId,
+      fullText: rawText,
+      reportDate: detectedDate,
+    );
+    if (medications.isNotEmpty) {
+      db.insertMedications(medications);
+    }
+
+    // Index raw text in FTS5 full-text index
+    if (rawText.trim().isNotEmpty) {
+      db.insertOcrFts(
+        docId: docId,
+        pageNum: 1,
+        rawText: rawText,
+      );
+    }
+
+    final existingDoc = db.getDocumentById(docId);
+    if (existingDoc != null) {
+      final updatedDoc = existingDoc.copyWith(
+        providerName: detectedProvider ?? existingDoc.providerName,
+        reportDate: detectedDate,
+        processingStatus: ProcessingStatus.verified,
+      );
+      db.updateDocument(updatedDoc);
+    }
+
+    return LocalExtractionSummary(
+      detectedProvider: detectedProvider,
+      detectedReportDate: detectedDate,
+      observations: observations,
+      medications: medications,
+      rawOcrText: rawText,
+    );
+  }
+
+  ObservationEntry? _extractObservationFromRow({
+    required String docId,
+    required String canonicalCode,
+    required BiomarkerDefinition? def,
+    required _OcrRow row,
+    _OcrRow? nextRow,
+    required String fullOcrText,
+    required double imageWidth,
+    required double imageHeight,
+    required int reportDate,
+  }) {
+    String textToSearch = row.text;
+    Rect boundingBox = row.boundingBox;
+
+    final hasNumber = RegExp(r'\d+(?:\.\d+)?').hasMatch(textToSearch);
+    if (!hasNumber &&
+        nextRow != null &&
+        RegExp(r'\d+(?:\.\d+)?').hasMatch(nextRow.text)) {
+      textToSearch = '${row.text} ${nextRow.text}';
+      boundingBox = Rect.fromLTRB(
+        row.boundingBox.left < nextRow.boundingBox.left
+            ? row.boundingBox.left
+            : nextRow.boundingBox.left,
+        row.boundingBox.top < nextRow.boundingBox.top
+            ? row.boundingBox.top
+            : nextRow.boundingBox.top,
+        row.boundingBox.right > nextRow.boundingBox.right
+            ? row.boundingBox.right
+            : nextRow.boundingBox.right,
+        row.boundingBox.bottom > nextRow.boundingBox.bottom
+            ? row.boundingBox.bottom
+            : nextRow.boundingBox.bottom,
+      );
+    }
+
+    final parsed = _parseObservationValues(textToSearch, def);
+    if (parsed == null) return null;
+
+    final tokenVerify = OcrTokenVerifier.verifyNumericToken(
+      valueNumeric: parsed.valueNumeric,
+      valueText: parsed.valueText,
+      rawOcrText: fullOcrText,
+      originalConfidence: 0.95,
+    );
+
+    final normalizedBbox = [
+      (boundingBox.left / imageWidth).clamp(0.0, 1.0),
+      (boundingBox.top / imageHeight).clamp(0.0, 1.0),
+      (boundingBox.right / imageWidth).clamp(0.0, 1.0),
+      (boundingBox.bottom / imageHeight).clamp(0.0, 1.0),
+    ];
+
+    return ObservationEntry(
+      id: _uuid.v4(),
+      docId: docId,
+      canonicalCode: canonicalCode,
+      rawTestName: parsed.rawTestName.isNotEmpty
+          ? parsed.rawTestName
+          : (def?.name ?? canonicalCode),
+      valueNumeric: parsed.valueNumeric,
+      valueText: parsed.valueText,
+      unit: parsed.unit.isNotEmpty ? parsed.unit : (def?.canonicalUnit ?? ''),
+      refRangeLow: parsed.refLow ?? def?.refLow,
+      refRangeHigh: parsed.refHigh ?? def?.refHigh,
+      refRangeRaw: parsed.refRangeRaw,
+      abnormalFlag: dictionary.computeAbnormalFlag(
+        value: parsed.valueNumeric,
+        refLow: parsed.refLow ?? def?.refLow,
+        refHigh: parsed.refHigh ?? def?.refHigh,
+      ),
+      observedAt: reportDate,
+      pageNum: 1,
+      bboxJson: jsonEncode(normalizedBbox),
+      confidence: tokenVerify.adjustedConfidence,
+      isUserVerified: false,
+    );
+  }
+
+  ObservationEntry? _extractGenericTestRow({
+    required String docId,
+    required _OcrRow row,
+    required double imageWidth,
+    required double imageHeight,
+    required int reportDate,
+    required String fullOcrText,
+  }) {
+    final text = row.text.trim();
+    final genericRegex = RegExp(
+      r'^([A-Za-z\s\(\)\/\-\+]{3,35})\s*[:=\-]?\s*(\d+(?:\.\d+)?)\s*([A-Za-z\%\/\^0-9]+)?(?:\s+(.+))?$',
+    );
+    final match = genericRegex.firstMatch(text);
+    if (match == null) return null;
+
+    final rawName = match.group(1)!.trim();
+    final lowerName = rawName.toLowerCase();
+    if (lowerName.contains('page') ||
+        lowerName.contains('date') ||
+        lowerName.contains('phone') ||
+        lowerName.contains('test name') ||
+        lowerName.contains('investigation') ||
+        lowerName.contains('reference') ||
+        lowerName.contains('result')) {
+      return null;
+    }
+
+    final valText = match.group(2)!;
+    final valNumeric = double.tryParse(valText);
+    if (valNumeric == null) return null;
+
+    final rawUnit = match.group(3);
+    final rawRange = match.group(4);
+
+    final canonical = rawName.toUpperCase().replaceAll(
+      RegExp(r'[^A-Z0-9]'),
+      '_',
+    );
+    final parsedRange = dictionary.parseReferenceRange(rawRange);
+
+    final normalizedBbox = [
+      (row.boundingBox.left / imageWidth).clamp(0.0, 1.0),
+      (row.boundingBox.top / imageHeight).clamp(0.0, 1.0),
+      (row.boundingBox.right / imageWidth).clamp(0.0, 1.0),
+      (row.boundingBox.bottom / imageHeight).clamp(0.0, 1.0),
+    ];
+
+    return ObservationEntry(
+      id: _uuid.v4(),
+      docId: docId,
+      canonicalCode: canonical,
+      rawTestName: rawName,
+      valueNumeric: valNumeric,
+      valueText: valText,
+      unit: dictionary.standardizeUnit(rawUnit),
+      refRangeLow: parsedRange.low,
+      refRangeHigh: parsedRange.high,
+      refRangeRaw: rawRange,
+      abnormalFlag: dictionary.computeAbnormalFlag(
+        value: valNumeric,
+        refLow: parsedRange.low,
+        refHigh: parsedRange.high,
+      ),
+      observedAt: reportDate,
+      pageNum: 1,
+      bboxJson: jsonEncode(normalizedBbox),
+      confidence: 0.88,
+      isUserVerified: false,
+    );
+  }
+
+  ObservationEntry? _extractObservationFromLine({
+    required String docId,
+    required String canonicalCode,
+    required BiomarkerDefinition? def,
+    required TextLine line,
+    TextLine? nextLine,
+    required String fullOcrText,
+    required double imageWidth,
+    required double imageHeight,
+    required int reportDate,
+  }) {
+    String textToSearch = line.text;
+    Rect boundingBox = line.boundingBox;
+
+    // If current line has no number, check if next line has the number
+    final hasNumber = RegExp(r'\d+(?:\.\d+)?').hasMatch(textToSearch);
+    if (!hasNumber &&
+        nextLine != null &&
+        RegExp(r'\d+(?:\.\d+)?').hasMatch(nextLine.text)) {
+      textToSearch = '${line.text} ${nextLine.text}';
+      boundingBox = Rect.fromLTRB(
+        line.boundingBox.left < nextLine.boundingBox.left
+            ? line.boundingBox.left
+            : nextLine.boundingBox.left,
+        line.boundingBox.top < nextLine.boundingBox.top
+            ? line.boundingBox.top
+            : nextLine.boundingBox.top,
+        line.boundingBox.right > nextLine.boundingBox.right
+            ? line.boundingBox.right
+            : nextLine.boundingBox.right,
+        line.boundingBox.bottom > nextLine.boundingBox.bottom
+            ? line.boundingBox.bottom
+            : nextLine.boundingBox.bottom,
+      );
+    }
+
+    final parsed = _parseObservationValues(textToSearch, def);
+    if (parsed == null) return null;
+
+    final tokenVerify = OcrTokenVerifier.verifyNumericToken(
+      valueNumeric: parsed.valueNumeric,
+      valueText: parsed.valueText,
+      rawOcrText: fullOcrText,
+      originalConfidence: 0.95,
+    );
+
+    final normalizedBbox = [
+      (boundingBox.left / imageWidth).clamp(0.0, 1.0),
+      (boundingBox.top / imageHeight).clamp(0.0, 1.0),
+      (boundingBox.right / imageWidth).clamp(0.0, 1.0),
+      (boundingBox.bottom / imageHeight).clamp(0.0, 1.0),
+    ];
+
+    return ObservationEntry(
+      id: _uuid.v4(),
+      docId: docId,
+      canonicalCode: canonicalCode,
+      rawTestName: parsed.rawTestName.isNotEmpty
+          ? parsed.rawTestName
+          : (def?.name ?? canonicalCode),
+      valueNumeric: parsed.valueNumeric,
+      valueText: parsed.valueText,
+      unit: parsed.unit.isNotEmpty ? parsed.unit : def?.canonicalUnit,
+      refRangeLow: parsed.refLow ?? def?.refLow,
+      refRangeHigh: parsed.refHigh ?? def?.refHigh,
+      refRangeRaw: parsed.refRangeRaw,
+      abnormalFlag: dictionary.computeAbnormalFlag(
+        value: parsed.valueNumeric,
+        refLow: parsed.refLow ?? def?.refLow,
+        refHigh: parsed.refHigh ?? def?.refHigh,
+      ),
+      observedAt: reportDate,
+      pageNum: 1,
+      bboxJson: jsonEncode(normalizedBbox),
+      confidence: tokenVerify.adjustedConfidence,
+      isUserVerified: false,
+    );
+  }
+
+  ObservationEntry? _extractGenericTestLine({
+    required String docId,
+    required TextLine line,
+    required double imageWidth,
+    required double imageHeight,
+    required int reportDate,
+    required String fullOcrText,
+  }) {
+    final text = line.text.trim();
+    // Match line pattern: [Test Name with letters] [:=-]? [Number] [Unit] [Range?]
+    final genericRegex = RegExp(
+      r'^([A-Za-z\s\(\)\/\-\+]{3,35})\s*[:=\-]?\s*(\d+(?:\.\d+)?)\s*([A-Za-z\%\/\^0-9]+)?(?:\s+(.+))?$',
+    );
+    final match = genericRegex.firstMatch(text);
+    if (match == null) return null;
+
+    final rawName = match.group(1)!.trim();
+    // Exclude header rows or noise words
+    final lowerName = rawName.toLowerCase();
+    if (lowerName.contains('page') ||
+        lowerName.contains('date') ||
+        lowerName.contains('phone') ||
+        lowerName.contains('test name') ||
+        lowerName.contains('investigation') ||
+        lowerName.contains('reference') ||
+        lowerName.contains('result')) {
+      return null;
+    }
+
+    final valText = match.group(2)!;
+    final valNumeric = double.tryParse(valText);
+    if (valNumeric == null) return null;
+
+    final rawUnit = match.group(3);
+    final rawRange = match.group(4);
+
+    final canonical = rawName.toUpperCase().replaceAll(
+      RegExp(r'[^A-Z0-9]'),
+      '_',
+    );
+    final parsedRange = dictionary.parseReferenceRange(rawRange);
+
+    final normalizedBbox = [
+      (line.boundingBox.left / imageWidth).clamp(0.0, 1.0),
+      (line.boundingBox.top / imageHeight).clamp(0.0, 1.0),
+      (line.boundingBox.right / imageWidth).clamp(0.0, 1.0),
+      (line.boundingBox.bottom / imageHeight).clamp(0.0, 1.0),
+    ];
+
+    return ObservationEntry(
+      id: _uuid.v4(),
+      docId: docId,
+      canonicalCode: canonical,
+      rawTestName: rawName,
+      valueNumeric: valNumeric,
+      valueText: valText,
+      unit: dictionary.standardizeUnit(rawUnit),
+      refRangeLow: parsedRange.low,
+      refRangeHigh: parsedRange.high,
+      refRangeRaw: rawRange,
+      abnormalFlag: dictionary.computeAbnormalFlag(
+        value: valNumeric,
+        refLow: parsedRange.low,
+        refHigh: parsedRange.high,
+      ),
+      observedAt: reportDate,
+      pageNum: 1,
+      bboxJson: jsonEncode(normalizedBbox),
+      confidence: 0.88,
+      isUserVerified: false,
+    );
+  }
+
+  ObservationEntry? _parseObservationFromTextLine({
+    required String docId,
+    required String canonicalCode,
+    required BiomarkerDefinition? def,
+    required String lineText,
+    String? nextLineText,
+    required String fullOcrText,
+    required int reportDate,
+  }) {
+    String textToSearch = lineText;
+    if (!RegExp(r'\d+(?:\.\d+)?').hasMatch(textToSearch) &&
+        nextLineText != null &&
+        RegExp(r'\d+(?:\.\d+)?').hasMatch(nextLineText)) {
+      textToSearch = '$lineText $nextLineText';
+    }
+
+    final parsed = _parseObservationValues(textToSearch, def);
+    if (parsed == null) return null;
+
+    return ObservationEntry(
+      id: _uuid.v4(),
+      docId: docId,
+      canonicalCode: canonicalCode,
+      rawTestName: parsed.rawTestName.isNotEmpty
+          ? parsed.rawTestName
+          : (def?.name ?? canonicalCode),
+      valueNumeric: parsed.valueNumeric,
+      valueText: parsed.valueText,
+      unit: parsed.unit.isNotEmpty ? parsed.unit : def?.canonicalUnit,
+      refRangeLow: parsed.refLow ?? def?.refLow,
+      refRangeHigh: parsed.refHigh ?? def?.refHigh,
+      refRangeRaw: parsed.refRangeRaw,
+      abnormalFlag: dictionary.computeAbnormalFlag(
+        value: parsed.valueNumeric,
+        refLow: parsed.refLow ?? def?.refLow,
+        refHigh: parsed.refHigh ?? def?.refHigh,
+      ),
+      observedAt: reportDate,
+      pageNum: 1,
+      bboxJson: '[0.1, 0.2, 0.9, 0.25]',
+      confidence: 0.92,
+      isUserVerified: false,
+    );
+  }
+
+  _ParsedLineValues? _parseObservationValues(
+    String text,
+    BiomarkerDefinition? def,
+  ) {
+    // 0. Determine where the test name ends so numbers in the name (e.g. HbA1c, Vit B12, T3, 25-OH)
+    // are not mistakenly parsed as the numeric test result.
+    int testNameEnd = 0;
+    if (def != null) {
+      final candidates = [...def.aliases, def.name, def.code];
+      final lowerText = text.toLowerCase();
+      for (final candidate in candidates) {
+        final idx = lowerText.indexOf(candidate.toLowerCase());
+        if (idx != -1) {
+          final end = idx + candidate.length;
+          if (end > testNameEnd) {
+            testNameEnd = end;
+          }
+        }
+      }
+      // Advance past trailing punctuation like ')', ']', ':', '='
+      while (testNameEnd < text.length &&
+          (text[testNameEnd] == ')' ||
+              text[testNameEnd] == ']' ||
+              text[testNameEnd] == ':' ||
+              text[testNameEnd] == '=' ||
+              text[testNameEnd] == '-' ||
+              text[testNameEnd] == ' ')) {
+        testNameEnd++;
+      }
+    }
+
+    final rawName = testNameEnd > 0
+        ? text
+              .substring(0, testNameEnd)
+              .replaceAll(RegExp(r'[:=\-\*]'), '')
+              .trim()
+        : '';
+
+    final valueAndRangeText = testNameEnd > 0
+        ? text.substring(testNameEnd)
+        : text;
+
+    // 1. Detect Reference Range in valueAndRangeText if present
+    final rangeRegex = RegExp(r'(\d+(?:\.\d+)?)\s*(?:-|to)\s*(\d+(?:\.\d+)?)');
+    final ltRegex = RegExp(r'(?:<|<=)\s*(\d+(?:\.\d+)?)');
+    final gtRegex = RegExp(r'(?:>|>=)\s*(\d+(?:\.\d+)?)');
+
+    int rangeStart = -1;
+    int rangeEnd = -1;
+    double? refLow;
+    double? refHigh;
+    String? refRaw;
+
+    final rangeMatch = rangeRegex.firstMatch(valueAndRangeText);
+    if (rangeMatch != null) {
+      rangeStart = rangeMatch.start;
+      rangeEnd = rangeMatch.end;
+      refLow = double.tryParse(rangeMatch.group(1)!);
+      refHigh = double.tryParse(rangeMatch.group(2)!);
+      refRaw = rangeMatch.group(0);
+    } else {
+      final ltMatch = ltRegex.firstMatch(valueAndRangeText);
+      if (ltMatch != null) {
+        rangeStart = ltMatch.start;
+        rangeEnd = ltMatch.end;
+        refLow = 0.0;
+        refHigh = double.tryParse(ltMatch.group(1)!);
+        refRaw = ltMatch.group(0);
+      } else {
+        final gtMatch = gtRegex.firstMatch(valueAndRangeText);
+        if (gtMatch != null) {
+          rangeStart = gtMatch.start;
+          rangeEnd = gtMatch.end;
+          refLow = double.tryParse(gtMatch.group(1)!);
+          refHigh = null;
+          refRaw = gtMatch.group(0);
+        }
+      }
+    }
+
+    // 2. Find numbers in valueAndRangeText that are NOT inside the reference range
+    final allNumbers = RegExp(r'(\d+(?:\.\d+)?)')
+        .allMatches(valueAndRangeText)
+        .toList();
+    Match? valueMatch;
+
+    for (final numMatch in allNumbers) {
+      if (rangeStart != -1 &&
+          numMatch.start >= rangeStart &&
+          numMatch.end <= rangeEnd) {
+        continue; // part of reference range
+      }
+      valueMatch = numMatch;
+      break;
+    }
+
+    if (valueMatch == null) return null;
+
+    final valText = valueMatch.group(1)!;
+    final valNumeric = double.tryParse(valText);
+    if (valNumeric == null) return null;
+
+    // 3. Extract Unit if present
+    final unitRegex = RegExp(
+      r'(mg\/dL|mg\/dl|g\/dL|g\/dl|gm\/dl|%|percent|uIU\/mL|uiu\/ml|u\/l|U\/L|IU\/L|ng\/mL|ng\/ml|pg\/mL|pg\/ml|mmol\/L|mmol\/l|mEq\/L|lakh\/μL|lakh\/cumm|\/cumm|\/uL|cells\/mcL|fl|fL)',
+      caseSensitive: false,
+    );
+    final unitMatch = unitRegex.firstMatch(valueAndRangeText);
+    final standardizedUnit = unitMatch != null
+        ? dictionary.standardizeUnit(unitMatch.group(1))
+        : (def?.canonicalUnit ?? '');
+
+    return _ParsedLineValues(
+      rawTestName: rawName.isNotEmpty ? rawName : (def?.name ?? ''),
+      valueNumeric: valNumeric,
+      valueText: valText,
+      unit: standardizedUnit,
+      refLow: refLow,
+      refHigh: refHigh,
+      refRangeRaw: refRaw,
+    );
+  }
+
+  String? _extractProviderName(RecognizedText recognized) {
+    // Check first 10 lines
+    final firstLines = recognized.blocks
+        .expand((b) => b.lines)
+        .take(12)
+        .map((l) => l.text)
+        .toList();
+    final combined = firstLines.join(' ');
+    return _extractProviderFromText(combined);
+  }
+
+  String? _extractProviderFromText(String text) {
+    final lower = text.toLowerCase();
+    if (lower.contains('dr lal') ||
+        lower.contains('dr. lal') ||
+        lower.contains('lal pathlabs')) {
+      return 'Dr. Lal PathLabs';
+    }
+    if (lower.contains('apollo')) {
+      return 'Apollo Diagnostics';
+    }
+    if (lower.contains('srl') || lower.contains('agilus')) {
+      return 'SRL Diagnostics';
+    }
+    if (lower.contains('metropolis')) {
+      return 'Metropolis Healthcare';
+    }
+    if (lower.contains('thyrocare')) {
+      return 'Thyrocare Technologies';
+    }
+    if (lower.contains('suburban')) {
+      return 'Suburban Diagnostics';
+    }
+    if (lower.contains('max healthcare') || lower.contains('max lab')) {
+      return 'Max Healthcare';
+    }
+    if (lower.contains('fortis')) {
+      return 'Fortis Healthcare';
+    }
+    if (lower.contains('quest')) {
+      return 'Quest Diagnostics';
+    }
+
+    // Generic match for hospital / pathology / lab in lines
+    final lines = text.split('\n');
+    for (final line in lines.take(8)) {
+      final l = line.toLowerCase();
+      if (l.contains('pathology') ||
+          l.contains('diagnostic') ||
+          l.contains('laboratory') ||
+          l.contains('clinical lab') ||
+          l.contains('hospital') ||
+          l.contains('medical centre') ||
+          l.contains('medical center')) {
+        return line.trim();
+      }
+    }
+
+    return null;
+  }
+
+  int? _extractReportDate(String text) {
+    // Pattern 1: dd/MM/yyyy or dd-MM-yyyy or dd.MM.yyyy
+    final d1 = RegExp(
+      r'\b([0-3]?[0-9])[\/\-\.]([0-1]?[0-9])[\/\-\.](20\d\d)\b',
+    );
+    final m1 = d1.firstMatch(text);
+    if (m1 != null) {
+      final day = int.tryParse(m1.group(1)!);
+      final month = int.tryParse(m1.group(2)!);
+      final year = int.tryParse(m1.group(3)!);
+      if (day != null &&
+          month != null &&
+          year != null &&
+          month >= 1 &&
+          month <= 12 &&
+          day >= 1 &&
+          day <= 31) {
+        return DateTime(year, month, day).millisecondsSinceEpoch;
+      }
+    }
+
+    // Pattern 2: 15 Jan 2026 or 15 January 2026
+    final d2 = RegExp(
+      r'\b([0-3]?[0-9])\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+(20\d\d)\b',
+      caseSensitive: false,
+    );
+    final m2 = d2.firstMatch(text);
+    if (m2 != null) {
+      final day = int.tryParse(m2.group(1)!);
+      final monthStr = m2.group(2)!.toLowerCase();
+      final year = int.tryParse(m2.group(3)!);
+      final months = {
+        'jan': 1,
+        'feb': 2,
+        'mar': 3,
+        'apr': 4,
+        'may': 5,
+        'jun': 6,
+        'jul': 7,
+        'aug': 8,
+        'sep': 9,
+        'oct': 10,
+        'nov': 11,
+        'dec': 12,
+      };
+      final month = months[monthStr];
+      if (day != null && month != null && year != null) {
+        return DateTime(year, month, day).millisecondsSinceEpoch;
+      }
+    }
+
+    return null;
+  }
+
+  List<MedicationEntry> _extractMedications({
+    required String docId,
+    required String fullText,
+    required int reportDate,
+  }) {
+    final meds = <MedicationEntry>[];
+    final knownMeds = [
+      'Metformin',
+      'Glimepiride',
+      'Gliclazide',
+      'Sitagliptin',
+      'Vildagliptin',
+      'Dapagliflozin',
+      'Empagliflozin',
+      'Atorvastatin',
+      'Rosuvastatin',
+      'Telmisartan',
+      'Amlodipine',
+      'Losartan',
+      'Ramipril',
+      'Metoprolol',
+      'Thyronorm',
+      'Eltroxin',
+      'Levothyroxine',
+      'Pantoprazole',
+      'Omeprazole',
+      'Aspirin',
+      'EcoSprin',
+      'Clopidogrel',
+    ];
+
+    final lower = fullText.toLowerCase();
+    for (final med in knownMeds) {
+      if (lower.contains(med.toLowerCase())) {
+        // Try to match dosage
+        final dosageRegex = RegExp(
+          '${RegExp.escape(med)}\\s*[:=-]?\\s*([0-9]+\\s*(?:mg|mcg|g))',
+          caseSensitive: false,
+        );
+        final match = dosageRegex.firstMatch(fullText);
+        final dosage = match?.group(1);
+
+        meds.add(
+          MedicationEntry(
+            id: _uuid.v4(),
+            docId: docId,
+            drugNameRaw: med,
+            genericName: med,
+            dosage: dosage,
+            prescribedAt: reportDate,
+            pageNum: 1,
+            bboxJson: '[0.1, 0.7, 0.9, 0.75]',
+            confidence: 0.90,
+          ),
+        );
+      }
+    }
+
+    return meds;
+  }
+}
+
+class _ParsedLineValues {
+  final String rawTestName;
+  final double valueNumeric;
+  final String valueText;
+  final String unit;
+  final double? refLow;
+  final double? refHigh;
+  final String? refRangeRaw;
+
+  const _ParsedLineValues({
+    required this.rawTestName,
+    required this.valueNumeric,
+    required this.valueText,
+    required this.unit,
+    this.refLow,
+    this.refHigh,
+    this.refRangeRaw,
+  });
+}

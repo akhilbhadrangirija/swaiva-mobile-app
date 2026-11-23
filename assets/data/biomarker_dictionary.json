@@ -1,0 +1,823 @@
+{
+  "version": "1.0.0",
+  "biomarkers": [
+    {
+      "code": "HBA1C",
+      "name": "Glycosylated Hemoglobin",
+      "category": "Diabetes",
+      "canonical_unit": "%",
+      "ref_low": 4.0,
+      "ref_high": 5.6,
+      "aliases": [
+        "hba1c", "glycated hemoglobin", "glycosylated hemoglobin", "a1c",
+        "hemoglobin a1c", "glyco hb", "hba1c (glycated hemoglobin)", "ghb"
+      ],
+      "description": "Measures average blood sugar levels over the past 2 to 3 months."
+    },
+    {
+      "code": "GLU_FASTING",
+      "name": "Fasting Blood Glucose",
+      "category": "Diabetes",
+      "canonical_unit": "mg/dL",
+      "ref_low": 70.0,
+      "ref_high": 99.0,
+      "aliases": [
+        "fasting blood sugar", "fbs", "fasting glucose", "glucose fasting",
+        "blood sugar fasting", "plasma glucose fasting", "fbs - fasting blood sugar"
+      ],
+      "description": "Blood sugar level after an overnight fast of 8-12 hours."
+    },
+    {
+      "code": "GLU_PP",
+      "name": "Postprandial Blood Glucose",
+      "category": "Diabetes",
+      "canonical_unit": "mg/dL",
+      "ref_low": 70.0,
+      "ref_high": 140.0,
+      "aliases": [
+        "post prandial blood sugar", "ppbs", "pp glucose", "glucose pp",
+        "blood sugar post prandial", "plasma glucose pp", "2 hr post prandial glucose"
+      ],
+      "description": "Blood sugar level measured 2 hours after a meal."
+    },
+    {
+      "code": "GLU_RANDOM",
+      "name": "Random Blood Glucose",
+      "category": "Diabetes",
+      "canonical_unit": "mg/dL",
+      "ref_low": 70.0,
+      "ref_high": 140.0,
+      "aliases": [
+        "random blood sugar", "rbs", "random glucose", "blood glucose random",
+        "plasma glucose random"
+      ],
+      "description": "Blood sugar measured at any time regardless of meals."
+    },
+    {
+      "code": "INSULIN_FASTING",
+      "name": "Fasting Serum Insulin",
+      "category": "Diabetes",
+      "canonical_unit": "μIU/mL",
+      "ref_low": 2.6,
+      "ref_high": 24.9,
+      "aliases": [
+        "fasting insulin", "serum insulin fasting", "insulin fasting", "plasma insulin"
+      ],
+      "description": "Measures circulating insulin levels in fasting state."
+    },
+    {
+      "code": "C_PEPTIDE",
+      "name": "C-Peptide",
+      "category": "Diabetes",
+      "canonical_unit": "ng/mL",
+      "ref_low": 0.8,
+      "ref_high": 3.8,
+      "aliases": [
+        "c peptide", "c-peptide fasting", "serum c peptide", "connecting peptide"
+      ],
+      "description": "Indicates endogenous insulin production by beta cells."
+    },
+    {
+      "code": "CHOL_TOTAL",
+      "name": "Total Cholesterol",
+      "category": "Lipid Profile",
+      "canonical_unit": "mg/dL",
+      "ref_low": 125.0,
+      "ref_high": 200.0,
+      "aliases": [
+        "total cholesterol", "serum cholesterol", "cholesterol total",
+        "cholesterol - total", "cholesterol", "cholesterol level", "serum cholesterol level"
+      ],
+      "description": "Total amount of cholesterol circulating in blood."
+    },
+    {
+      "code": "CHOL_LDL",
+      "name": "LDL Cholesterol",
+      "category": "Lipid Profile",
+      "canonical_unit": "mg/dL",
+      "ref_low": 50.0,
+      "ref_high": 100.0,
+      "aliases": [
+        "ldl cholesterol", "ldl-c", "low density lipoprotein", "ldl - calculated",
+        "ldl direct", "cholesterol ldl", "serum ldl cholesterol"
+      ],
+      "description": "Low-density lipoprotein cholesterol, often referred to as LDL."
+    },
+    {
+      "code": "CHOL_HDL",
+      "name": "HDL Cholesterol",
+      "category": "Lipid Profile",
+      "canonical_unit": "mg/dL",
+      "ref_low": 40.0,
+      "ref_high": 60.0,
+      "aliases": [
+        "hdl cholesterol", "hdl-c", "high density lipoprotein",
+        "cholesterol hdl", "serum hdl cholesterol"
+      ],
+      "description": "High-density lipoprotein cholesterol, often referred to as HDL."
+    },
+    {
+      "code": "TRIGLYCERIDES",
+      "name": "Triglycerides",
+      "category": "Lipid Profile",
+      "canonical_unit": "mg/dL",
+      "ref_low": 50.0,
+      "ref_high": 150.0,
+      "aliases": [
+        "triglycerides", "serum triglycerides", "tg", "trigs", "serum tg"
+      ],
+      "description": "Circulating blood fat derived from excess calories and dietary fats."
+    },
+    {
+      "code": "CHOL_VLDL",
+      "name": "VLDL Cholesterol",
+      "category": "Lipid Profile",
+      "canonical_unit": "mg/dL",
+      "ref_low": 5.0,
+      "ref_high": 30.0,
+      "aliases": [
+        "vldl cholesterol", "vldl", "vldl-c", "very low density lipoprotein"
+      ],
+      "description": "Very low-density lipoprotein, carrying triglycerides."
+    },
+    {
+      "code": "CHOL_NON_HDL",
+      "name": "Non-HDL Cholesterol",
+      "category": "Lipid Profile",
+      "canonical_unit": "mg/dL",
+      "ref_low": 80.0,
+      "ref_high": 130.0,
+      "aliases": [
+        "non-hdl cholesterol", "non hdl", "non hdl-c", "non hdl cholesterol"
+      ],
+      "description": "Total cholesterol minus HDL, representing atherogenic particles."
+    },
+    {
+      "code": "CHOL_RATIO_TC_HDL",
+      "name": "TC / HDL Ratio",
+      "category": "Lipid Profile",
+      "canonical_unit": "ratio",
+      "ref_low": 3.0,
+      "ref_high": 5.0,
+      "aliases": [
+        "tc / hdl ratio", "cholesterol / hdl ratio", "tc/hdl ratio", "chol/hdl ratio",
+        "total cholesterol to hdl ratio"
+      ],
+      "description": "Ratio of total cholesterol to high-density lipoprotein."
+    },
+    {
+      "code": "CHOL_RATIO_LDL_HDL",
+      "name": "LDL / HDL Ratio",
+      "category": "Lipid Profile",
+      "canonical_unit": "ratio",
+      "ref_low": 1.5,
+      "ref_high": 3.5,
+      "aliases": [
+        "ldl / hdl ratio", "ldl/hdl ratio", "ldl to hdl ratio"
+      ],
+      "description": "Ratio of LDL to HDL cholesterol."
+    },
+    {
+      "code": "TSH",
+      "name": "Thyroid Stimulating Hormone",
+      "category": "Thyroid",
+      "canonical_unit": "μIU/mL",
+      "ref_low": 0.35,
+      "ref_high": 4.5,
+      "aliases": [
+        "tsh", "thyroid stimulating hormone", "tsh - ultrasensitive",
+        "serum tsh", "s.tsh", "tsh 3rd generation"
+      ],
+      "description": "Pituitary hormone regulating thyroid hormone production."
+    },
+    {
+      "code": "T3_TOTAL",
+      "name": "Total Triiodothyronine (T3)",
+      "category": "Thyroid",
+      "canonical_unit": "ng/dL",
+      "ref_low": 60.0,
+      "ref_high": 180.0,
+      "aliases": [
+        "total t3", "t3 total", "triiodothyronine total", "serum t3", "t3"
+      ],
+      "description": "Total circulating triiodothyronine in blood."
+    },
+    {
+      "code": "T4_TOTAL",
+      "name": "Total Thyroxine (T4)",
+      "category": "Thyroid",
+      "canonical_unit": "μg/dL",
+      "ref_low": 4.5,
+      "ref_high": 12.0,
+      "aliases": [
+        "total t4", "t4 total", "thyroxine total", "serum t4", "t4"
+      ],
+      "description": "Total circulating thyroxine in blood."
+    },
+    {
+      "code": "T3_FREE",
+      "name": "Free Triiodothyronine (FT3)",
+      "category": "Thyroid",
+      "canonical_unit": "pg/mL",
+      "ref_low": 2.0,
+      "ref_high": 4.4,
+      "aliases": [
+        "ft3", "free t3", "t3 free", "free triiodothyronine"
+      ],
+      "description": "Unbound, active form of triiodothyronine."
+    },
+    {
+      "code": "T4_FREE",
+      "name": "Free Thyroxine (FT4)",
+      "category": "Thyroid",
+      "canonical_unit": "ng/dL",
+      "ref_low": 0.8,
+      "ref_high": 1.8,
+      "aliases": [
+        "ft4", "free t4", "t4 free", "free thyroxine"
+      ],
+      "description": "Unbound, active form of thyroxine."
+    },
+    {
+      "code": "ANTI_TPO",
+      "name": "Anti-Thyroid Peroxidase Antibodies",
+      "category": "Thyroid",
+      "canonical_unit": "IU/mL",
+      "ref_low": 0.0,
+      "ref_high": 35.0,
+      "aliases": [
+        "anti tpo", "anti-tpo", "tpo antibodies", "thyroid peroxidase antibody",
+        "anti tpo antibody"
+      ],
+      "description": "Autoantibodies directed against thyroid peroxidase."
+    },
+    {
+      "code": "HEMOGLOBIN",
+      "name": "Hemoglobin",
+      "category": "Complete Blood Count",
+      "canonical_unit": "g/dL",
+      "ref_low": 12.0,
+      "ref_high": 16.0,
+      "aliases": [
+        "hemoglobin", "hb", "haemoglobin", "hb - blood", "hgb"
+      ],
+      "description": "Oxygen-carrying protein inside red blood cells."
+    },
+    {
+      "code": "RBC_COUNT",
+      "name": "Total RBC Count",
+      "category": "Complete Blood Count",
+      "canonical_unit": "million/μL",
+      "ref_low": 3.8,
+      "ref_high": 5.8,
+      "aliases": [
+        "rbc count", "rbc", "red blood cell count", "total rbc", "erythrocyte count"
+      ],
+      "description": "Total number of red blood cells per microliter of blood."
+    },
+    {
+      "code": "PCV",
+      "name": "Packed Cell Volume (Hematocrit)",
+      "category": "Complete Blood Count",
+      "canonical_unit": "%",
+      "ref_low": 36.0,
+      "ref_high": 48.0,
+      "aliases": [
+        "pcv", "hematocrit", "hct", "packed cell volume"
+      ],
+      "description": "Percentage of total blood volume occupied by red blood cells."
+    },
+    {
+      "code": "MCV",
+      "name": "Mean Corpuscular Volume",
+      "category": "Complete Blood Count",
+      "canonical_unit": "fL",
+      "ref_low": 80.0,
+      "ref_high": 100.0,
+      "aliases": [
+        "mcv", "mean corpuscular volume"
+      ],
+      "description": "Average size or volume of individual red blood cells."
+    },
+    {
+      "code": "MCH",
+      "name": "Mean Corpuscular Hemoglobin",
+      "category": "Complete Blood Count",
+      "canonical_unit": "pg",
+      "ref_low": 27.0,
+      "ref_high": 32.0,
+      "aliases": [
+        "mch", "mean corpuscular hemoglobin"
+      ],
+      "description": "Average amount of hemoglobin per red blood cell."
+    },
+    {
+      "code": "MCHC",
+      "name": "Mean Corpuscular Hemoglobin Concentration",
+      "category": "Complete Blood Count",
+      "canonical_unit": "g/dL",
+      "ref_low": 32.0,
+      "ref_high": 36.0,
+      "aliases": [
+        "mchc", "mean corpuscular hemoglobin concentration"
+      ],
+      "description": "Average concentration of hemoglobin in a given volume of packed RBCs."
+    },
+    {
+      "code": "RDW_CV",
+      "name": "Red Cell Distribution Width (RDW-CV)",
+      "category": "Complete Blood Count",
+      "canonical_unit": "%",
+      "ref_low": 11.5,
+      "ref_high": 14.5,
+      "aliases": [
+        "rdw", "rdw-cv", "rdw cv", "red cell distribution width"
+      ],
+      "description": "Measure of variation in red blood cell volume and size."
+    },
+    {
+      "code": "WBC_COUNT",
+      "name": "Total Leukocyte Count (TLC / WBC)",
+      "category": "Complete Blood Count",
+      "canonical_unit": "/μL",
+      "ref_low": 4000.0,
+      "ref_high": 11000.0,
+      "aliases": [
+        "total leukocyte count", "tlc", "wbc", "total wbc count",
+        "white blood cell count", "wbc count", "leukocyte count"
+      ],
+      "description": "Total count of white blood cells circulating in blood."
+    },
+    {
+      "code": "NEUTROPHILS",
+      "name": "Neutrophils Percentage",
+      "category": "Complete Blood Count",
+      "canonical_unit": "%",
+      "ref_low": 40.0,
+      "ref_high": 75.0,
+      "aliases": [
+        "neutrophils", "polymorphs", "neutrophils %", "segmented neutrophils"
+      ],
+      "description": "Primary white blood cell responding to acute bacterial infections."
+    },
+    {
+      "code": "LYMPHOCYTES",
+      "name": "Lymphocytes Percentage",
+      "category": "Complete Blood Count",
+      "canonical_unit": "%",
+      "ref_low": 20.0,
+      "ref_high": 40.0,
+      "aliases": [
+        "lymphocytes", "lymphocytes %", "lymphs"
+      ],
+      "description": "Immune cells involved in adaptive viral and antibody responses."
+    },
+    {
+      "code": "MONOCYTES",
+      "name": "Monocytes Percentage",
+      "category": "Complete Blood Count",
+      "canonical_unit": "%",
+      "ref_low": 2.0,
+      "ref_high": 10.0,
+      "aliases": [
+        "monocytes", "monocytes %", "monos"
+      ],
+      "description": "Phagocytic white blood cells responding to chronic infection."
+    },
+    {
+      "code": "EOSINOPHILS",
+      "name": "Eosinophils Percentage",
+      "category": "Complete Blood Count",
+      "canonical_unit": "%",
+      "ref_low": 1.0,
+      "ref_high": 6.0,
+      "aliases": [
+        "eosinophils", "eosinophils %", "eos"
+      ],
+      "description": "White blood cells responding to allergic reactions and parasites."
+    },
+    {
+      "code": "BASOPHILS",
+      "name": "Basophils Percentage",
+      "category": "Complete Blood Count",
+      "canonical_unit": "%",
+      "ref_low": 0.0,
+      "ref_high": 1.0,
+      "aliases": [
+        "basophils", "basophils %", "basos"
+      ],
+      "description": "Granulocytes involved in inflammatory and allergic responses."
+    },
+    {
+      "code": "PLATELET_COUNT",
+      "name": "Platelet Count",
+      "category": "Complete Blood Count",
+      "canonical_unit": "lakh/μL",
+      "ref_low": 1.5,
+      "ref_high": 4.5,
+      "aliases": [
+        "platelet count", "platelets", "thrombocyte count", "total platelets",
+        "plt count"
+      ],
+      "description": "Cell fragments essential for blood clotting and wound repair."
+    },
+    {
+      "code": "ESR",
+      "name": "Erythrocyte Sedimentation Rate",
+      "category": "Inflammation",
+      "canonical_unit": "mm/hr",
+      "ref_low": 0.0,
+      "ref_high": 20.0,
+      "aliases": [
+        "esr", "erythrocyte sedimentation rate", "esr (westergren)",
+        "esr 1st hour"
+      ],
+      "description": "Non-specific marker of systemic inflammation in the body."
+    },
+    {
+      "code": "BILI_TOTAL",
+      "name": "Total Bilirubin",
+      "category": "Liver Function",
+      "canonical_unit": "mg/dL",
+      "ref_low": 0.2,
+      "ref_high": 1.2,
+      "aliases": [
+        "total bilirubin", "bilirubin total", "serum bilirubin total", "s. bilirubin total"
+      ],
+      "description": "Waste product of hemoglobin breakdown cleared by the liver."
+    },
+    {
+      "code": "BILI_DIRECT",
+      "name": "Direct (Conjugated) Bilirubin",
+      "category": "Liver Function",
+      "canonical_unit": "mg/dL",
+      "ref_low": 0.0,
+      "ref_high": 0.3,
+      "aliases": [
+        "direct bilirubin", "conjugated bilirubin", "bilirubin direct", "s. bilirubin direct"
+      ],
+      "description": "Conjugated bilirubin processed by liver hepatocytes."
+    },
+    {
+      "code": "BILI_INDIRECT",
+      "name": "Indirect (Unconjugated) Bilirubin",
+      "category": "Liver Function",
+      "canonical_unit": "mg/dL",
+      "ref_low": 0.2,
+      "ref_high": 0.8,
+      "aliases": [
+        "indirect bilirubin", "unconjugated bilirubin", "bilirubin indirect"
+      ],
+      "description": "Unconjugated bilirubin circulating bound to albumin."
+    },
+    {
+      "code": "SGOT_AST",
+      "name": "SGOT / AST (Aspartate Aminotransferase)",
+      "category": "Liver Function",
+      "canonical_unit": "U/L",
+      "ref_low": 10.0,
+      "ref_high": 40.0,
+      "aliases": [
+        "sgot", "ast", "sgot / ast", "aspartate aminotransferase", "serum sgot", "ast (sgot)"
+      ],
+      "description": "Enzyme found in liver, heart, and muscle tissue."
+    },
+    {
+      "code": "SGPT_ALT",
+      "name": "SGPT / ALT (Alanine Aminotransferase)",
+      "category": "Liver Function",
+      "canonical_unit": "U/L",
+      "ref_low": 7.0,
+      "ref_high": 45.0,
+      "aliases": [
+        "sgpt", "alt", "sgpt / alt", "alanine aminotransferase", "serum sgpt", "alt (sgpt)"
+      ],
+      "description": "Enzyme primarily concentrated in liver hepatocytes; sensitive liver injury marker."
+    },
+    {
+      "code": "ALP",
+      "name": "Alkaline Phosphatase",
+      "category": "Liver Function",
+      "canonical_unit": "U/L",
+      "ref_low": 30.0,
+      "ref_high": 120.0,
+      "aliases": [
+        "alkaline phosphatase", "alp", "serum alkaline phosphatase", "s. alp"
+      ],
+      "description": "Enzyme associated with bile ducts, liver, and bone metabolism."
+    },
+    {
+      "code": "GGT",
+      "name": "Gamma-Glutamyl Transferase (GGT)",
+      "category": "Liver Function",
+      "canonical_unit": "U/L",
+      "ref_low": 9.0,
+      "ref_high": 48.0,
+      "aliases": [
+        "ggt", "gamma gt", "gamma glutamyl transferase", "ggtp"
+      ],
+      "description": "Sensitive biliary and hepatic enzyme, often elevated in alcohol consumption or cholestasis."
+    },
+    {
+      "code": "PROTEIN_TOTAL",
+      "name": "Total Serum Protein",
+      "category": "Liver Function",
+      "canonical_unit": "g/dL",
+      "ref_low": 6.0,
+      "ref_high": 8.3,
+      "aliases": [
+        "total protein", "serum total protein", "protein total", "s. protein"
+      ],
+      "description": "Total amount of albumin and globulins in blood plasma."
+    },
+    {
+      "code": "ALBUMIN",
+      "name": "Serum Albumin",
+      "category": "Liver Function",
+      "canonical_unit": "g/dL",
+      "ref_low": 3.5,
+      "ref_high": 5.0,
+      "aliases": [
+        "albumin", "serum albumin", "s. albumin"
+      ],
+      "description": "Major liver-synthesized plasma protein maintaining oncotic pressure."
+    },
+    {
+      "code": "GLOBULIN",
+      "name": "Serum Globulin",
+      "category": "Liver Function",
+      "canonical_unit": "g/dL",
+      "ref_low": 2.0,
+      "ref_high": 3.5,
+      "aliases": [
+        "globulin", "serum globulin", "s. globulin"
+      ],
+      "description": "Group of proteins including antibodies and transport carriers."
+    },
+    {
+      "code": "AG_RATIO",
+      "name": "Albumin / Globulin (A/G) Ratio",
+      "category": "Liver Function",
+      "canonical_unit": "ratio",
+      "ref_low": 1.1,
+      "ref_high": 2.2,
+      "aliases": [
+        "a/g ratio", "albumin globulin ratio", "ag ratio", "a : g ratio"
+      ],
+      "description": "Ratio of albumin to globulin in serum."
+    },
+    {
+      "code": "CREATININE",
+      "name": "Serum Creatinine",
+      "category": "Kidney Function",
+      "canonical_unit": "mg/dL",
+      "ref_low": 0.6,
+      "ref_high": 1.2,
+      "aliases": [
+        "creatinine", "serum creatinine", "s. creatinine", "creatinine - serum"
+      ],
+      "description": "Breakdown product of muscle creatine phosphate cleared by renal filtration."
+    },
+    {
+      "code": "BUN",
+      "name": "Blood Urea Nitrogen (BUN)",
+      "category": "Kidney Function",
+      "canonical_unit": "mg/dL",
+      "ref_low": 7.0,
+      "ref_high": 20.0,
+      "aliases": [
+        "bun", "blood urea nitrogen", "urea nitrogen"
+      ],
+      "description": "Measures nitrogen in blood derived from urea."
+    },
+    {
+      "code": "UREA",
+      "name": "Serum Urea",
+      "category": "Kidney Function",
+      "canonical_unit": "mg/dL",
+      "ref_low": 15.0,
+      "ref_high": 40.0,
+      "aliases": [
+        "urea", "serum urea", "blood urea", "s. urea"
+      ],
+      "description": "Nitrogenous byproduct of protein metabolism excreted in urine."
+    },
+    {
+      "code": "URIC_ACID",
+      "name": "Serum Uric Acid",
+      "category": "Kidney Function",
+      "canonical_unit": "mg/dL",
+      "ref_low": 3.5,
+      "ref_high": 7.2,
+      "aliases": [
+        "uric acid", "serum uric acid", "s. uric acid"
+      ],
+      "description": "End product of purine nucleotide degradation; elevated levels associate with gout."
+    },
+    {
+      "code": "EGFR",
+      "name": "Estimated GFR (eGFR)",
+      "category": "Kidney Function",
+      "canonical_unit": "mL/min/1.73m²",
+      "ref_low": 90.0,
+      "ref_high": 120.0,
+      "aliases": [
+        "egfr", "estimated gfr", "glomerular filtration rate", "gfr"
+      ],
+      "description": "Calculated estimate of glomerular filtration rate assessing kidney function."
+    },
+    {
+      "code": "SODIUM",
+      "name": "Serum Sodium (Na+)",
+      "category": "Electrolytes",
+      "canonical_unit": "mEq/L",
+      "ref_low": 135.0,
+      "ref_high": 145.0,
+      "aliases": [
+        "sodium", "serum sodium", "s. sodium", "na+", "na"
+      ],
+      "description": "Primary extracellular electrolyte regulating osmotic balance and fluid volume."
+    },
+    {
+      "code": "POTASSIUM",
+      "name": "Serum Potassium (K+)",
+      "category": "Electrolytes",
+      "canonical_unit": "mEq/L",
+      "ref_low": 3.5,
+      "ref_high": 5.1,
+      "aliases": [
+        "potassium", "serum potassium", "s. potassium", "k+", "k"
+      ],
+      "description": "Primary intracellular electrolyte critical for cardiac and neuromuscular function."
+    },
+    {
+      "code": "CHLORIDE",
+      "name": "Serum Chloride (Cl-)",
+      "category": "Electrolytes",
+      "canonical_unit": "mEq/L",
+      "ref_low": 96.0,
+      "ref_high": 106.0,
+      "aliases": [
+        "chloride", "serum chloride", "s. chloride", "cl-", "cl"
+      ],
+      "description": "Major extracellular anion maintaining electrical neutrality and acid-base balance."
+    },
+    {
+      "code": "CALCIUM",
+      "name": "Serum Calcium (Total)",
+      "category": "Minerals",
+      "canonical_unit": "mg/dL",
+      "ref_low": 8.5,
+      "ref_high": 10.5,
+      "aliases": [
+        "calcium", "serum calcium", "s. calcium", "total calcium"
+      ],
+      "description": "Essential mineral for bone integrity, muscle contraction, and coagulation."
+    },
+    {
+      "code": "PHOSPHORUS",
+      "name": "Serum Phosphorus / Phosphate",
+      "category": "Minerals",
+      "canonical_unit": "mg/dL",
+      "ref_low": 2.5,
+      "ref_high": 4.5,
+      "aliases": [
+        "phosphorus", "inorganic phosphorus", "serum phosphorus", "phosphate"
+      ],
+      "description": "Mineral functioning closely with calcium in bone mineralization."
+    },
+    {
+      "code": "VIT_D_25OH",
+      "name": "25-Hydroxy Vitamin D",
+      "category": "Vitamins",
+      "canonical_unit": "ng/mL",
+      "ref_low": 30.0,
+      "ref_high": 100.0,
+      "aliases": [
+        "vitamin d", "25-oh vitamin d", "vitamin d (25-oh)", "vit d",
+        "25-hydroxy vitamin d", "25 hydroxy cholecalciferol"
+      ],
+      "description": "Main circulating form of Vitamin D reflecting body stores."
+    },
+    {
+      "code": "VIT_B12",
+      "name": "Vitamin B12 (Cyanocobalamin)",
+      "category": "Vitamins",
+      "canonical_unit": "pg/mL",
+      "ref_low": 200.0,
+      "ref_high": 900.0,
+      "aliases": [
+        "vitamin b12", "vit b12", "b12", "cyanocobalamin", "serum vitamin b12"
+      ],
+      "description": "Essential vitamin for neurological function and red blood cell production."
+    },
+    {
+      "code": "IRON_SERUM",
+      "name": "Serum Iron",
+      "category": "Iron Studies",
+      "canonical_unit": "μg/dL",
+      "ref_low": 60.0,
+      "ref_high": 170.0,
+      "aliases": [
+        "iron", "serum iron", "s. iron"
+      ],
+      "description": "Amount of circulating iron bound to transferrin in blood."
+    },
+    {
+      "code": "FERRITIN",
+      "name": "Serum Ferritin",
+      "category": "Iron Studies",
+      "canonical_unit": "ng/mL",
+      "ref_low": 20.0,
+      "ref_high": 250.0,
+      "aliases": [
+        "ferritin", "serum ferritin", "s. ferritin"
+      ],
+      "description": "Intracellular protein reflecting total bodily iron stores."
+    },
+    {
+      "code": "TIBC",
+      "name": "Total Iron Binding Capacity",
+      "category": "Iron Studies",
+      "canonical_unit": "μg/dL",
+      "ref_low": 240.0,
+      "ref_high": 450.0,
+      "aliases": [
+        "tibc", "total iron binding capacity"
+      ],
+      "description": "Indirect measurement of transferrin availability to bind iron."
+    },
+    {
+      "code": "TRANSFERRIN_SAT",
+      "name": "Transferrin Saturation",
+      "category": "Iron Studies",
+      "canonical_unit": "%",
+      "ref_low": 20.0,
+      "ref_high": 50.0,
+      "aliases": [
+        "transferrin saturation", "iron saturation", "sat %", "% transferrin saturation"
+      ],
+      "description": "Percentage of transferrin iron-binding sites occupied by iron."
+    },
+    {
+      "code": "HS_CRP",
+      "name": "High Sensitivity C-Reactive Protein (hs-CRP)",
+      "category": "Inflammation & Cardiac",
+      "canonical_unit": "mg/L",
+      "ref_low": 0.0,
+      "ref_high": 1.0,
+      "aliases": [
+        "hs-crp", "hscrp", "high sensitivity crp", "cardiac crp"
+      ],
+      "description": "Sensitive marker for vascular inflammation and cardiovascular risk stratification."
+    },
+    {
+      "code": "CRP_TOTAL",
+      "name": "C-Reactive Protein (Quantitative)",
+      "category": "Inflammation",
+      "canonical_unit": "mg/L",
+      "ref_low": 0.0,
+      "ref_high": 6.0,
+      "aliases": [
+        "crp", "c reactive protein", "crp quantitative"
+      ],
+      "description": "Acute phase reactant synthesized by liver in response to infection or tissue injury."
+    },
+    {
+      "code": "D_DIMER",
+      "name": "D-Dimer",
+      "category": "Coagulation",
+      "canonical_unit": "ng/mL FEU",
+      "ref_low": 0.0,
+      "ref_high": 500.0,
+      "aliases": [
+        "d-dimer", "d dimer", "d-dimer quantitative"
+      ],
+      "description": "Fibrin degradation product elevated during active thrombosis or clot breakdown."
+    },
+    {
+      "code": "HOMOCYSTEINE",
+      "name": "Serum Homocysteine",
+      "category": "Cardiac & Metabolic",
+      "canonical_unit": "μmol/L",
+      "ref_low": 5.0,
+      "ref_high": 15.0,
+      "aliases": [
+        "homocysteine", "serum homocysteine", "s. homocysteine"
+      ],
+      "description": "Sulfur-containing amino acid linked to vascular injury when elevated."
+    },
+    {
+      "code": "PSA_TOTAL",
+      "name": "Total Prostate-Specific Antigen (PSA)",
+      "category": "Specialized",
+      "canonical_unit": "ng/mL",
+      "ref_low": 0.0,
+      "ref_high": 4.0,
+      "aliases": [
+        "psa", "total psa", "psa total", "prostate specific antigen"
+      ],
+      "description": "Glycoprotein produced by prostate epithelium; screening biomarker for prostate pathology."
+    }
+  ]
+}

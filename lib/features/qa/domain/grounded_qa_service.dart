@@ -1,0 +1,1142 @@
+import '../../../app/config/app_constants.dart';
+import '../../../core/ai/ai_engine_types.dart';
+import '../../../core/ai/local_llm_service.dart';
+import '../../../core/ai/safety_guardrail.dart';
+import '../../../core/database/app_database.dart';
+import '../../../core/database/models/chat_message_entry.dart';
+import '../../../core/database/models/observation_entry.dart';
+import '../../../core/normalizer/biomarker_dictionary.dart';
+import '../../trends/domain/trend_calculator.dart';
+import 'qa_tool_dispatcher.dart';
+
+class CitedFact {
+  final String statement;
+  final String observationId;
+  final String documentId;
+  final int pageNum;
+  final List<double> boundingBox;
+
+  CitedFact({
+    required this.statement,
+    required this.observationId,
+    required this.documentId,
+    required this.pageNum,
+    required this.boundingBox,
+  });
+
+  Map<String, dynamic> toMap() {
+    return {
+      'statement': statement,
+      'observation_id': observationId,
+      'document_id': documentId,
+      'page_num': pageNum,
+    };
+  }
+}
+
+class GroundedQaResponse {
+  final List<CitedFact> sourceFacts;
+  final BiomarkerTrendSummary? calculatedTrend;
+  final String educationalExplanation;
+  final String? uncertaintyNote;
+  final String safetyDisclaimer;
+  final bool isDeflected;
+  final AiInferenceEngine engineUsed;
+
+  GroundedQaResponse({
+    required this.sourceFacts,
+    this.calculatedTrend,
+    required this.educationalExplanation,
+    this.uncertaintyNote,
+    this.safetyDisclaimer = AppConstants.groundedQaDisclaimer,
+    this.isDeflected = false,
+    this.engineUsed = AiInferenceEngine.deterministicEngine,
+  });
+
+  List<String> get deterministicCalculations {
+    if (calculatedTrend == null) return [];
+    final t = calculatedTrend!;
+    final lines = <String>[];
+    if (t.deltaFromPrevious != null) {
+      final sign = t.deltaFromPrevious! >= 0 ? '+' : '';
+      lines.add(
+        '${t.canonicalCode}: $sign${t.deltaFromPrevious!.toStringAsFixed(1)} ${t.unit ?? ""} (${t.percentChangeFromPrevious?.toStringAsFixed(1) ?? "0"}%) from previous reading',
+      );
+    }
+    return lines;
+  }
+}
+
+/// Live streaming event emitted during real-time chat answer generation
+class GroundedQaStreamEvent {
+  final List<CitedFact> sourceFacts;
+  final BiomarkerTrendSummary? calculatedTrend;
+  final String textChunk;
+  final String accumulatedText;
+  final bool isDone;
+  final bool isDeflected;
+  final AiInferenceEngine engineUsed;
+
+  const GroundedQaStreamEvent({
+    required this.sourceFacts,
+    this.calculatedTrend,
+    required this.textChunk,
+    required this.accumulatedText,
+    required this.isDone,
+    this.isDeflected = false,
+    this.engineUsed = AiInferenceEngine.deterministicEngine,
+  });
+}
+
+/// Service executing grounded cited Q&A over local health records.
+/// Combines hybrid retrieval (FTS5 + relational), deterministic verification,
+/// and local LLM educational synthesis using LocalLlmService.
+class GroundedQaService {
+  final AppDatabase db;
+  final BiomarkerDictionary dictionary;
+  final LocalLlmService localLlmService;
+
+  GroundedQaService({
+    required this.db,
+    required this.dictionary,
+    LocalLlmService? localLlmService,
+  }) : localLlmService = localLlmService ?? LocalLlmService();
+
+  /// Executes Q&A on user query enforcing hybrid retrieval, citation verification, and safety filtering
+  Future<GroundedQaResponse> answerQuestion(
+    String query, {
+    List<ChatMessageEntry>? history,
+  }) async {
+    final engine = await localLlmService.resolveActiveEngine();
+
+    // Step 1: Greeting & Vault Overview Intent Handling
+    if (_isGreeting(query)) {
+      return GroundedQaResponse(
+        sourceFacts: [],
+        educationalExplanation: _buildGreetingResponse(),
+        engineUsed: engine,
+      );
+    }
+
+    if (_isVaultOverviewQuery(query)) {
+      final overview = _buildVaultOverviewResponse();
+      return GroundedQaResponse(
+        sourceFacts: overview.citations,
+        educationalExplanation: overview.text,
+        engineUsed: engine,
+      );
+    }
+
+    if (_isDoctorDiscussionQuery(query)) {
+      return GroundedQaResponse(
+        sourceFacts: [],
+        educationalExplanation: _buildDoctorDiscussionResponse(history),
+        engineUsed: engine,
+      );
+    }
+
+    // Step 1b: Safety Evaluation Guardrail on User Query (Strict Non-SaMD Boundary)
+    final safetyEval = SafetyGuardrail.evaluate(text: query, isUserQuery: true);
+    if (!safetyEval.isSafe) {
+      return GroundedQaResponse(
+        sourceFacts: [],
+        educationalExplanation: safetyEval.sanitizedText,
+        safetyDisclaimer: AppConstants.generalSafetyDisclaimer,
+        isDeflected: true,
+        engineUsed: engine,
+      );
+    }
+
+    // Conversational Intent: Worry, Danger & Interpretation inquiries ("Is this dangerous?")
+    if (_isWorryOrInterpretation(query)) {
+      final worryResp = _buildWorryResponse(query, history);
+      return GroundedQaResponse(
+        sourceFacts: worryResp.citations,
+        educationalExplanation: worryResp.text,
+        engineUsed: engine,
+      );
+    }
+
+    if (_isIdentityOrHelp(query)) {
+      return GroundedQaResponse(
+        sourceFacts: [],
+        educationalExplanation: _buildHelpResponse(),
+        engineUsed: engine,
+      );
+    }
+
+    if (_isGratitude(query)) {
+      return GroundedQaResponse(
+        sourceFacts: [],
+        educationalExplanation: _buildGratitudeResponse(),
+        engineUsed: engine,
+      );
+    }
+
+    // Conversational Intent: Elaboration / Follow-up ("Tell me more", "Explain this")
+    if (_isElaborationQuery(query) && history != null && history.isNotEmpty) {
+      final elabResp = _buildElaborationResponse(history);
+      if (elabResp != null) {
+        return GroundedQaResponse(
+          sourceFacts: elabResp.citations,
+          educationalExplanation: elabResp.text,
+          engineUsed: engine,
+        );
+      }
+    }
+
+    // Step 2: Deterministic Value Question Tool Calling (Layer A)
+    // For queries like "How has my sugar changed across my last 3 reports?", "Which results outside range?"
+    final toolDispatcher = QaToolDispatcher(db: db, dictionary: dictionary);
+    final toolResult = toolDispatcher.tryDispatch(query);
+    if (toolResult != null) {
+      if (toolResult.observations.isEmpty) {
+        final explanation = toolResult.educationalContext != null
+            ? '${toolResult.factualSummary}\n\n**Clinical Context:** ${toolResult.educationalContext}'
+            : toolResult.factualSummary;
+        return GroundedQaResponse(
+          sourceFacts: [],
+          educationalExplanation: explanation,
+          uncertaintyNote: 'You can import additional reports using the Add Document button on the Timeline.',
+          engineUsed: engine,
+        );
+      }
+
+      final factStatements = toolResult.citations.map((c) => c.statement).toList();
+      final trendStr = toolResult.trend != null
+          ? '${toolResult.trend!.canonicalCode}: ${toolResult.trend!.deltaFromPrevious != null && toolResult.trend!.deltaFromPrevious! >= 0 ? "+" : ""}${toolResult.trend!.deltaFromPrevious?.toStringAsFixed(1) ?? ""} ${toolResult.trend!.unit ?? ""} (${toolResult.trend!.percentChangeFromPrevious?.toStringAsFixed(1) ?? "0"}%) change'
+          : null;
+
+      String educationalText = '';
+      try {
+        final chunks = await localLlmService
+            .streamEducationalExplanation(
+              userQuery: query,
+              verifiedFacts: factStatements,
+              calculatedTrend: trendStr,
+              dictionaryDescription: toolResult.educationalContext,
+            )
+            .toList();
+        educationalText = chunks.join().trim();
+      } catch (_) {
+        educationalText = toolResult.factualSummary;
+      }
+
+      if (educationalText.isEmpty) {
+        educationalText = toolResult.factualSummary;
+      }
+
+      return GroundedQaResponse(
+        sourceFacts: toolResult.citations,
+        calculatedTrend: toolResult.trend,
+        educationalExplanation: educationalText,
+        engineUsed: engine,
+      );
+    }
+
+    // Step 3: Hybrid Retrieval - Determine targeted canonical code from query
+    final canonicalCode = dictionary.matchCanonicalCode(query);
+
+    List<ObservationEntry> matchingObservations = [];
+    if (canonicalCode != null) {
+      matchingObservations = db.getObservationsByCanonicalCode(canonicalCode);
+    } else {
+      // Step 2b: Lexical & FTS5 Retrieval
+      final ftsMatches = db.searchOcrFts(query);
+      final ftsDocIds = ftsMatches.map((m) => m['doc_id'] as String).toSet();
+
+      // General keyword & token search over all observations in vault
+      final allDocs = db.getAllDocuments();
+      final allObs = allDocs.expand((d) => db.getObservationsForDocument(d.id)).toList();
+      final qLower = query.toLowerCase();
+      final qWords = qLower.split(RegExp(r'\s+')).where((w) => w.length >= 3).toList();
+
+      for (final obs in allObs) {
+        final rawLower = obs.rawTestName.toLowerCase();
+        final codeLower = obs.canonicalCode.toLowerCase();
+        final isFtsHit = ftsDocIds.contains(obs.docId);
+
+        if (isFtsHit ||
+            qLower.contains(rawLower) ||
+            qLower.contains(codeLower) ||
+            rawLower.split(RegExp(r'\s+')).any((rw) => rw.length >= 4 && qLower.contains(rw)) ||
+            qWords.any((qw) => rawLower.contains(qw) || codeLower.contains(qw))) {
+          if (!matchingObservations.any((existing) => existing.id == obs.id)) {
+            matchingObservations.add(obs);
+          }
+        }
+      }
+    }
+
+    if (matchingObservations.isEmpty) {
+      // Check medications
+      final meds = db.getAllMedications();
+      final matchingMeds = meds
+          .where(
+            (m) =>
+                query.toLowerCase().contains(m.drugNameRaw.toLowerCase()) ||
+                (m.genericName != null &&
+                    query.toLowerCase().contains(m.genericName!.toLowerCase())),
+          )
+          .toList();
+
+      if (matchingMeds.isNotEmpty) {
+        final facts = matchingMeds.map((m) {
+          final doc = db.getDocumentById(m.docId);
+          final provider = doc?.providerName ?? 'Prescription';
+          return CitedFact(
+            statement:
+                '${m.drugNameRaw} (${m.dosage ?? ""}, ${m.frequency ?? ""}) from $provider',
+            observationId: m.id,
+            documentId: m.docId,
+            pageNum: m.pageNum,
+            boundingBox: m.boundingBox,
+          );
+        }).toList();
+
+        return GroundedQaResponse(
+          sourceFacts: facts,
+          educationalExplanation:
+              'Found ${facts.length} medication record(s) matching your inquiry.',
+          engineUsed: engine,
+        );
+      }
+
+      // Check if query asks about a known biomarker from dictionary even if not yet in vault
+      final matchedCode = dictionary.matchCanonicalCode(query);
+      if (matchedCode != null) {
+        final def = dictionary.getDefinition(matchedCode);
+        if (def != null) {
+          final refRange = def.refLow != null && def.refHigh != null
+              ? ' [Standard Ref: ${def.refLow} - ${def.refHigh} ${def.canonicalUnit}]'
+              : '';
+          return GroundedQaResponse(
+            sourceFacts: [],
+            educationalExplanation:
+                '**${def.name}**$refRange\n\n${def.description}\n\n'
+                'No medical records matching "$query" were found in your encrypted vault. You can import additional records anytime from the Timeline tab.',
+            uncertaintyNote: 'You can import additional reports using the Add Document button on the Timeline.',
+            engineUsed: engine,
+          );
+        }
+      }
+
+      // Check if the query is a natural conversational question vs an explicit test name search
+      final qLower = query.toLowerCase().trim();
+      final isConversationalSentence = qLower.split(RegExp(r'\s+')).length >= 3 ||
+          qLower.startsWith('why') ||
+          qLower.startsWith('how') ||
+          qLower.startsWith('what') ||
+          qLower.startsWith('is') ||
+          qLower.startsWith('can') ||
+          qLower.startsWith('does') ||
+          qLower.startsWith('will') ||
+          qLower.startsWith('tell me');
+
+      if (isConversationalSentence) {
+        return GroundedQaResponse(
+          sourceFacts: [],
+          educationalExplanation:
+              'I searched your encrypted health records, but didn\'t find any observations matching your question.\n\n'
+              'If you are inquiring about a specific test, try mentioning the biomarker directly (such as *blood sugar*, *HbA1c*, *cholesterol*, or *TSH*). '
+              'You can also ask *"What can you do?"* to see example questions.',
+          uncertaintyNote: 'You can import additional reports using the Add Document button on the Timeline.',
+          engineUsed: engine,
+        );
+      }
+
+      return GroundedQaResponse(
+        sourceFacts: [],
+        educationalExplanation:
+            'No medical records matching "$query" were found in your encrypted vault.',
+        uncertaintyNote: 'You can import additional reports using the Add Document button on the Timeline.',
+        engineUsed: engine,
+      );
+    }
+
+    // Step 3: Verified Citation Extraction
+    final verifiedFacts = <CitedFact>[];
+    for (final obs in matchingObservations) {
+      final doc = db.getDocumentById(obs.docId);
+      if (doc != null) {
+        final provider = doc.providerName != null
+            ? ' (${doc.providerName})'
+            : '';
+        final dateStr = DateTime.fromMillisecondsSinceEpoch(obs.observedAt)
+            .toString()
+            .split(' ')[0];
+        final statement =
+            '${obs.rawTestName} was ${obs.valueText} ${obs.unit ?? ""} on $dateStr$provider';
+
+        verifiedFacts.add(
+          CitedFact(
+            statement: statement,
+            observationId: obs.id,
+            documentId: obs.docId,
+            pageNum: obs.pageNum,
+            boundingBox: obs.boundingBox,
+          ),
+        );
+      }
+    }
+
+    // Step 4: Calculate Trend if >= 2 entries
+    BiomarkerTrendSummary? trendSummary;
+    if (matchingObservations.length >= 2) {
+      final trends = TrendCalculator.computeTrends(
+        matchingObservations,
+        minCount: 2,
+      );
+      if (trends.isNotEmpty) {
+        trendSummary = trends.first;
+      }
+    }
+
+    // Step 5: Educational Context & Local AI Synthesis
+    final def = canonicalCode != null
+        ? dictionary.getDefinition(canonicalCode)
+        : null;
+    final dictDesc = def != null && def.description.isNotEmpty
+        ? '${def.name}: ${def.description}'
+        : null;
+
+    final factStatements = verifiedFacts.map((f) => f.statement).toList();
+    final trendStr = trendSummary != null
+        ? '${trendSummary.canonicalCode}: ${trendSummary.deltaFromPrevious != null && trendSummary.deltaFromPrevious! >= 0 ? "+" : ""}${trendSummary.deltaFromPrevious?.toStringAsFixed(1) ?? ""} ${trendSummary.unit ?? ""} (${trendSummary.percentChangeFromPrevious?.toStringAsFixed(1) ?? "0"}%) change'
+        : null;
+
+    String educationalText = '';
+    try {
+      final chunks = await localLlmService
+          .streamEducationalExplanation(
+            userQuery: query,
+            verifiedFacts: factStatements,
+            calculatedTrend: trendStr,
+            dictionaryDescription: dictDesc,
+          )
+          .toList();
+      educationalText = chunks.join().trim();
+    } catch (_) {
+      educationalText = dictDesc ?? 'Observational data extracted from your uploaded laboratory reports.';
+    }
+
+    if (educationalText.isEmpty) {
+      educationalText = dictDesc ?? 'Observational data extracted from your uploaded laboratory reports.';
+    }
+
+    return GroundedQaResponse(
+      sourceFacts: verifiedFacts,
+      calculatedTrend: trendSummary,
+      educationalExplanation: educationalText,
+      engineUsed: engine,
+    );
+  }
+
+  /// Streams real-time token-by-token question response containing structured citations,
+  /// calculated trends, and narrative explanation.
+  Stream<GroundedQaStreamEvent> streamQuestionResponse(
+    String query, {
+    List<ChatMessageEntry>? history,
+  }) async* {
+    final engine = await localLlmService.resolveActiveEngine();
+
+    // Step 1: Greeting & Conversational Intents
+    if (_isGreeting(query)) {
+      yield* _streamStaticText(
+        text: _buildGreetingResponse(),
+        engine: engine,
+      );
+      return;
+    }
+
+    if (_isVaultOverviewQuery(query)) {
+      final overview = _buildVaultOverviewResponse();
+      yield* _streamStaticText(
+        text: overview.text,
+        citations: overview.citations,
+        engine: engine,
+      );
+      return;
+    }
+
+    if (_isDoctorDiscussionQuery(query)) {
+      yield* _streamStaticText(
+        text: _buildDoctorDiscussionResponse(history),
+        engine: engine,
+      );
+      return;
+    }
+
+    // Step 1b: Safety Evaluation Guardrail
+    final safetyEval = SafetyGuardrail.evaluate(text: query, isUserQuery: true);
+    if (!safetyEval.isSafe) {
+      yield* _streamStaticText(
+        text: safetyEval.sanitizedText,
+        isDeflected: true,
+        engine: engine,
+      );
+      return;
+    }
+
+    if (_isWorryOrInterpretation(query)) {
+      final worryResp = _buildWorryResponse(query, history);
+      yield* _streamStaticText(
+        text: worryResp.text,
+        citations: worryResp.citations,
+        engine: engine,
+      );
+      return;
+    }
+
+    if (_isIdentityOrHelp(query)) {
+      yield* _streamStaticText(
+        text: _buildHelpResponse(),
+        engine: engine,
+      );
+      return;
+    }
+
+    if (_isGratitude(query)) {
+      yield* _streamStaticText(
+        text: _buildGratitudeResponse(),
+        engine: engine,
+      );
+      return;
+    }
+
+    if (_isElaborationQuery(query) && history != null && history.isNotEmpty) {
+      final elabResp = _buildElaborationResponse(history);
+      if (elabResp != null) {
+        yield* _streamStaticText(
+          text: elabResp.text,
+          citations: elabResp.citations,
+          engine: engine,
+        );
+        return;
+      }
+    }
+
+    // Step 2: Deterministic Value Question Tool Calling
+    final toolDispatcher = QaToolDispatcher(db: db, dictionary: dictionary);
+    final toolResult = toolDispatcher.tryDispatch(query);
+    if (toolResult != null) {
+      if (toolResult.observations.isEmpty) {
+        final explanation = toolResult.educationalContext != null
+            ? '${toolResult.factualSummary}\n\n**Clinical Context:** ${toolResult.educationalContext}'
+            : toolResult.factualSummary;
+        yield* _streamStaticText(
+          text: explanation,
+          engine: engine,
+        );
+        return;
+      }
+
+      final factStatements = toolResult.citations.map((c) => c.statement).toList();
+      final trendStr = toolResult.trend != null
+          ? '${toolResult.trend!.canonicalCode}: ${toolResult.trend!.deltaFromPrevious != null && toolResult.trend!.deltaFromPrevious! >= 0 ? "+" : ""}${toolResult.trend!.deltaFromPrevious?.toStringAsFixed(1) ?? ""} ${toolResult.trend!.unit ?? ""} (${toolResult.trend!.percentChangeFromPrevious?.toStringAsFixed(1) ?? "0"}%) change'
+          : null;
+
+      // Yield initial event with citations and trend immediately
+      yield GroundedQaStreamEvent(
+        sourceFacts: toolResult.citations,
+        calculatedTrend: toolResult.trend,
+        textChunk: '',
+        accumulatedText: '',
+        isDone: false,
+        engineUsed: engine,
+      );
+
+      final buffer = StringBuffer();
+      try {
+        await for (final token in localLlmService.streamEducationalExplanation(
+          userQuery: query,
+          verifiedFacts: factStatements,
+          calculatedTrend: trendStr,
+          dictionaryDescription: toolResult.educationalContext,
+        )) {
+          buffer.write(token);
+          yield GroundedQaStreamEvent(
+            sourceFacts: toolResult.citations,
+            calculatedTrend: toolResult.trend,
+            textChunk: token,
+            accumulatedText: buffer.toString(),
+            isDone: false,
+            engineUsed: engine,
+          );
+        }
+      } catch (_) {
+        if (buffer.isEmpty) {
+          buffer.write(toolResult.factualSummary);
+        }
+      }
+
+      if (buffer.isEmpty) {
+        buffer.write(toolResult.factualSummary);
+      }
+
+      yield GroundedQaStreamEvent(
+        sourceFacts: toolResult.citations,
+        calculatedTrend: toolResult.trend,
+        textChunk: '',
+        accumulatedText: buffer.toString().trim(),
+        isDone: true,
+        engineUsed: engine,
+      );
+      return;
+    }
+
+    // Step 3: Hybrid Retrieval
+    final canonicalCode = dictionary.matchCanonicalCode(query);
+    List<ObservationEntry> matchingObservations = [];
+    if (canonicalCode != null) {
+      matchingObservations = db.getObservationsByCanonicalCode(canonicalCode);
+    } else {
+      final ftsMatches = db.searchOcrFts(query);
+      final ftsDocIds = ftsMatches.map((m) => m['doc_id'] as String).toSet();
+      final allDocs = db.getAllDocuments();
+      final allObs = allDocs.expand((d) => db.getObservationsForDocument(d.id)).toList();
+      final qLower = query.toLowerCase();
+      final qWords = qLower.split(RegExp(r'\s+')).where((w) => w.length >= 3).toList();
+
+      for (final obs in allObs) {
+        final rawLower = obs.rawTestName.toLowerCase();
+        final codeLower = obs.canonicalCode.toLowerCase();
+        final isFtsHit = ftsDocIds.contains(obs.docId);
+
+        if (isFtsHit ||
+            qLower.contains(rawLower) ||
+            qLower.contains(codeLower) ||
+            rawLower.split(RegExp(r'\s+')).any((rw) => rw.length >= 4 && qLower.contains(rw)) ||
+            qWords.any((qw) => rawLower.contains(qw) || codeLower.contains(qw))) {
+          if (!matchingObservations.any((existing) => existing.id == obs.id)) {
+            matchingObservations.add(obs);
+          }
+        }
+      }
+    }
+
+    if (matchingObservations.isEmpty) {
+      // Check medications
+      final meds = db.getAllMedications();
+      final matchingMeds = meds
+          .where(
+            (m) =>
+                query.toLowerCase().contains(m.drugNameRaw.toLowerCase()) ||
+                (m.genericName != null &&
+                    query.toLowerCase().contains(m.genericName!.toLowerCase())),
+          )
+          .toList();
+
+      if (matchingMeds.isNotEmpty) {
+        final facts = matchingMeds.map((m) {
+          final doc = db.getDocumentById(m.docId);
+          final provider = doc?.providerName ?? 'Prescription';
+          return CitedFact(
+            statement:
+                '${m.drugNameRaw} (${m.dosage ?? ""}, ${m.frequency ?? ""}) from $provider',
+            observationId: m.id,
+            documentId: m.docId,
+            pageNum: m.pageNum,
+            boundingBox: m.boundingBox,
+          );
+        }).toList();
+
+        yield* _streamStaticText(
+          text: 'Found ${facts.length} medication record(s) matching your inquiry.',
+          citations: facts,
+          engine: engine,
+        );
+        return;
+      }
+
+      // Biomarker definition in dictionary
+      final matchedCode = dictionary.matchCanonicalCode(query);
+      if (matchedCode != null) {
+        final def = dictionary.getDefinition(matchedCode);
+        if (def != null) {
+          final refRange = def.refLow != null && def.refHigh != null
+              ? ' [Standard Ref: ${def.refLow} - ${def.refHigh} ${def.canonicalUnit}]'
+              : '';
+          yield* _streamStaticText(
+            text: '**${def.name}**$refRange\n\n${def.description}\n\n'
+                'No medical records matching "$query" were found in your encrypted vault. You can import additional records anytime from the Timeline tab.',
+            engine: engine,
+          );
+          return;
+        }
+      }
+
+      final qLower = query.toLowerCase().trim();
+      final isConversationalSentence = qLower.split(RegExp(r'\s+')).length >= 3 ||
+          qLower.startsWith('why') ||
+          qLower.startsWith('how') ||
+          qLower.startsWith('what') ||
+          qLower.startsWith('is') ||
+          qLower.startsWith('can') ||
+          qLower.startsWith('does') ||
+          qLower.startsWith('will') ||
+          qLower.startsWith('tell me');
+
+      if (isConversationalSentence) {
+        yield* _streamStaticText(
+          text: 'I searched your encrypted health records, but didn\'t find any observations matching your question.\n\n'
+              'If you are inquiring about a specific test, try mentioning the biomarker directly (such as *blood sugar*, *HbA1c*, *cholesterol*, or *TSH*). '
+              'You can also ask *"What can you do?"* to see example questions.',
+          engine: engine,
+        );
+        return;
+      }
+
+      yield* _streamStaticText(
+        text: 'No medical records matching "$query" were found in your encrypted vault.',
+        engine: engine,
+      );
+      return;
+    }
+
+    // Step 4: Citations & Trend Calculation
+    final verifiedFacts = <CitedFact>[];
+    for (final obs in matchingObservations) {
+      final doc = db.getDocumentById(obs.docId);
+      if (doc != null) {
+        final provider = doc.providerName != null ? ' (${doc.providerName})' : '';
+        final dateStr = DateTime.fromMillisecondsSinceEpoch(obs.observedAt)
+            .toString()
+            .split(' ')[0];
+        final statement =
+            '${obs.rawTestName} was ${obs.valueText} ${obs.unit ?? ""} on $dateStr$provider';
+
+        verifiedFacts.add(
+          CitedFact(
+            statement: statement,
+            observationId: obs.id,
+            documentId: obs.docId,
+            pageNum: obs.pageNum,
+            boundingBox: obs.boundingBox,
+          ),
+        );
+      }
+    }
+
+    BiomarkerTrendSummary? trendSummary;
+    if (matchingObservations.length >= 2) {
+      final trends = TrendCalculator.computeTrends(
+        matchingObservations,
+        minCount: 2,
+      );
+      if (trends.isNotEmpty) {
+        trendSummary = trends.first;
+      }
+    }
+
+    // Step 5: Educational Context & Local AI Synthesis
+    final def = canonicalCode != null ? dictionary.getDefinition(canonicalCode) : null;
+    final dictDesc = def != null && def.description.isNotEmpty ? '${def.name}: ${def.description}' : null;
+    final factStatements = verifiedFacts.map((f) => f.statement).toList();
+    final trendStr = trendSummary != null
+        ? '${trendSummary.canonicalCode}: ${trendSummary.deltaFromPrevious != null && trendSummary.deltaFromPrevious! >= 0 ? "+" : ""}${trendSummary.deltaFromPrevious?.toStringAsFixed(1) ?? ""} ${trendSummary.unit ?? ""} (${trendSummary.percentChangeFromPrevious?.toStringAsFixed(1) ?? "0"}%) change'
+        : null;
+
+    // Yield initial event with citations and trend
+    yield GroundedQaStreamEvent(
+      sourceFacts: verifiedFacts,
+      calculatedTrend: trendSummary,
+      textChunk: '',
+      accumulatedText: '',
+      isDone: false,
+      engineUsed: engine,
+    );
+
+    final buffer = StringBuffer();
+    try {
+      await for (final token in localLlmService.streamEducationalExplanation(
+        userQuery: query,
+        verifiedFacts: factStatements,
+        calculatedTrend: trendStr,
+        dictionaryDescription: dictDesc,
+      )) {
+        buffer.write(token);
+        yield GroundedQaStreamEvent(
+          sourceFacts: verifiedFacts,
+          calculatedTrend: trendSummary,
+          textChunk: token,
+          accumulatedText: buffer.toString(),
+          isDone: false,
+          engineUsed: engine,
+        );
+      }
+    } catch (_) {
+      if (buffer.isEmpty) {
+        buffer.write(dictDesc ?? 'Observational data extracted from your uploaded laboratory reports.');
+      }
+    }
+
+    if (buffer.isEmpty) {
+      buffer.write(dictDesc ?? 'Observational data extracted from your uploaded laboratory reports.');
+    }
+
+    yield GroundedQaStreamEvent(
+      sourceFacts: verifiedFacts,
+      calculatedTrend: trendSummary,
+      textChunk: '',
+      accumulatedText: buffer.toString().trim(),
+      isDone: true,
+      engineUsed: engine,
+    );
+  }
+
+  Stream<GroundedQaStreamEvent> _streamStaticText({
+    required String text,
+    List<CitedFact> citations = const [],
+    BiomarkerTrendSummary? trend,
+    bool isDeflected = false,
+    required AiInferenceEngine engine,
+  }) async* {
+    final words = text.split(' ');
+    final buffer = StringBuffer();
+    for (int i = 0; i < words.length; i += 2) {
+      final chunk = words.skip(i).take(2).join(' ') + (i + 2 < words.length ? ' ' : '');
+      buffer.write(chunk);
+      yield GroundedQaStreamEvent(
+        sourceFacts: citations,
+        calculatedTrend: trend,
+        textChunk: chunk,
+        accumulatedText: buffer.toString(),
+        isDone: false,
+        isDeflected: isDeflected,
+        engineUsed: engine,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 14));
+    }
+    yield GroundedQaStreamEvent(
+      sourceFacts: citations,
+      calculatedTrend: trend,
+      textChunk: '',
+      accumulatedText: text,
+      isDone: true,
+      isDeflected: isDeflected,
+      engineUsed: engine,
+    );
+  }
+
+  /// Streams token-by-token explanation for live generative UI chat responses
+  Stream<String> streamAnswer(String query) async* {
+    final response = await answerQuestion(query);
+    final text = response.educationalExplanation;
+    final words = text.split(' ');
+    for (int i = 0; i < words.length; i += 2) {
+      final chunk = words.skip(i).take(2).join(' ');
+      yield i + 2 < words.length ? '$chunk ' : chunk;
+      await Future<void>.delayed(const Duration(milliseconds: 15));
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Conversational Intent Helpers
+  // ---------------------------------------------------------------------------
+
+  bool _isGreeting(String query) {
+    final q = query.trim().toLowerCase().replaceAll(RegExp(r'[^\w\s]'), '');
+    final words = q.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    if (words.isEmpty) return false;
+
+    const singleGreetings = {
+      'hi', 'hello', 'hey', 'hiya', 'hola', 'namaste', 'greetings', 'yo', 'sup',
+    };
+    if (words.length == 1 && singleGreetings.contains(words.first)) return true;
+
+    const phraseGreetings = [
+      'good morning',
+      'good afternoon',
+      'good evening',
+      'good day',
+      'how are you',
+      'how are you doing',
+      'how are u',
+      'hows it going',
+      'whats up',
+      'nice to meet you',
+    ];
+    for (final phrase in phraseGreetings) {
+      if (q == phrase || q.startsWith('$phrase ') || q.endsWith(' $phrase')) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  String _buildGreetingResponse() {
+    return 'Hello! I am **Swaiva**, your private on-device health companion.\n\n'
+        'I can help you review your lab reports, track biomarker trends across time, '
+        'highlight out-of-range results, or prepare for your upcoming doctor visit.\n\n'
+        'What would you like to check today?';
+  }
+
+  bool _isIdentityOrHelp(String query) {
+    final q = query.trim().toLowerCase().replaceAll(RegExp(r'[^\w\s]'), '');
+    const patterns = [
+      'who are you',
+      'what are you',
+      'what can you do',
+      'help',
+      'what is swaiva',
+      'tell me about yourself',
+      'how does this work',
+      'how do you work',
+      'how to use',
+      'what should i ask',
+      'what can i ask',
+      'what are your capabilities',
+      'features',
+    ];
+    return patterns.any((p) => q == p || q.contains(p));
+  }
+
+  String _buildHelpResponse() {
+    return 'I am **Swaiva**, your offline personal health companion. Everything is processed privately and encrypted on your phone.\n\n'
+        'Here are sample questions you can ask me:\n'
+        '• **Biomarker Trends**: *"How has my sugar changed across my last 3 reports?"*\n'
+        '• **Out-of-Range Results**: *"Which results were outside the reference range?"*\n'
+        '• **Medications**: *"When did I start atorvastatin?"*\n'
+        '• **Doctor Visit Prep**: *"Prepare me for my next visit"*\n\n'
+        'How can I help you today?';
+  }
+
+  bool _isGratitude(String query) {
+    final q = query.trim().toLowerCase().replaceAll(RegExp(r'[^\w\s]'), '');
+    const singleGratitude = {
+      'thanks', 'thank you', 'thx', 'ty', 'cool', 'ok', 'okay', 'great',
+      'awesome', 'got it', 'understood', 'perfect', 'bye', 'goodbye',
+    };
+    if (singleGratitude.contains(q)) return true;
+
+    const phrases = [
+      'thank you so much',
+      'thanks a lot',
+      'many thanks',
+      'appreciate it',
+      'thank you very much',
+    ];
+    return phrases.any((p) => q == p || q.contains(p));
+  }
+
+  String _buildGratitudeResponse() {
+    return 'You are very welcome! Let me know if you would like to explore any other lab results, trends, or doctor visit notes.';
+  }
+
+  bool _isVaultOverviewQuery(String query) {
+    final q = query.trim().toLowerCase().replaceAll(RegExp(r'[^\w\s]'), '');
+    const patterns = [
+      'what reports do i have',
+      'what documents do i have',
+      'what reports are in my vault',
+      'show my reports',
+      'list my reports',
+      'show my records',
+      'list my records',
+      'what is in my vault',
+      'how many reports do i have',
+      'do i have any reports',
+      'show my files',
+    ];
+    return patterns.any((p) => q == p || q.contains(p));
+  }
+
+  ({List<CitedFact> citations, String text}) _buildVaultOverviewResponse() {
+    final docs = db.getAllDocuments();
+    if (docs.isEmpty) {
+      return (
+        citations: <CitedFact>[],
+        text: 'Your encrypted health vault is currently empty.\n\n'
+            'You can add your lab reports, prescriptions, or discharge summaries using the **Add Document** button on the **Timeline** tab.',
+      );
+    }
+
+    final citations = <CitedFact>[];
+    final lines = <String>[];
+    for (final doc in docs) {
+      final dateStr = doc.reportDate != null
+          ? DateTime.fromMillisecondsSinceEpoch(doc.reportDate!).toString().split(' ')[0]
+          : 'Undated';
+      final provider = doc.providerName != null ? ' (${doc.providerName})' : '';
+      final line = '• **${doc.title}** on $dateStr$provider';
+      lines.add(line);
+      citations.add(
+        CitedFact(
+          statement: '${doc.title} ($dateStr$provider)',
+          observationId: doc.id,
+          documentId: doc.id,
+          pageNum: 1,
+          boundingBox: const [],
+        ),
+      );
+    }
+
+    final text = 'Here are the documents currently stored in your encrypted vault:\n\n'
+        '${lines.join("\n")}\n\n'
+        'You can ask me questions about any of the tests or values printed in these reports.';
+    return (citations: citations, text: text);
+  }
+
+  bool _isWorryOrInterpretation(String query) {
+    final q = query.trim().toLowerCase().replaceAll(RegExp(r'[^\w\s]'), '');
+    const patterns = [
+      'dangerous',
+      'is this bad',
+      'is it bad',
+      'is that bad',
+      'worry',
+      'worried',
+      'concerned',
+      'concerning',
+      'is this normal',
+      'is that normal',
+      'is it normal',
+      'is this serious',
+      'is it serious',
+      'is that serious',
+      'is this okay',
+      'is that ok',
+      'is this safe',
+      'what does this mean',
+      'what does that mean',
+      'what does it mean',
+      'what should i do',
+      'why is it high',
+      'why is this high',
+      'why is it low',
+      'why is this low',
+    ];
+    return patterns.any((p) => q.contains(p));
+  }
+
+  ({List<CitedFact> citations, String text}) _buildWorryResponse(
+    String query,
+    List<ChatMessageEntry>? history,
+  ) {
+    CitedFact? recentFact;
+    ChatTrendSummary? recentTrend;
+
+    if (history != null && history.isNotEmpty) {
+      for (final msg in history.reversed) {
+        if (msg.role == 'assistant') {
+          if (msg.citations.isNotEmpty) {
+            recentFact = msg.citations.first;
+            recentTrend = msg.trend;
+            break;
+          }
+        }
+      }
+    }
+
+    final buffer = StringBuffer();
+    final citations = <CitedFact>[];
+
+    if (recentFact != null) {
+      citations.add(recentFact);
+      buffer.writeln(
+        'Whether a lab result is concerning depends on your complete health profile rather than a single number in isolation.\n',
+      );
+      buffer.writeln('Looking at the observation we just reviewed:');
+      buffer.writeln('• **${recentFact.statement}**');
+      if (recentTrend != null && recentTrend.deltaFromPrevious != null) {
+        final sign = recentTrend.deltaFromPrevious! >= 0 ? '+' : '';
+        buffer.writeln(
+          '• Trend: **$sign${recentTrend.deltaFromPrevious!.toStringAsFixed(1)} ${recentTrend.unit ?? ""} (${recentTrend.percentChangeFromPrevious?.toStringAsFixed(1) ?? "0"}%)**',
+        );
+      }
+      buffer.writeln();
+      buffer.writeln('**Understanding Reference Ranges:**');
+      buffer.writeln(
+        'Reference ranges printed on lab reports represent statistical population averages for healthy reference groups. '
+        'A value outside the printed range is an observational indicator for your doctor to evaluate, not an emergency diagnosis or an absolute measure of danger.',
+      );
+      buffer.writeln();
+      buffer.writeln('**Recommended Next Steps:**');
+      buffer.writeln(
+        '• Note down any symptoms, medications, or lifestyle changes around that test date.',
+      );
+      buffer.writeln(
+        '• Discuss this reading with your prescribing physician so they can interpret what it means for your specific care plan.',
+      );
+    } else {
+      buffer.writeln(
+        'Whether a specific lab value is concerning depends on your individual clinical context rather than the number alone.\n',
+      );
+      buffer.writeln('**Key principles for understanding your reports:**');
+      buffer.writeln(
+        '• **Reference Ranges are Statistical Norms**: Ranges reflect population averages for that diagnostic lab. Slight variations do not automatically indicate danger.',
+      );
+      buffer.writeln(
+        '• **Context Matters**: Hydration, fasting status, stress, medications, and recent meals can temporarily shift numbers.',
+      );
+      buffer.writeln(
+        '• **Observations vs. Diagnoses**: Swaiva tracks objective numbers from your reports, but only a physician evaluating your full history and symptoms can determine whether a reading is clinically significant for you.',
+      );
+      buffer.writeln();
+      buffer.writeln(
+        'If you would like to examine a specific test from your records (such as **blood sugar**, **cholesterol**, or **thyroid**), let me know and I will look up your readings and printed reference ranges.',
+      );
+    }
+
+    return (citations: citations, text: buffer.toString());
+  }
+
+  bool _isDoctorDiscussionQuery(String query) {
+    final q = query.trim().toLowerCase().replaceAll(RegExp(r'[^\w\s]'), '');
+    const patterns = [
+      'ask my doctor',
+      'ask the doctor',
+      'ask doctor',
+      'questions for doctor',
+      'visit questions',
+      'what to ask',
+    ];
+    return patterns.any((p) => q.contains(p));
+  }
+
+  String _buildDoctorDiscussionResponse(List<ChatMessageEntry>? history) {
+    return 'Here are suggested questions you can discuss with your doctor at your next visit:\n\n'
+        '• *"Are my recent lab values within the expected range for someone with my personal health profile?"*\n'
+        '• *"Do any of the trends across my recent reports suggest we should review my current medications or diet?"*\n'
+        '• *"When would you recommend my next follow-up lab test?"*\n\n'
+        'Tip: You can also ask me *"Prepare me for my next visit"* to generate a comprehensive, exportable clinical visit brief.';
+  }
+
+  bool _isElaborationQuery(String query) {
+    final q = query.trim().toLowerCase().replaceAll(RegExp(r'[^\w\s]'), '');
+    const patterns = [
+      'tell me more',
+      'explain more',
+      'explain this',
+      'explain that',
+      'can you elaborate',
+      'more details',
+      'what else',
+      'more info',
+    ];
+    return patterns.any((p) => q == p || q.contains(p));
+  }
+
+  ({List<CitedFact> citations, String text})? _buildElaborationResponse(
+    List<ChatMessageEntry> history,
+  ) {
+    for (final msg in history.reversed) {
+      if (msg.role == 'assistant' && msg.citations.isNotEmpty) {
+        final facts = msg.citations;
+        final buffer = StringBuffer();
+        buffer.writeln('Here is additional clinical context on the observations we were discussing:\n');
+        for (final f in facts) {
+          buffer.writeln('• ${f.statement}');
+        }
+        buffer.writeln();
+        buffer.writeln(
+          'Laboratory reports reflect a snapshot in time. When reviewing these with your healthcare provider, '
+          'it is often helpful to look at long-term trajectories rather than isolated fluctuations.',
+        );
+        return (citations: facts, text: buffer.toString());
+      }
+    }
+    return null;
+  }
+}
