@@ -108,3 +108,12 @@ This means everyday phones no longer run the prototype's regex extractor on impo
 - `insertReportText` scrubs the body itself, so every save path (on-device extraction, cloud/manual review, migration) indexes scrubbed text only. The prototype's `insertOcrFts` / `searchOcrFts` names remain as thin wrappers so existing callers and tests keep working.
 - `AskRouter` is a plain rule set: a known test name or value words (last, latest, trend, changed, compare, vs, history, values, out of range, …) → SQL tools; everything else → FTS. A value question that no SQL tool can answer also falls through to FTS.
 - Open questions answer from the **test results** of the matching reports. The report text itself is never sent to a writer: the cloud receives facts only. If matching reports have no results, the app lists the report titles locally without calling any writer.
+
+## D-024 Visit brief AI questions
+- The brief remains the prototype's SQL-filled template, including its deterministic "prepared questions". AI questions are a separate section ("Suggested by AI · from these results"), at most 3, on screen and in the PDF.
+- Facts = out-of-range results plus the readings behind out-of-range trends, for the active profile only. Each AI line must pass the same checks as answers (citation, known ids, numbers in facts) and is cited by report name and date; failing lines are dropped. Any writer error → no AI questions (no template fallback is needed: the template questions are already there).
+- Everyday phones need the `visit_brief` switch (notice on first use; parent agrees themselves on their profile). Flagships write them with Gemma on the phone (P1: switches gate cloud only).
+- The PDF shows "Prepared for: <profile name>" so a parent's brief is clearly theirs; it is made on the phone and shared as a copy through the share sheet (`share_plus` 12.0.2; 13.x needs win32 6, see D-012). Printing is no longer used for the brief.
+
+## D-025 Prototype's simulated cloud buttons removed
+"Generate deeper brief with Cloud AI" and the chat's "Go deeper with Cloud AI" showed a disclosure, logged a row and then displayed canned text as if Gemini had answered; nothing was sent. With the real gateway in place they would mislead users and bypass the consent/send-log model, so they were removed: the brief button now runs the real doctor-questions flow, and Ask already answers through the writer selector.

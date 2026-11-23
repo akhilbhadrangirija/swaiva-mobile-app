@@ -33,6 +33,14 @@ class VisitBriefData {
   final List<String> clarifyingQuestions;
   final int generatedAt;
 
+  /// Up to three questions written by the AI from the brief's facts, already
+  /// checked (numbers, citations) and cited. Empty when not allowed or not
+  /// available; the rest of the brief is a template filled from SQL.
+  final List<String> aiQuestions;
+
+  /// Whose brief this is (shown on the PDF the user shares).
+  final String? profileName;
+
   VisitBriefData({
     required this.timeframe,
     required this.abnormalTrends,
@@ -41,7 +49,22 @@ class VisitBriefData {
     required this.clinicalEvents,
     required this.clarifyingQuestions,
     required this.generatedAt,
+    this.aiQuestions = const [],
+    this.profileName,
   });
+
+  VisitBriefData copyWith({List<String>? aiQuestions, String? profileName}) =>
+      VisitBriefData(
+        timeframe: timeframe,
+        abnormalTrends: abnormalTrends,
+        abnormalObservations: abnormalObservations,
+        medications: medications,
+        clinicalEvents: clinicalEvents,
+        clarifyingQuestions: clarifyingQuestions,
+        generatedAt: generatedAt,
+        aiQuestions: aiQuestions ?? this.aiQuestions,
+        profileName: profileName ?? this.profileName,
+      );
 }
 
 /// Service building deterministic doctor consultation summaries and generating offline A4 PDFs.
@@ -181,6 +204,15 @@ class VisitBriefService {
                           color: PdfColors.grey700,
                         ),
                       ),
+                      if (brief.profileName != null)
+                        pw.Text(
+                          'Prepared for: ${brief.profileName}',
+                          style: const pw.TextStyle(
+                            fontSize: 10,
+                            fontWeight: pw.FontWeight.bold,
+                            color: PdfColors.grey800,
+                          ),
+                        ),
                     ],
                   ),
                   pw.Column(
@@ -368,6 +400,25 @@ class VisitBriefService {
                   ),
                 ),
               ),
+
+              if (brief.aiQuestions.isNotEmpty) ...[
+                pw.SizedBox(height: 8),
+                pw.Text(
+                  '5. QUESTIONS SUGGESTED BY AI FROM THESE RESULTS',
+                  style: const pw.TextStyle(
+                    fontSize: 11,
+                    fontWeight: pw.FontWeight.bold,
+                    color: PdfColors.teal900,
+                  ),
+                ),
+                pw.SizedBox(height: 4),
+                ...brief.aiQuestions.map(
+                  (q) => pw.Padding(
+                    padding: const pw.EdgeInsets.only(bottom: 3),
+                    child: pw.Text('- $q', style: const pw.TextStyle(fontSize: 9)),
+                  ),
+                ),
+              ],
 
               pw.Spacer(),
 

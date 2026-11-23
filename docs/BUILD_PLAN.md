@@ -16,8 +16,8 @@ Status: Phase 0 approved 23 Nov 2026 (defaults O2–O5, P1–P5 accepted).
 | 6 | Cloud extraction + manual entry | done | 302 | Everyday phones: read_report on → scrubbed, date-free OCR text to Gemini with JSON schema → rows shown in `DraftReviewScreen` before saving; off → manual entry. Flagships keep on-device extraction (D-020). Values not printed in the text are dropped. |
 | 7 | Fact ids, citation swap, number check | done | 322 | `GroundedAnswerer` shared by both writers: facts with ids (+ Dart-computed changes) → writer → number check / known ids / ≥1 citation → swap ids for report name + date, else template answer. Wired into Ask value questions; explain notice before first cloud answer. Test proves same cited answer on both paths. |
 | 8 | FTS5 `report_text`, router | done | 330 | Migration v3: `report_text(report_id, profile_id, body)` FTS5; prototype `ocr_fts` rows scrubbed into it, then dropped. Every save path writes scrubbed text (DAO scrubs). `AskRouter`: value questions → SQL tools, open questions → FTS → facts of matching reports → same write-and-check. |
-| 9 | Visit brief PDF + share | next | | |
-| 10 | Demo data | | | |
+| 9 | Visit brief PDF + share | done | 336 | Brief stays an SQL template (+ profile name); "Suggest doctor questions with AI" adds ≤3 checked, cited questions (Gemma on flagship; Gemini only with visit_brief consent); PDF shared via share_plus 12.0.2. Prototype's simulated "Cloud AI" buttons removed (D-025). |
+| 10 | Demo data | next | | |
 | 11 | Tests, release builds | | | |
 
 **Build machine note:** the disk had ~2.3 GB free during milestone 1 1.4 GB after milestone 2, and dropped to 541 MB during the milestone 4 APK build (cleared `build/` after each build), and the first Gradle build failed with "No space left on device". Release builds and the 2.58 GB Gemma file need more room.

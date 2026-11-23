@@ -1,14 +1,11 @@
-import 'dart:convert';
 import 'dart:io';
 
-import 'package:crypto/crypto.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
-import 'package:printing/printing.dart';
-import 'package:uuid/uuid.dart';
 
 import '../../../app/config/app_constants.dart';
 import '../../../app/theme/app_colors.dart';
@@ -16,17 +13,13 @@ import '../../../app/theme/app_typography.dart';
 import '../../../core/ai/ai_engine_types.dart';
 import '../../../core/ai/local_ai_model_manager.dart';
 import '../../../core/database/models/chat_message_entry.dart';
-import '../../../core/database/models/cloud_consent_entry.dart';
 import '../../../core/database/models/medication_entry.dart';
 import '../../../core/database/models/observation_entry.dart';
-import '../../../core/security/pii_scrubber.dart';
 import '../../../shared/widgets/paper_card.dart';
 import '../../../shared/widgets/swaiva_badge.dart';
 import '../../../shared/widgets/swaiva_logo.dart';
 import '../../appointment_prep/domain/visit_brief_service.dart';
-import '../../privacy_firewall/presentation/widgets/disclosure_modal.dart';
 import '../../vault/presentation/vault_providers.dart';
-import '../domain/grounded_qa_service.dart';
 import 'chat_providers.dart';
 import 'widgets/health_chat_message.dart';
 import 'widgets/model_attribution_badge.dart';
@@ -35,6 +28,7 @@ import '../../../core/database/models/consent_record.dart';
 import '../../consent/presentation/consent_notice_sheet.dart';
 import '../../../core/ai/writer/writer_providers.dart';
 import '../../../core/firebase/firebase_providers.dart';
+import '../../visit_brief/domain/doctor_questions.dart';
 
 /// Primary Destination: Cited Q&A & Doctor Visit Preparation matching HTML reference
 class AskPrepScreen extends ConsumerStatefulWidget {
@@ -52,7 +46,7 @@ class _AskPrepScreenState extends ConsumerState<AskPrepScreen> {
   bool _showingPrepScreen = false;
   BriefTimeframe _prepTimeframe = BriefTimeframe.last6Months;
   VisitBriefData? _currentBrief;
-  String? _prepCloudBrief;
+  bool _suggestingQuestions = false;
 
   final List<String> _suggestedQuestions = [
     'How has my sugar changed across my last 3 reports?',
@@ -105,12 +99,13 @@ class _AskPrepScreenState extends ConsumerState<AskPrepScreen> {
     final db = ref.read(databaseProvider);
     final profileId = ref.read(activeProfileIdProvider);
     final briefService = VisitBriefService(db: db, profileId: profileId);
-    final brief = briefService.buildBrief(timeframe: _prepTimeframe);
+    final brief = briefService
+        .buildBrief(timeframe: _prepTimeframe)
+        .copyWith(profileName: ref.read(activeProfileProvider)?.displayName);
 
     setState(() {
       _showingPrepScreen = true;
       _currentBrief = brief;
-      _prepCloudBrief = null;
     });
   }
 
@@ -934,7 +929,6 @@ class _AskPrepScreenState extends ConsumerState<AskPrepScreen> {
           },
         );
       },
-      onCloudEscalate: () => _triggerCloudRelayForChatMessage(msg),
     );
   }
 
@@ -1090,66 +1084,6 @@ class _AskPrepScreenState extends ConsumerState<AskPrepScreen> {
       ),
     );
   }
-
-  void _triggerCloudRelayForChatMessage(ChatMessageEntry msg) {
-    final scrubbed = PiiScrubber.scrubRawText(msg.content);
-    final payload = <String, dynamic>{
-      'request_id': DateTime.now().millisecondsSinceEpoch.toString(),
-      'intent': 'COMPLEX_QA',
-      'minimized_context': {
-        'observations': msg.citations.map((CitedFact f) => {'statement': f.statement}).toList(),
-      },
-      'user_prompt': scrubbed,
-    };
-    final jsonStr = const JsonEncoder.withIndent('  ').convert(payload);
-    final hash = sha256.convert(utf8.encode(jsonStr)).toString();
-    final sanitized = SanitizedPayload(
-      rawMap: payload,
-      formattedJson: jsonStr,
-      payloadSha256: hash,
-      removedIdentifiers: const [
-        'Patient Name',
-        'Phone',
-        'UHID',
-        'Hospital Name',
-      ],
-    );
-
-    showModalBottomSheet<void>(
-      context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => DisclosureModal(
-        intent: 'COMPLEX_QA',
-        payload: sanitized,
-        outboundPayload: payload,
-        redactedFields: sanitized.removedIdentifiers,
-        onApprove: () {
-          _recordConsent('APPROVED_ONCE', payload, hash);
-          final cloudMsg = ChatMessageEntry(
-            id: const Uuid().v4(),
-            sessionId: 'default_session',
-            role: 'assistant',
-            content:
-                'Synthesized with Cloud AI: Examining your longitudinal readings, the values align consistently with your lab timeline. Discuss with your doctor whether target testing intervals or medication titration are indicated.',
-            engine: AiInferenceEngine.cloudRelayGeminiFlash,
-            citations: msg.citations,
-            createdAt: DateTime.now().millisecondsSinceEpoch,
-            latencyMs: 820,
-          );
-          ref.read(chatNotifierProvider.notifier).addMessage(cloudMsg);
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Cloud AI request approved and answered.')),
-          );
-        },
-        onCancel: () {
-          _recordConsent('CANCELLED', payload, hash);
-        },
-      ),
-    );
-  }
-
 
   // ---------------------------------------------------------------------------
   // DOCTOR VISIT PREP SCREEN VIEW
@@ -1392,32 +1326,35 @@ class _AskPrepScreenState extends ConsumerState<AskPrepScreen> {
               ),
             ),
 
-            // Cloud AI result if generated
-            if (_prepCloudBrief != null)
+            // AI doctor questions (only with visit_brief consent on
+            // everyday phones; on-device on flagships), checked and cited.
+            if (brief.aiQuestions.isNotEmpty)
               PaperCard(
+                key: const ValueKey('ai-doctor-questions'),
                 borderRadius: 22,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      'CLOUD AI · GEMINI FLASH · SENT ONCE',
+                      'SUGGESTED BY AI · FROM THESE RESULTS',
                       style: AppTypography.eyebrowDark,
                     ),
                     const SizedBox(height: 4),
-                    const Text(
-                      'Deeper clinical synthesis',
-                      style: AppTypography.h2,
-                    ),
+                    const Text('Questions for your doctor', style: AppTypography.h2),
                     const SizedBox(height: 8),
-                    Text(
-                      _prepCloudBrief!,
-                      style: const TextStyle(
-                        fontFamily: AppTypography.fontSans,
-                        fontSize: 14,
-                        height: 1.5,
-                        color: AppColors.paperStrong,
+                    for (final q in brief.aiQuestions)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Text(
+                          '• $q',
+                          style: const TextStyle(
+                            fontFamily: AppTypography.fontSans,
+                            fontSize: 14,
+                            height: 1.5,
+                            color: AppColors.paperStrong,
+                          ),
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ),
@@ -1425,9 +1362,10 @@ class _AskPrepScreenState extends ConsumerState<AskPrepScreen> {
 
             // Actions: Export one-page PDF & Cloud AI
             ElevatedButton.icon(
-              onPressed: () => _exportOnePagePdf(brief),
-              icon: const Icon(Icons.download_rounded, size: 16),
-              label: const Text('Export one-page PDF'),
+              key: const ValueKey('share-brief'),
+              onPressed: () => _shareBriefPdf(brief),
+              icon: const Icon(Icons.ios_share_rounded, size: 16),
+              label: const Text('Share visit brief PDF'),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.blue,
                 foregroundColor: AppColors.ink,
@@ -1445,9 +1383,14 @@ class _AskPrepScreenState extends ConsumerState<AskPrepScreen> {
             const SizedBox(height: 8),
 
             OutlinedButton.icon(
-              onPressed: () => _triggerCloudRelayForPrep(brief),
-              icon: const Icon(Icons.cloud_outlined, size: 16),
-              label: const Text('Generate deeper brief with Cloud AI'),
+              key: const ValueKey('suggest-doctor-questions'),
+              onPressed: _suggestingQuestions
+                  ? null
+                  : () => _suggestDoctorQuestions(brief),
+              icon: const Icon(Icons.auto_awesome_outlined, size: 16),
+              label: Text(_suggestingQuestions
+                  ? 'Writing questions…'
+                  : 'Suggest doctor questions with AI'),
               style: OutlinedButton.styleFrom(
                 foregroundColor: const Color(0xFFD8CCFF),
                 backgroundColor: const Color(0x1F27578E),
@@ -1504,114 +1447,73 @@ class _AskPrepScreenState extends ConsumerState<AskPrepScreen> {
     );
   }
 
-  Future<void> _exportOnePagePdf(VisitBriefData brief) async {
+  /// The PDF is made on the phone and shared as a copy through the share
+  /// sheet; no server is involved.
+  Future<void> _shareBriefPdf(VisitBriefData brief) async {
     try {
       final db = ref.read(databaseProvider);
       final profileId = ref.read(activeProfileIdProvider);
-      final briefService = VisitBriefService(db: db, profileId: profileId);
-      final pdfBytes = await briefService.generatePdfBytes(brief);
-
-      await Printing.layoutPdf(
-        onLayout: (_) => pdfBytes,
-        name: 'Swaiva_Visit_Brief.pdf',
-      );
+      final file = await VisitBriefService(db: db, profileId: profileId)
+          .exportPdfToFile(brief);
+      await SharePlus.instance.share(ShareParams(
+        files: [XFile(file.path, mimeType: 'application/pdf')],
+        subject: 'Visit brief',
+      ));
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('PDF Export notice: $e'),
-            backgroundColor: AppColors.soft,
-          ),
+          const SnackBar(content: Text('Could not share the visit brief.')),
         );
       }
     }
   }
 
-  void _triggerCloudRelayForPrep(VisitBriefData brief) {
-    final payload = <String, dynamic>{
-      'request_id': DateTime.now().millisecondsSinceEpoch.toString(),
-      'intent': 'VISIT_BRIEF',
-      'minimized_context': {
-        'observations': brief.abnormalObservations
-            .map(
-              (ObservationEntry o) => {
-                'code': o.canonicalCode,
-                'val': o.valueNumeric,
-              },
-            )
-            .toList(),
-        'medications': brief.medications
-            .map((MedicationEntry m) => {'drug': m.drugNameRaw})
-            .toList(),
-      },
-      'user_prompt': 'Synthesize key biomarker trends and prepare 4 doctor visit questions.',
-    };
-    final jsonStr = const JsonEncoder.withIndent('  ').convert(payload);
-    final hash = sha256.convert(utf8.encode(jsonStr)).toString();
-    final sanitized = SanitizedPayload(
-      rawMap: payload,
-      formattedJson: jsonStr,
-      payloadSha256: hash,
-      removedIdentifiers: const [
-        'Patient Name',
-        'Phone',
-        'UHID',
-        'Hospital Name',
-      ],
-    );
-
-    showModalBottomSheet<void>(
-      context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => DisclosureModal(
-        intent: 'VISIT_BRIEF',
-        payload: sanitized,
-        outboundPayload: payload,
-        redactedFields: sanitized.removedIdentifiers,
-        onApprove: () {
-          _recordConsent('APPROVED_ONCE', payload, hash);
-          setState(() {
-            _prepCloudBrief = 'Your recorded biomarkers reflect notable longitudinal progress across lipid and glycemic markers. Key discussion points for your doctor:\n1. Confirm if current medication dosing aligns with target lab parameters.\n2. Review test timing relative to fasting requirements.\n3. Establish recommended retest schedule.';
-          });
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Deeper visit brief generated with Cloud AI.'),
-            ),
-          );
-        },
-        onCancel: () {
-          _recordConsent('CANCELLED', payload, hash);
-        },
-      ),
-    );
-  }
-
-  void _recordConsent(
-    String decision,
-    Map<String, dynamic> payload, [
-    String? precomputedHash,
-  ]) {
-    final db = ref.read(databaseProvider);
+  /// Up to three AI questions. Everyday phones need the visit_brief switch
+  /// (notice on first use); flagships write them with Gemma on the phone.
+  Future<void> _suggestDoctorQuestions(VisitBriefData brief) async {
     final profileId = ref.read(activeProfileIdProvider);
-    final jsonStr = payload.toString();
-    final hash =
-        precomputedHash ?? sha256.convert(utf8.encode(jsonStr)).toString();
-    db.insertConsentLog(
-      CloudConsentEntry(
-        id: DateTime.now().millisecondsSinceEpoch.toString(),
-        timestamp: DateTime.now().millisecondsSinceEpoch,
-        destinationProvider:
-            '${AppConstants.cloudRelayBaseUrl}${AppConstants.cloudRelayReasonPath}',
-        queryIntent: 'QA_AND_PREP',
-        disclosedFieldsJson: jsonStr,
-        payloadSha256: hash,
-        userDecision: decision == 'APPROVED_ONCE'
-            ? UserDecision.approvedOnce
-            : UserDecision.cancelled,
-      ),
-      profileId: profileId,
-    );
+    final isFlagship = await ref
+        .read(isFlagshipProvider.future)
+        .catchError((Object _) => false);
+    final cloudReady = ref.read(cloudAvailabilityProvider).isReady &&
+        ref.read(cloudConfigSourceProvider).current.cloudEnabled;
+    if (!isFlagship) {
+      final granted = cloudReady &&
+          mounted &&
+          await ensureCloudConsent(
+            context,
+            ref,
+            profileId: profileId,
+            purpose: ConsentPurpose.visitBrief,
+          );
+      if (!granted) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(cloudReady
+                ? 'AI questions are off. Turn on "Visit brief" in Privacy Center.'
+                : 'AI questions are not available in this build.'),
+          ));
+        }
+        return;
+      }
+    }
+    setState(() => _suggestingQuestions = true);
+    try {
+      final questions = await DoctorQuestions(
+        db: ref.read(databaseProvider),
+        selector: ref.read(writerSelectorProvider),
+      ).generate(profileId, brief);
+      if (!mounted) return;
+      setState(() => _currentBrief = brief.copyWith(aiQuestions: questions));
+      if (questions.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text(
+              'No AI questions this time. The brief already lists questions built from your results.'),
+        ));
+      }
+    } finally {
+      if (mounted) setState(() => _suggestingQuestions = false);
+    }
   }
+
 }
