@@ -54,3 +54,15 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+// Release APKs are arm64-only (D-014). `abiFilters` does not strip native
+// libraries that some plugin AARs ship for other ABIs, which would let a
+// 32-bit-only phone install the app and then crash (Flutter is arm64-only
+// here). Exclude them for release variants only; debug keeps every ABI.
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.packaging.jniLibs.excludes.addAll(
+            listOf("lib/armeabi-v7a/**", "lib/armeabi/**", "lib/x86/**", "lib/x86_64/**")
+        )
+    }
+}

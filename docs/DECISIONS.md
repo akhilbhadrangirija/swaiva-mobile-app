@@ -123,3 +123,6 @@ This means everyday phones no longer run the prototype's regex extractor on impo
 - "Explore with sample reports" (and the timeline/trends empty states) seed both profiles, creating the parent "Amma" if missing; a profile that already has documents is left alone.
 - Report dates are relative to the day of seeding (30–300 days ago), so trends, relative dates and the 6-month brief always have data.
 - Each report is a real one-page PDF (marked "FICTIONAL DEMO REPORT"), encrypted in the vault like an import, with its text indexed in `report_text`.
+
+## D-027 Release APK is arm64-only, including plugin libraries
+`ndk.abiFilters` in the release build type did not remove native libraries that some plugin AARs ship for other ABIs (`libdartjni`, `libdatastore_shared_counter`, `libmlkit_google_ocr_pipeline`). With `armeabi-v7a` folders present, a 32-bit-only phone could install the APK and crash at start (no 32-bit Flutter engine). `androidComponents.onVariants(withBuildType("release"))` now excludes `lib/armeabi-v7a/**`, `lib/armeabi/**`, `lib/x86/**` and `lib/x86_64/**` from release packaging. Verified: release APK has only `arm64-v8a` (70.2 MB, down from 88.8 MB); debug APK keeps all three ABIs.

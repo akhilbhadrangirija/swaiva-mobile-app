@@ -18,7 +18,7 @@ Status: **all 11 milestones done** (23 Nov 2026). Phase 0 approved with defaults
 | 8 | FTS5 `report_text`, router | done | 330 | Migration v3: `report_text(report_id, profile_id, body)` FTS5; prototype `ocr_fts` rows scrubbed into it, then dropped. Every save path writes scrubbed text (DAO scrubs). `AskRouter`: value questions → SQL tools, open questions → FTS → facts of matching reports → same write-and-check. |
 | 9 | Visit brief PDF + share | done | 336 | Brief stays an SQL template (+ profile name); "Suggest doctor questions with AI" adds ≤3 checked, cited questions (Gemma on flagship; Gemini only with visit_brief consent); PDF shared via share_plus 12.0.2. Prototype's simulated "Cloud AI" buttons removed (D-025). |
 | 10 | Demo data | done | 346 | `DemoSeed`: fictional labs only; You: glucose 88/91/86, vitamin D low→ok, cholesterol; Parent "Amma": fasting glucose 95 → 104 → 110, HbA1c rising, fatty liver note, metformin. Dates relative to today; one-page PDFs in the vault; report text indexed. |
-| 11 | Tests, release builds | done | 353 | DoD test file; release APK `flutter build apk --release --target-platform android-arm64` → 88.8 MB (`dist/swaiva-release-arm64.apk`); no payload log string in release code. Not installed on phones (none here). |
+| 11 | Tests, release builds | done | 353 | DoD test file; release APK `flutter build apk --release --target-platform android-arm64` → 70.2 MB, arm64-only (`dist/swaiva-release-arm64.apk`); no payload log string in release code. Not installed on phones (none here). |
 
 **Build machine note:** the disk had ~2.3 GB free during milestone 1 1.4 GB after milestone 2, and dropped to 541 MB during the milestone 4 APK build (cleared `build/` after each build), and the first Gradle build failed with "No space left on device". Release builds and the 2.58 GB Gemma file need more room.
 
@@ -250,7 +250,7 @@ Smaller product calls (defaults I'll use unless you say otherwise):
 
 ## Definition of done (verified 23 Nov 2026)
 
-Commands: `flutter analyze` → *No issues found*; `flutter test` → **353 passed, 0 failed** (baseline 160); `flutter build apk --release --target-platform android-arm64` → built, 88.8 MB.
+Commands: `flutter analyze` → *No issues found*; `flutter test` → **353 passed, 0 failed** (baseline 160); `flutter build apk --release --target-platform android-arm64` → built, 70.2 MB, arm64 libraries only.
 
 | Done when | Evidence |
 |---|---|
@@ -265,7 +265,7 @@ Commands: `flutter analyze` → *No issues found*; `flutter test` → **353 pass
 1. **Firebase project and App Check debug token** — create the project, add `android/app/google-services.json`, enable AI Logic + App Check, register the debug token (README). Until then the cloud path reports "not configured" and answers use Gemma or the template.
 2. **Gemini data-use terms (O2)** — confirm the tier before any real report; the Privacy Center shows a fictional-data banner (`kFictionalDataOnly`).
 3. **Device testing** — install `dist/swaiva-release-arm64.apk` on one flagship (8 GB+, Android 11+) and one everyday phone; download Gemma from Privacy Center on the flagship. Gemma via LiteRT-LM and the real Gemini call are untested on hardware.
-4. **Leftover non-arm64 libraries in the release APK** — `armeabi-v7a`/`x86_64` copies of three plugin libraries (`libdartjni`, `libdatastore_shared_counter`, `libmlkit_google_ocr_pipeline`) are still packaged, so a 32-bit-only phone could install and then crash. Fix (not applied; could not rebuild for lack of disk space): in `android/app/build.gradle.kts` add `packaging { jniLibs { excludes += listOf("lib/armeabi-v7a/**", "lib/x86_64/**", "lib/x86/**") } }` scoped to release, or ship an app bundle.
+4. ~~Leftover non-arm64 libraries in the release APK~~ **Fixed** after disk space was freed: release variants exclude non-arm64 `jniLibs` (D-027). Rebuilt and checked: release APK contains only `arm64-v8a` libraries (70.2 MB); debug APK still has `arm64-v8a`, `armeabi-v7a` and `x86_64` for emulators.
 5. **Release signing** — release still uses the debug signing config inherited from the prototype.
-6. **Disk space** — about 1 GB free on this Mac; release builds need ~1.5 GB.
+6. **Disk space** — release builds need ~1.5 GB free; `build/` was cleared after each build.
 7. **Optional items not built** — WhatsApp share-in exists from the prototype and was only wired to the new import flow; reminders were not built (spec: drop first).
