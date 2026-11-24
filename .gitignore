@@ -55,3 +55,6 @@ lib/firebase_options.dart
 **/app_check_debug_token*
 .env*
 /dist/
+
+# Pairing demo backend (setup/setup.sh installs these)
+setup/functions/node_modules/

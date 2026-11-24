@@ -64,6 +64,13 @@ dependencies:
   firebase_ai: 5.2.0
   firebase_app_check: 0.5.2
   firebase_remote_config: 7.1.0
+  # Pairing demo (D-030): anonymous sign-in, pairs/alerts, push, QR.
+  firebase_auth: 7.1.0
+  cloud_firestore: 7.2.0
+  firebase_messaging: 17.1.0
+  flutter_local_notifications: 23.0.4
+  qr_flutter: 4.1.0
+  mobile_scanner: 7.5.0
 
 dev_dependencies:
   flutter_test:

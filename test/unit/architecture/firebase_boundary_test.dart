@@ -4,22 +4,30 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// Guards the privacy architecture:
 /// - only `CloudGateway` may import `firebase_ai` (no other path to Gemini);
-/// - no Firebase product that stores or transmits health data, and no
-///   accounts, is used anywhere.
+/// - the pairing demo's Firebase products (anonymous auth, Firestore for
+///   pairs and value-free alerts, messaging for the push) are imported only
+///   by its two backend files (D-030);
+/// - no other Firebase product that stores or transmits health data.
 void main() {
   const gatewayPath = 'lib/core/cloud/cloud_gateway.dart';
 
   const forbiddenPackages = [
-    'cloud_firestore',
     'firebase_database',
     'firebase_analytics',
     'firebase_crashlytics',
-    'firebase_messaging',
     'firebase_storage',
-    'firebase_auth',
     'firebase_performance',
     'firebase_in_app_messaging',
   ];
+
+  /// Allowed for the pairing demo, and only in these files.
+  const familyPackages = {
+    'firebase_auth': ['lib/features/family/data/firestore_family_backend.dart'],
+    'cloud_firestore': [
+      'lib/features/family/data/firestore_family_backend.dart',
+    ],
+    'firebase_messaging': ['lib/features/family/data/family_push.dart'],
+  };
 
   List<File> dartFilesUnder(String dir) => Directory(dir)
       .listSync(recursive: true)
@@ -46,6 +54,19 @@ void main() {
       for (final pkg in forbiddenPackages) {
         if (src.contains('package:$pkg/')) offenders.add('${rel(f)} -> $pkg');
       }
+    }
+    expect(offenders, isEmpty);
+  });
+
+  test('pairing demo Firebase packages stay inside the family backend', () {
+    final offenders = <String>[];
+    for (final f in dartFilesUnder('lib')) {
+      final src = f.readAsStringSync();
+      familyPackages.forEach((pkg, allowed) {
+        if (src.contains('package:$pkg/') && !allowed.contains(rel(f))) {
+          offenders.add('${rel(f)} -> $pkg');
+        }
+      });
     }
     expect(offenders, isEmpty);
   });
