@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/database/models/observation_entry.dart';
+import '../../features/family/presentation/family_screen.dart';
 import '../../features/extraction/presentation/review_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/onboarding/presentation/onboarding_screen.dart';
@@ -101,6 +102,13 @@ GoRouter createAppRouter({String initialLocation = '/timeline'}) => GoRouter(
           ],
         ),
       ],
+    ),
+
+    // Pairing demo: QR pairing, Share alerts, family inbox
+    GoRoute(
+      path: '/family',
+      parentNavigatorKey: _rootNavigatorKey,
+      builder: (context, state) => const FamilyScreen(),
     ),
 
     // Top App Bar Action: Privacy & Vault Center

@@ -14,6 +14,7 @@ import '../../../shared/widgets/swaiva_badge.dart';
 import '../../../shared/widgets/swaiva_logo.dart';
 import '../../trends/domain/trend_calculator.dart';
 import '../../vault/presentation/document_ingestion_service.dart';
+import '../../family/presentation/family_home_card.dart';
 import '../../vault/presentation/vault_providers.dart';
 import '../../profiles/presentation/active_profile_provider.dart';
 
@@ -126,6 +127,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           children: [
             // 1. Hero Card: "Your health has a memory."
             _buildHeroCard(context),
+            const SizedBox(height: 10),
+            // Pairing demo: pair status and family alerts.
+            const FamilyHomeCard(),
             const SizedBox(height: 10),
 
             // 2. Import Card: "Add a report"

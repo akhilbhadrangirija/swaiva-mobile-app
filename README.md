@@ -52,7 +52,23 @@ The app builds and runs **without** Firebase: the cloud path then reports "not c
    - `gemini_model` (string, default `gemini-3.8-flash`)
    - `cloud_enabled` (boolean, default `true`). Set to `false` to stop all cloud calls without a release.
 
-Only Firebase AI Logic, App Check and Remote Config are used. Firestore, Realtime Database, Storage for user data, Authentication, Analytics, Crashlytics and Cloud Messaging are not used; `test/unit/architecture/firebase_boundary_test.dart` fails if any of them is imported. (`firebase_auth` is pulled in transitively by `firebase_ai`; the app never calls it.)
+For the cloud writer, only Firebase AI Logic, App Check and Remote Config are used. The pairing demo (below) adds anonymous Authentication, Firestore and Cloud Messaging, imported only in `lib/features/family/data/`. Realtime Database, Storage, Analytics and Crashlytics are not used; `test/unit/architecture/firebase_boundary_test.dart` enforces both rules.
+
+## Pairing and family alerts (demo)
+
+Two phones pair by a one-time QR code; when the owner saves a reviewed report with a result outside its printed range, the paired phone gets a push ("You have a new family update.") and an inbox entry such as "Amma's new report: fasting glucose above the lab's printed range." Alerts show which test is outside its printed range, never the value. Demo data only: alerts are stored in Firestore as plain text until the paired phone reads them.
+
+1. Backend, once per project (Blaze plan, logged-in `firebase` and `gcloud`, Node.js 22):
+
+   ```bash
+   setup/setup.sh <project-id>
+   ```
+
+   It enables the APIs, creates Firestore in `asia-south1`, turns on TTL for invites and alerts, enables anonymous sign-in, and deploys `setup/firestore.rules`, the inbox index and two Cloud Functions. Safe to re-run.
+2. Remote Config: add Boolean `pairing_enabled` and `alerts_enabled` (both default `false`), set them to `true`, publish.
+3. On both phones: Home › Family. Phone A: **Show my code**; phone B: **Scan a code**. Each names the other (kept on the phone only).
+4. Phone A: switch on **Share alerts**, then **Save the demo report (110 mg/dL)** and save it from the review screen. Phone B gets the push; opening the app moves the alert into its inbox and deletes it from Firestore.
+5. **Unpair** on either phone clears both.
 
 ### App Check debug token (debug builds)
 

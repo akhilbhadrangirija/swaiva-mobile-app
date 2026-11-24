@@ -38,7 +38,7 @@ void main() {
     test("deletes the second profile's rows and queues its vault files", () {
       final raw = db.rawDatabase;
       seedV3SecondProfile(raw);
-      expect(Migrator.migrate(raw), [4]);
+      expect(Migrator.migrate(raw), [4, 5]);
 
       expect(db.getProfiles().map((p) => p.id), [ProfileIds.self]);
       int count(String t) => raw
@@ -56,9 +56,64 @@ void main() {
           throwsA(isA<SqliteException>()));
     });
 
-    test('a fresh install reaches v4 with one profile', () {
-      expect(Migrator.currentVersion(db.rawDatabase), 4);
+    test('a fresh install reaches the latest version with one profile', () {
+      expect(Migrator.currentVersion(db.rawDatabase), Migrator.latestVersion);
       expect(db.getProfiles(), hasLength(1));
+    });
+  });
+
+  group('migration v5: family alerts', () {
+    test('share_alerts is a consent and send_log purpose; history is kept',
+        () {
+      final raw = db.rawDatabase;
+      // Rows written before v5 survive the table rebuild.
+      db.insertConsent(
+          profileId: 1,
+          purpose: ConsentPurpose.explain,
+          granted: true,
+          noticeVersion: 'v1');
+      raw.execute('PRAGMA user_version = 4;');
+      expect(Migrator.migrate(raw), [5]);
+      expect(db.getConsentHistory(profileId: 1).single.purpose,
+          ConsentPurpose.explain);
+
+      db.insertConsent(
+          profileId: 1,
+          purpose: ConsentPurpose.shareAlerts,
+          granted: true,
+          noticeVersion: 'v1');
+      db.insertSendLog(
+          profileId: 1,
+          purpose: ConsentPurpose.shareAlerts,
+          provider: 'firebase',
+          model: 'firestore',
+          factCount: 1,
+          charsSent: 120);
+      expect(db.getSendLog(profileId: 1).single.purpose,
+          ConsentPurpose.shareAlerts);
+      // Still append-only, and send_log still has no payload column.
+      expect(() => raw.execute('DELETE FROM consents'),
+          throwsA(isA<SqliteException>()));
+      expect(
+        raw.select('PRAGMA table_info(send_log)').map((r) => r['name']),
+        isNot(contains('payload')),
+      );
+    });
+
+    test('local pair holds at most one row; the inbox has no value column',
+        () {
+      final raw = db.rawDatabase;
+      db.saveFamilyPair(
+          pairId: 'p', peerUid: 'u', role: 'inviter', pairedAt: 0);
+      db.saveFamilyPair(
+          pairId: 'q', peerUid: 'v', role: 'joiner', pairedAt: 1);
+      expect(raw.select('SELECT pair_id FROM family_pair').single['pair_id'],
+          'q');
+      expect(
+        raw.select('PRAGMA table_info(family_inbox)').map((r) => r['name']),
+        ['id', 'pair_id', 'report_label', 'relative_date', 'items_json',
+         'received_at', 'is_read'],
+      );
     });
   });
 

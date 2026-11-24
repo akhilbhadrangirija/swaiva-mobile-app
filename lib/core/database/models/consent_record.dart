@@ -4,7 +4,15 @@ import 'package:flutter/foundation.dart';
 enum ConsentPurpose {
   readReport('read_report'),
   explain('explain'),
-  visitBrief('visit_brief');
+  visitBrief('visit_brief'),
+
+  /// Family alerts to the paired phone (pairing demo). Not a Gemini call.
+  shareAlerts('share_alerts');
+
+  /// The purposes that call Gemini (Privacy Center's cloud switches).
+  static const List<ConsentPurpose> gemini = [readReport, explain, visitBrief];
+
+  bool get isGemini => this != shareAlerts;
 
   final String value;
   const ConsentPurpose(this.value);

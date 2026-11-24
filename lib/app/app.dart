@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/family/presentation/family_providers.dart';
 import '../features/privacy_firewall/presentation/widgets/app_lock_guard.dart';
 import 'config/app_constants.dart';
 import 'router/app_router.dart';
@@ -17,7 +20,8 @@ class SwaivaApp extends ConsumerStatefulWidget {
   ConsumerState<SwaivaApp> createState() => _SwaivaAppState();
 }
 
-class _SwaivaAppState extends ConsumerState<SwaivaApp> {
+class _SwaivaAppState extends ConsumerState<SwaivaApp>
+    with WidgetsBindingObserver {
   late final GoRouter _router;
 
   @override
@@ -26,6 +30,24 @@ class _SwaivaAppState extends ConsumerState<SwaivaApp> {
     _router = widget.initialLocation != null
         ? createAppRouter(initialLocation: widget.initialLocation!)
         : appRouter;
+    WidgetsBinding.instance.addObserver(this);
+    // Pairing demo: anonymous account, push token, waiting alerts.
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => unawaited(FamilyStartup.run(ref)),
+    );
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(FamilyStartup.syncInbox(ref));
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 
   @override

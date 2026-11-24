@@ -32,6 +32,7 @@ class Migrator {
     _v2ProfileIdColumns,
     _v3ReportTextFts,
     _v4SingleOwner,
+    _v5FamilyAlerts,
   ];
 
   /// `app_settings` key holding vault paths whose rows v4 deleted. The files
@@ -277,6 +278,79 @@ class Migrator {
     createConsentTriggers(db);
     db.execute('DELETE FROM profiles WHERE id = ?', [removed]);
     db.execute("DELETE FROM app_settings WHERE key = 'active_profile_id';");
+  }
+
+  // v5: family alerts (pairing demo plan, phase 4). `share_alerts` joins the
+  // consent and send_log purposes (SQLite cannot alter a CHECK, so both
+  // tables are rebuilt with their rows), plus two local tables: the pair
+  // (one per phone; the other person's name stays here) and the inbox.
+  static void _v5FamilyAlerts(Database db, int now) {
+    const purposes =
+        "('read_report', 'explain', 'visit_brief', 'share_alerts')";
+    db.execute('DROP TRIGGER IF EXISTS consents_no_update;');
+    db.execute('DROP TRIGGER IF EXISTS consents_no_delete;');
+    db.execute('''
+      CREATE TABLE consents_v5 (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        profile_id INTEGER NOT NULL REFERENCES profiles(id),
+        purpose TEXT NOT NULL CHECK (purpose IN $purposes),
+        granted INTEGER NOT NULL CHECK (granted IN (0, 1)),
+        notice_version TEXT NOT NULL,
+        changed_at INTEGER NOT NULL
+      );
+    ''');
+    db.execute('INSERT INTO consents_v5 SELECT id, profile_id, purpose, '
+        'granted, notice_version, changed_at FROM consents;');
+    db.execute('DROP TABLE consents;');
+    db.execute('ALTER TABLE consents_v5 RENAME TO consents;');
+    db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_consents_latest '
+      'ON consents(profile_id, purpose, id DESC);',
+    );
+    createConsentTriggers(db);
+
+    db.execute('''
+      CREATE TABLE send_log_v5 (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        profile_id INTEGER NOT NULL REFERENCES profiles(id),
+        purpose TEXT NOT NULL CHECK (purpose IN $purposes),
+        provider TEXT NOT NULL,
+        model TEXT NOT NULL,
+        fact_count INTEGER NOT NULL,
+        chars_sent INTEGER NOT NULL,
+        sent_at INTEGER NOT NULL
+      );
+    ''');
+    db.execute('INSERT INTO send_log_v5 SELECT id, profile_id, purpose, '
+        'provider, model, fact_count, chars_sent, sent_at FROM send_log;');
+    db.execute('DROP TABLE send_log;');
+    db.execute('ALTER TABLE send_log_v5 RENAME TO send_log;');
+    db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_send_log_profile '
+      'ON send_log(profile_id, sent_at DESC);',
+    );
+
+    db.execute('''
+      CREATE TABLE IF NOT EXISTS family_pair (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        pair_id TEXT NOT NULL,
+        peer_uid TEXT NOT NULL,
+        role TEXT NOT NULL CHECK (role IN ('inviter', 'joiner')),
+        peer_name TEXT NOT NULL DEFAULT '',
+        paired_at INTEGER NOT NULL
+      );
+    ''');
+    db.execute('''
+      CREATE TABLE IF NOT EXISTS family_inbox (
+        id TEXT PRIMARY KEY,
+        pair_id TEXT NOT NULL,
+        report_label TEXT NOT NULL,
+        relative_date TEXT NOT NULL,
+        items_json TEXT NOT NULL,
+        received_at INTEGER NOT NULL,
+        is_read INTEGER NOT NULL DEFAULT 0 CHECK (is_read IN (0, 1))
+      );
+    ''');
   }
 
   static bool _hasColumn(Database db, String table, String column) => db

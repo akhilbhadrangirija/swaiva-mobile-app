@@ -8,11 +8,23 @@ class PurposeCopy {
   final String whatFor;
   final List<String> dataSent;
 
+  /// Who receives it; defaults to [provider] (Gemini).
+  final String receiver;
+
+  /// What is never sent; defaults to [neverSent].
+  final List<String> notSent;
+
+  /// How to stop; defaults to [howToTurnOff].
+  final String turnOff;
+
   const PurposeCopy({
     required this.title,
     required this.switchLabel,
     required this.whatFor,
     required this.dataSent,
+    this.receiver = provider,
+    this.notSent = neverSent,
+    this.turnOff = howToTurnOff,
   });
 
   static const String provider =
@@ -61,5 +73,37 @@ class PurposeCopy {
             'how long ago',
       ],
     ),
+    ConsentPurpose.shareAlerts => const PurposeCopy(
+      title: 'Share alerts with your family member',
+      switchLabel: 'Share alerts',
+      whatFor:
+          'When you save a report with a result outside the range printed on '
+          'it, your paired family member gets a short alert on their phone.',
+      dataSent: [
+        'Which test is outside its printed range, and whether it is above '
+            'or below',
+        'That it was a lab report, and how long ago (for example "today")',
+      ],
+      receiver:
+          'Your paired family member only, through Firebase (Google). Alerts '
+          'are deleted from Firebase once their phone receives them, or after '
+          '7 days.',
+      notSent: [
+        'test values',
+        'names',
+        'phone numbers',
+        'hospital or ID numbers',
+        'exact dates',
+        'your report files',
+      ],
+      turnOff:
+          'Turn "Share alerts" off, or unpair, in Family. New alerts stop at '
+          'once.',
+    ),
   };
+
+  /// The one line the UI uses to describe alerts. Alerts are not encrypted
+  /// in this demo, so never call them that.
+  static const String alertsLine =
+      'Alerts show which test is outside its printed range, never the value.';
 }

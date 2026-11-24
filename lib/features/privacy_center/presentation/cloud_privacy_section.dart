@@ -69,7 +69,7 @@ class CloudPrivacySection extends ConsumerWidget {
                     ),
                   ),
                 const SizedBox(height: 4),
-                for (final purpose in ConsentPurpose.values)
+                for (final purpose in ConsentPurpose.gemini)
                   SwitchListTile(
                     key: ValueKey('consent-switch-${purpose.value}'),
                     contentPadding: EdgeInsets.zero,

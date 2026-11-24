@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -9,6 +11,7 @@ import '../../../core/firebase/firebase_providers.dart';
 import '../../../core/normalizer/biomarker_dictionary.dart';
 import '../../../core/security/pii_scrubber.dart';
 import '../../consent/presentation/consent_notice_sheet.dart';
+import '../../family/presentation/family_providers.dart';
 import '../../vault/presentation/vault_providers.dart';
 import '../data/ocr_reader.dart';
 import '../domain/cloud_extractor.dart';
@@ -100,12 +103,16 @@ class ReportReadFlow {
     );
     if (result == null) return 0; // cancelled: the report is kept, no rows
 
-    return DraftSaver(db: ref.read(databaseProvider), dictionary: dict).save(
-      profileId: profileId,
-      docId: doc.id,
-      drafts: result.rows,
-      observedAt: result.reportDate.millisecondsSinceEpoch,
-      ocrText: ocr.text,
-    );
+    final saved = DraftSaver(db: ref.read(databaseProvider), dictionary: dict)
+        .save(
+          profileId: profileId,
+          docId: doc.id,
+          drafts: result.rows,
+          observedAt: result.reportDate.millisecondsSinceEpoch,
+          ocrText: ocr.text,
+        );
+    // Pairing demo: a reviewed report may send a family alert.
+    unawaited(notifyFamilyOfSavedReport(ref, doc.id));
+    return saved;
   }
 }

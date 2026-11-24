@@ -98,7 +98,10 @@ void main() {
         (tester) async {
       await tester.pumpWidget(wrap(const CloudPrivacySection()));
       await tester.pumpAndSettle();
-      for (final p in ConsentPurpose.values) {
+      // share_alerts lives in Family, not with the Gemini switches.
+      expect(find.byKey(const ValueKey('consent-switch-share_alerts')),
+          findsNothing);
+      for (final p in ConsentPurpose.gemini) {
         final tile = tester.widget<SwitchListTile>(
             find.byKey(ValueKey('consent-switch-${p.value}')));
         expect(tile.value, isFalse, reason: p.value);

@@ -959,6 +959,67 @@ class AppDatabase {
   }
 
   // ---------------------------------------------------------------------------
+  // Family pairing (pairing demo): one local pair row and the inbox.
+  // App-wide like app_settings: there is one owner per phone.
+  // ---------------------------------------------------------------------------
+
+  Map<String, Object?>? getFamilyPair() {
+    final rows = _db.select('SELECT * FROM family_pair WHERE id = 1');
+    return rows.isEmpty ? null : Map<String, Object?>.from(rows.first);
+  }
+
+  void saveFamilyPair({
+    required String pairId,
+    required String peerUid,
+    required String role,
+    required int pairedAt,
+  }) {
+    _db.execute(
+      'INSERT OR REPLACE INTO family_pair '
+      '(id, pair_id, peer_uid, role, peer_name, paired_at) '
+      "VALUES (1, ?, ?, ?, '', ?)",
+      [pairId, peerUid, role, pairedAt],
+    );
+  }
+
+  void setFamilyPeerName(String name) => _db.execute(
+    'UPDATE family_pair SET peer_name = ? WHERE id = 1',
+    [name],
+  );
+
+  void clearFamilyPair() => _db.execute('DELETE FROM family_pair');
+
+  /// Returns false when the alert id is already in the inbox.
+  bool insertInboxEntry({
+    required String id,
+    required String pairId,
+    required String reportLabel,
+    required String relativeDate,
+    required String itemsJson,
+    required int receivedAt,
+  }) {
+    _db.execute(
+      'INSERT OR IGNORE INTO family_inbox '
+      '(id, pair_id, report_label, relative_date, items_json, received_at) '
+      'VALUES (?, ?, ?, ?, ?, ?)',
+      [id, pairId, reportLabel, relativeDate, itemsJson, receivedAt],
+    );
+    return _db.updatedRows > 0;
+  }
+
+  List<Map<String, Object?>> getInboxEntries() => _db
+      .select('SELECT * FROM family_inbox ORDER BY received_at DESC, id')
+      .map((r) => Map<String, Object?>.from(r))
+      .toList();
+
+  int unreadInboxCount() =>
+      _db.select('SELECT count(*) c FROM family_inbox WHERE is_read = 0')
+              .first['c']
+          as int;
+
+  void markInboxRead() => _db.execute('UPDATE family_inbox SET is_read = 1');
+
+  // ---------------------------------------------------------------------------
   // Database Wipe & Portability
   // ---------------------------------------------------------------------------
 
@@ -983,6 +1044,7 @@ class AppDatabase {
       Migrator.createConsentTriggers(_db);
       _db.execute('DELETE FROM profiles WHERE id <> ${ProfileIds.self};');
       _db.execute('DELETE FROM report_text;');
+      _db.execute('DELETE FROM family_inbox;');
       _db.execute('COMMIT;');
     } catch (e) {
       _db.execute('ROLLBACK;');
