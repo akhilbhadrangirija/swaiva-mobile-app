@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -138,28 +139,40 @@ class FamilyStartup {
   FamilyStartup._();
 
   static bool _pushReady = false;
+  static bool _pushListening = false;
 
   static Future<void> run(WidgetRef ref) async {
     final backend = ref.read(familyBackendProvider);
     if (backend == null) return;
+    var step = 'sign-in';
     try {
       final uid = await backend.ensureSignedIn();
       if (uid == null) return;
       final push = ref.read(familyPushProvider);
       if (push != null && !_pushReady) {
-        _pushReady = true;
-        await push.init(onAlert: () => unawaited(syncInbox(ref)));
+        if (!_pushListening) {
+          step = 'push init';
+          await push.init(onAlert: () => unawaited(syncInbox(ref)));
+          _pushListening = true;
+        }
+        step = 'push token';
         final token = await push.token();
+        step = 'device token';
         if (token != null) await backend.registerDeviceToken(token);
+        _pushReady = true;
         push.onTokenRefresh.listen(
           (t) => unawaited(
             backend.registerDeviceToken(t).catchError((Object _) {}),
           ),
         );
       }
+      step = 'inbox';
       await syncInbox(ref);
     } catch (e) {
-      if (kDebugMode) debugPrint('[Family] start-up: ${e.runtimeType}');
+      if (kDebugMode) {
+        final code = e is FirebaseException ? ' ${e.plugin}/${e.code}' : '';
+        debugPrint('[Family] start-up ($step): ${e.runtimeType}$code');
+      }
     }
   }
 
