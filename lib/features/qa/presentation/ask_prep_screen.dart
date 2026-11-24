@@ -91,7 +91,9 @@ class _AskPrepScreenState extends ConsumerState<AskPrepScreen> {
         purpose: ConsentPurpose.explain,
       );
     }
+    if (!mounted) return;
     await ref.read(chatNotifierProvider.notifier).sendMessage(query);
+    if (!mounted) return;
     _scrollToBottom();
   }
 

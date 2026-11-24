@@ -105,6 +105,39 @@ void main() {
       container.dispose();
     });
 
+    test('a reply that arrives after the chat is disposed is saved, not thrown', () async {
+      final vaultRepo = DocumentVaultRepository(
+        db: testDb,
+        vault: EncryptedVault(keystoreProvider: KeystoreProvider()),
+        profileId: 1,
+      );
+      await vaultRepo.seedDemoData();
+      final container = ProviderContainer(
+        overrides: [
+          databaseProvider.overrideWithValue(testDb),
+          biomarkerDictionaryProvider.overrideWith((ref) => Future.value(dictionary)),
+          localLlmServiceProvider.overrideWithValue(
+            LocalLlmService(
+              forcedEngine: AiInferenceEngine.deterministicEngine,
+              simulateStreamDelay: true,
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final notifier = container.read(chatNotifierProvider.notifier);
+      final pending = notifier.sendMessage('What is my HbA1c?');
+      // Leaving Ask or switching profile rebuilds the chat mid-reply.
+      container.invalidate(chatNotifierProvider);
+      container.read(chatNotifierProvider);
+      expect(notifier.mounted, isFalse);
+
+      await expectLater(pending, completes);
+      final saved = testDb.getChatMessages(profileId: 1);
+      expect(saved.map((m) => m.role), containsAllInOrder(['user', 'assistant']));
+    });
+
     testWidgets('HealthChatMessage renders Streaming indicator and cursor when isStreaming is true', (tester) async {
       final message = ChatMessageEntry(
         id: 'msg_stream_1',

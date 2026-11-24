@@ -76,23 +76,31 @@ class ChatNotifier extends StateNotifier<ChatState> {
   final int profileId;
 
   ChatNotifier(this._db, this._ref, {required this.profileId, Uuid? uuid})
-      : _uuid = uuid ?? const Uuid(),
-        super(ChatState(
+    : _uuid = uuid ?? const Uuid(),
+      super(
+        ChatState(
           messages: _db.getChatMessages(
             profileId: profileId,
             sessionId: 'default_session',
           ),
-        )) {
+        ),
+      ) {
     _initEngine();
   }
 
   Future<void> _initEngine() async {
-    final activeEngine = await _ref.read(localLlmServiceProvider).resolveActiveEngine();
+    final activeEngine = await _ref
+        .read(localLlmServiceProvider)
+        .resolveActiveEngine();
+    if (!mounted) return;
     state = state.copyWith(activeEngine: activeEngine);
   }
 
   Future<void> refreshEngine() async {
-    final activeEngine = await _ref.read(localLlmServiceProvider).resolveActiveEngine();
+    final activeEngine = await _ref
+        .read(localLlmServiceProvider)
+        .resolveActiveEngine();
+    if (!mounted) return;
     state = state.copyWith(activeEngine: activeEngine);
   }
 
@@ -119,6 +127,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
       isThinking: true,
     );
 
+    final engineAtStart = state.activeEngine;
     final stopwatch = Stopwatch()..start();
     try {
       final qaService = _ref.read(groundedQaServiceProvider);
@@ -127,16 +136,33 @@ class ChatNotifier extends StateNotifier<ChatState> {
         // one profile's question from the other's records.
         throw StateError('Active profile changed during the request');
       }
-      final stream = qaService.streamQuestionResponse(trimmed, history: previousHistory);
+      final stream = qaService.streamQuestionResponse(
+        trimmed,
+        history: previousHistory,
+      );
 
       final assistantId = _uuid.v4();
       bool hasEmittedFirst = false;
       ChatMessageEntry? liveAssistantMsg;
 
       await for (final event in stream) {
+        // The screen (and this notifier) can go away while the writer is
+        // still working, e.g. on leaving Ask or switching profile. The reply
+        // is still saved below, but state is no longer touched.
+        if (!mounted) {
+          liveAssistantMsg = _assistantMessage(
+            assistantId,
+            userMsg.sessionId,
+            event,
+            stopwatch.elapsedMilliseconds,
+          );
+          continue;
+        }
         ChatTrendSummary? trendSummary;
         if (event.calculatedTrend != null) {
-          trendSummary = ChatTrendSummary.fromBiomarkerTrend(event.calculatedTrend!);
+          trendSummary = ChatTrendSummary.fromBiomarkerTrend(
+            event.calculatedTrend!,
+          );
         }
 
         liveAssistantMsg = ChatMessageEntry(
@@ -183,6 +209,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
           latencyMs: stopwatch.elapsedMilliseconds,
         );
         _db.insertChatMessage(finalMsg, profileId: profileId);
+        if (!mounted) return;
         final updatedList = List<ChatMessageEntry>.from(state.messages);
         if (updatedList.isNotEmpty && updatedList.last.id == assistantId) {
           updatedList[updatedList.length - 1] = finalMsg;
@@ -197,15 +224,16 @@ class ChatNotifier extends StateNotifier<ChatState> {
       stopwatch.stop();
       final errorMsg = ChatMessageEntry(
         id: _uuid.v4(),
-        sessionId: state.activeSessionId ?? 'default_session',
+        sessionId: userMsg.sessionId,
         role: 'assistant',
         content: 'Unable to process query at this time. Please try again.',
-        engine: state.activeEngine,
+        engine: engineAtStart,
         createdAt: DateTime.now().millisecondsSinceEpoch,
         latencyMs: stopwatch.elapsedMilliseconds,
       );
 
       _db.insertChatMessage(errorMsg, profileId: profileId);
+      if (!mounted) return;
       state = state.copyWith(
         messages: [...state.messages, errorMsg],
         isThinking: false,
@@ -213,6 +241,26 @@ class ChatNotifier extends StateNotifier<ChatState> {
       );
     }
   }
+
+  ChatMessageEntry _assistantMessage(
+    String id,
+    String sessionId,
+    GroundedQaStreamEvent event,
+    int latencyMs,
+  ) => ChatMessageEntry(
+    id: id,
+    sessionId: sessionId,
+    role: 'assistant',
+    content: event.accumulatedText,
+    engine: event.engineUsed,
+    citations: event.sourceFacts,
+    trend: event.calculatedTrend == null
+        ? null
+        : ChatTrendSummary.fromBiomarkerTrend(event.calculatedTrend!),
+    createdAt: DateTime.now().millisecondsSinceEpoch,
+    latencyMs: latencyMs,
+    isDeflected: event.isDeflected,
+  );
 
   void clearHistory() {
     final sessionId = state.activeSessionId ?? 'default_session';
@@ -226,7 +274,9 @@ class ChatNotifier extends StateNotifier<ChatState> {
   }
 }
 
-final chatNotifierProvider = StateNotifierProvider<ChatNotifier, ChatState>((ref) {
+final chatNotifierProvider = StateNotifierProvider<ChatNotifier, ChatState>((
+  ref,
+) {
   final db = ref.watch(databaseProvider);
   final profileId = ref.watch(activeProfileIdProvider);
   return ChatNotifier(db, ref, profileId: profileId);
