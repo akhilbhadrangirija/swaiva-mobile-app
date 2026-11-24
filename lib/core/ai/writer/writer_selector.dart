@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import '../grounding/fact_prompt_builder.dart';
 import 'answer_writer.dart';
 import 'cloud_writer.dart';
@@ -53,7 +55,8 @@ class WriterSelector {
     try {
       await onDevice.ensureLoaded();
       return onDevice;
-    } on OnDeviceUnavailable {
+    } on OnDeviceUnavailable catch (e) {
+      if (kDebugMode) debugPrint('[WriterSelector] Gemma unavailable: $e');
       _onDeviceFailed = true;
       return cloud;
     }
@@ -65,13 +68,19 @@ class WriterSelector {
   /// template answer.
   Future<WriterOutput> write(WriterRequest request) async {
     final writer = await select();
+    if (kDebugMode) {
+      // Debug builds only: which writer runs. No question or facts.
+      debugPrint('[WriterSelector] ${writer.path.name} '
+          '(override $override, onDeviceFailed $_onDeviceFailed)');
+    }
     if (writer.path == AiPath.cloud) {
       return WriterOutput(await cloud.write(request), cloud,
           fellBack: _onDeviceFailed);
     }
     try {
       return WriterOutput(await writer.write(request), writer);
-    } on OnDeviceUnavailable {
+    } on OnDeviceUnavailable catch (e) {
+      if (kDebugMode) debugPrint('[WriterSelector] Gemma failed: $e');
       _onDeviceFailed = true;
       return WriterOutput(await cloud.write(request), cloud, fellBack: true);
     }

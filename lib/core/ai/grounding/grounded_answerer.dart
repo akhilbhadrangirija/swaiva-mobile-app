@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import '../ai_engine_types.dart';
 import '../writer/writer_selector.dart';
 import 'citation_swapper.dart';
@@ -70,7 +72,11 @@ class GroundedAnswerer {
   }
 
   /// Null when [reply] passes every check.
-  static TemplateReason? check(String reply, List<Fact> facts, {DateTime? now}) {
+  static TemplateReason? check(
+    String reply,
+    List<Fact> facts, {
+    DateTime? now,
+  }) {
     if (reply.isEmpty) return TemplateReason.emptyReply;
     if (!CitationSwapper.hasCitation(reply)) return TemplateReason.noCitation;
     try {
@@ -88,7 +94,23 @@ class GroundedAnswerer {
     List<Fact> facts,
     TemplateReason reason, [
     Object? error,
-  ]) => GroundedAnswer(
+  ]) {
+    if (kDebugMode) {
+      // Debug builds only: why the writer's reply was not used. Reason and
+      // error only, never the facts or the reply.
+      debugPrint(
+        '[GroundedAnswerer] template: ${reason.name}'
+        '${error == null ? '' : ' (${error.runtimeType}: $error)'}',
+      );
+    }
+    return _templateAnswer(facts, reason, error);
+  }
+
+  GroundedAnswer _templateAnswer(
+    List<Fact> facts,
+    TemplateReason reason,
+    Object? error,
+  ) => GroundedAnswer(
     text: TemplateAnswer.build(facts),
     engine: AiInferenceEngine.deterministicEngine,
     cited: facts.where((f) => f.computedLabel == null).toList(),

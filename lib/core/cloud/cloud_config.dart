@@ -15,7 +15,7 @@ class CloudConfigKeys {
 /// change applies without a release.
 @immutable
 class CloudConfig {
-  static const String defaultGeminiModel = 'gemini-2.5-flash';
+  static const String defaultGeminiModel = 'gemini-3.8-flash';
 
   final String geminiModel;
 
@@ -92,10 +92,28 @@ class RemoteCloudConfigSource implements CloudConfigSource {
         CloudConfigKeys.cloudEnabled: true,
       });
       await rc.activate();
-      unawaited(rc.fetchAndActivate().then((_) {}, onError: (_) {}));
+      unawaited(
+        rc.fetchAndActivate().then(
+          (_) => _debugLog(rc, 'fetched'),
+          onError: (Object e) => _debugLog(rc, 'fetch failed: $e'),
+        ),
+      );
       return RemoteCloudConfigSource._(rc);
     } catch (_) {
       return const StaticCloudConfigSource();
+    }
+  }
+
+  /// Debug builds only: the fetch outcome and the two switch values (never
+  /// health data; Remote Config carries none).
+  static void _debugLog(FirebaseRemoteConfig rc, String outcome) {
+    if (kDebugMode) {
+      debugPrint(
+        '[RemoteConfig] $outcome; status ${rc.lastFetchStatus.name}; '
+        '${CloudConfigKeys.geminiModel}=${rc.getString(CloudConfigKeys.geminiModel)} '
+        '(${rc.getValue(CloudConfigKeys.geminiModel).source.name}), '
+        '${CloudConfigKeys.cloudEnabled}=${rc.getBool(CloudConfigKeys.cloudEnabled)}',
+      );
     }
   }
 

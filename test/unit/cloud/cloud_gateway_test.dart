@@ -154,7 +154,7 @@ void main() {
       expect(sent, isNot(contains('2026')));
       expect(sent, isNot(contains('Alex')));
       expect(sent, isNot(contains('Kamala')));
-      expect(client.models.single, 'gemini-2.5-flash');
+      expect(client.models.single, 'gemini-3.8-flash');
     });
 
     test('question identifiers are removed before sending', () async {

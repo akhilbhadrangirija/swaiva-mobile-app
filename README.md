@@ -49,7 +49,7 @@ The app builds and runs **without** Firebase: the cloud path then reports "not c
 3. Download `google-services.json` to `android/app/google-services.json`. **This file is git-ignored; never commit it.** The Gradle build applies the google-services plugin only when the file exists.
 4. Enable **App Check** with the **Play Integrity** provider for release builds. Firebase AI Logic enforces App Check.
 5. Optional: **Remote Config** parameters
-   - `gemini_model` (string, default `gemini-2.5-flash`)
+   - `gemini_model` (string, default `gemini-3.8-flash`)
    - `cloud_enabled` (boolean, default `true`). Set to `false` to stop all cloud calls without a release.
 
 Only Firebase AI Logic, App Check and Remote Config are used. Firestore, Realtime Database, Storage for user data, Authentication, Analytics, Crashlytics and Cloud Messaging are not used; `test/unit/architecture/firebase_boundary_test.dart` fails if any of them is imported. (`firebase_auth` is pulled in transitively by `firebase_ai`; the app never calls it.)

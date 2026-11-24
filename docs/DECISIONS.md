@@ -126,3 +126,6 @@ This means everyday phones no longer run the prototype's regex extractor on impo
 
 ## D-027 Release APK is arm64-only, including plugin libraries
 `ndk.abiFilters` in the release build type did not remove native libraries that some plugin AARs ship for other ABIs (`libdartjni`, `libdatastore_shared_counter`, `libmlkit_google_ocr_pipeline`). With `armeabi-v7a` folders present, a 32-bit-only phone could install the APK and crash at start (no 32-bit Flutter engine). `androidComponents.onVariants(withBuildType("release"))` now excludes `lib/armeabi-v7a/**`, `lib/armeabi/**`, `lib/x86/**` and `lib/x86_64/**` from release packaging. Verified: release APK has only `arm64-v8a` (70.2 MB, down from 88.8 MB); debug APK keeps all three ABIs.
+
+## D-028 Default Gemini model → `gemini-3.8-flash` (24 Nov 2026)
+First real call from a phone (debug build, App Check debug token) was rejected by Gemini: "models/gemini-2.5-flash is no longer available to new users… use models/gemini-3.8-flash". The compiled default (D-004) is now `gemini-3.8-flash`, matching the value published in Remote Config. Remote Config still overrides it. Debug builds now log the Remote Config fetch outcome (`[RemoteConfig] …`, switch values only) and why an answer fell back to the template (`[GroundedAnswerer] template: <reason>`), both inside `kDebugMode`.

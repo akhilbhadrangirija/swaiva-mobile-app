@@ -3,8 +3,8 @@ import 'package:swaiva_app/core/cloud/cloud_config.dart';
 
 void main() {
   group('CloudConfig', () {
-    test('defaults: gemini-2.5-flash, cloud enabled', () {
-      expect(CloudConfig.defaults.geminiModel, 'gemini-2.5-flash');
+    test('defaults: gemini-3.8-flash, cloud enabled', () {
+      expect(CloudConfig.defaults.geminiModel, 'gemini-3.8-flash');
       expect(CloudConfig.defaults.cloudEnabled, isTrue);
     });
 
