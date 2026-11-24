@@ -47,7 +47,10 @@ class FirestoreFamilyBackend implements FamilyBackend {
       final cred = await _auth.signInAnonymously();
       return cred.user?.uid;
     } catch (e) {
-      if (kDebugMode) debugPrint('[Family] sign-in failed: ${e.runtimeType}');
+      if (kDebugMode) {
+        final code = e is FirebaseAuthException ? ' ${e.code} ${e.message}' : '';
+        debugPrint('[Family] sign-in failed: ${e.runtimeType}$code');
+      }
       return null;
     }
   }

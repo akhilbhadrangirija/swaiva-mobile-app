@@ -78,6 +78,10 @@ curl -sf -X PATCH \
   -H "Content-Type: application/json" \
   -d '{"signIn":{"anonymous":{"enabled":true}}}' >/dev/null \
   || fail "could not enable anonymous sign-in (open Authentication once in the console, then re-run)"
+curl -sf "https://identitytoolkit.googleapis.com/admin/v2/projects/$PROJECT/config" \
+  -H "Authorization: Bearer $token" \
+  -H "x-goog-user-project: $PROJECT" | tr -d ' \n' | grep -q '"anonymous":{"enabled":true' \
+  || fail "anonymous sign-in is not on: open Authentication > Get started in the console, enable Anonymous, then re-run"
 echo "Anonymous sign-in is on"
 
 say "7/8 Installing function dependencies"
