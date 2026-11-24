@@ -9,7 +9,8 @@ import 'package:swaiva_app/core/security/encrypted_vault.dart';
 import 'package:swaiva_app/core/security/keystore_provider.dart';
 import 'package:swaiva_app/features/appointment_prep/domain/visit_brief_service.dart';
 import 'package:swaiva_app/features/demo/demo_seed.dart';
-import 'package:swaiva_app/features/qa/domain/grounded_qa_service.dart';
+import 'package:swaiva_app/core/database/models/document_entry.dart';
+import 'package:swaiva_app/features/extraction/domain/draft_saver.dart';
 import 'package:swaiva_app/features/vault/data/document_vault_repository.dart';
 
 void main() {
@@ -27,39 +28,57 @@ void main() {
       keystoreProvider: KeystoreProvider(),
       customVaultDir: dir.path,
     );
-    await DemoSeed.seedBoth(db: db, vault: vault, now: now);
+    await DemoSeed.seedOwner(db: db, vault: vault, now: now);
   });
   tearDown(() {
     db.dispose();
     dir.deleteSync(recursive: true);
   });
 
-  test('creates the parent profile and 3 reports for each profile', () {
-    expect(db.getProfile(ProfileIds.parent)!.displayName, DemoSeed.parentName);
-    expect(db.getAllDocuments(profileId: 1), hasLength(3));
-    expect(db.getAllDocuments(profileId: 2), hasLength(3));
+  test('one owner: two reports, no second profile', () {
+    expect(db.getProfiles().map((p) => p.id), [ProfileIds.self]);
+    expect(db.getAllDocuments(profileId: 1), hasLength(2));
   });
 
-  test("parent's fasting glucose series is 95, 104, 110 (oldest first)", () {
-    final series =
-        db.getObservationsByCanonicalCode('GLUCOSE_FASTING', profileId: 2);
-    expect(series.map((o) => o.valueNumeric), [95, 104, 110]);
-    expect(series.map((o) => o.abnormalFlag),
-        [AbnormalFlag.normal, AbnormalFlag.high, AbnormalFlag.high]);
-    // Dated relative to "now" so trends and 6-month briefs have data.
-    final last = DateTime.fromMillisecondsSinceEpoch(series.last.observedAt);
-    expect(now.difference(last).inDays, 60);
-  });
+  test('seeded fasting glucose is 95, 104; saving the demo report adds 110',
+      () async {
+    List<double?> series() => db
+        .getObservationsByCanonicalCode('GLUCOSE_FASTING', profileId: 1)
+        .map((o) => o.valueNumeric)
+        .toList();
+    expect(series(), [95, 104]);
 
-  test("the user's own series is different and never includes 110", () {
-    final mine =
+    final (doc, drafts) =
+        await DemoSeed.stageAlertReport(db: db, vault: vault, now: now);
+    expect(doc.processingStatus, ProcessingStatus.needsReview);
+    final dict = BiomarkerDictionary([
+      BiomarkerDefinition(
+        code: 'GLUCOSE_FASTING',
+        name: 'Fasting Glucose',
+        category: 'Glycemic Control',
+        description: '',
+        canonicalUnit: 'mg/dL',
+        refLow: 70,
+        refHigh: 100,
+        aliases: ['fasting glucose'],
+      ),
+    ]);
+    DraftSaver(db: db, dictionary: dict).save(
+      profileId: 1,
+      docId: doc.id,
+      drafts: drafts,
+      observedAt: doc.reportDate!,
+    );
+    final obs =
         db.getObservationsByCanonicalCode('GLUCOSE_FASTING', profileId: 1);
-    expect(mine.map((o) => o.valueNumeric), [88, 91, 86]);
+    expect(obs.map((o) => o.valueNumeric), [95, 104, 110]);
+    expect(obs.last.abnormalFlag, AbnormalFlag.high);
+    expect(obs.last.refRangeRaw, '70-100');
   });
 
   test('all demo data is fictional (no real lab names)', () {
     const real = ['lal', 'apollo', 'srl', 'thyrocare', 'metropolis', 'max'];
-    for (final p in [1, 2]) {
+    for (final p in [1]) {
       for (final d in db.getAllDocuments(profileId: p)) {
         final text = '${d.title} ${d.providerName}'.toLowerCase();
         for (final r in real) {
@@ -69,14 +88,14 @@ void main() {
     }
   });
 
-  test('report text is searchable per profile', () {
-    expect(db.searchReportText('fatty liver', profileId: 2), hasLength(1));
-    expect(db.searchReportText('fatty liver', profileId: 1), isEmpty);
+  test('report text is searchable', () {
     expect(db.searchReportText('vitamin', profileId: 1), isNotEmpty);
+    expect(db.searchReportText('fatty liver', profileId: 1), isEmpty,
+        reason: 'only in the demo report, saved on stage');
   });
 
   test('documents are encrypted PDFs in the vault', () async {
-    final doc = db.getAllDocuments(profileId: 2).first;
+    final doc = db.getAllDocuments(profileId: 1).first;
     final raw = File('${dir.path}/${doc.encryptedFilePath}').readAsBytesSync();
     expect(String.fromCharCodes(raw.take(5)), isNot('%PDF-'));
     final plain = await vault.readAndDecrypt(relativePath: doc.encryptedFilePath);
@@ -84,40 +103,26 @@ void main() {
   });
 
   test('seeding again changes nothing', () async {
-    await DemoSeed.seedBoth(db: db, vault: vault, now: now);
-    expect(db.getAllDocuments(profileId: 1), hasLength(3));
-    expect(db.getAllDocuments(profileId: 2), hasLength(3));
-    expect(db.getProfiles(), hasLength(2));
+    await DemoSeed.seedOwner(db: db, vault: vault, now: now);
+    expect(db.getAllDocuments(profileId: 1), hasLength(2));
+    expect(db.getProfiles(), hasLength(1));
   });
 
-  test('repository seedDemoData delegates to the two-profile seed', () async {
+  test('repository seedDemoData seeds the owner', () async {
     final fresh = AppDatabase.openInMemory();
     addTearDown(fresh.dispose);
     await DocumentVaultRepository(db: fresh, vault: vault, profileId: 1)
         .seedDemoData();
-    expect(fresh.getAllDocuments(profileId: 2), hasLength(3));
+    expect(fresh.getAllDocuments(profileId: 1), hasLength(2));
   });
 
-  test("on demo data, the user's answers never show the parent's 110", () async {
-    final dict = BiomarkerDictionary(const []);
-    final mine = await GroundedQaService(db: db, dictionary: dict, profileId: 1)
-        .answerQuestion('fasting glucose');
-    expect(mine.educationalExplanation, isNot(contains('110')));
-    expect(mine.sourceFacts.map((f) => f.statement).join(' '),
-        isNot(contains('110')));
-  });
-
-  test("the parent's visit brief flags the rising glucose", () {
-    final brief = VisitBriefService(db: db, profileId: 2)
+  test("the owner's visit brief flags the rising glucose", () {
+    final brief = VisitBriefService(db: db, profileId: 1)
         .buildBrief(timeframe: BriefTimeframe.last1Year);
     final codes = [
       ...brief.abnormalTrends.map((t) => t.canonicalCode),
       ...brief.abnormalObservations.map((o) => o.canonicalCode),
     ];
     expect(codes, contains('GLUCOSE_FASTING'));
-    final mine = VisitBriefService(db: db, profileId: 1)
-        .buildBrief(timeframe: BriefTimeframe.last1Year);
-    expect(mine.medications.map((m) => m.drugNameRaw),
-        isNot(contains(startsWith('Metformin'))));
   });
 }

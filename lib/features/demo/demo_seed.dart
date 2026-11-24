@@ -40,56 +40,15 @@ class DemoReport {
   });
 }
 
-/// Fictional demo data for both profiles (spec: "the 95, 104, 110 glucose
-/// series for the parent"). Every lab, name and value here is invented.
+/// Fictional demo data for the phone's owner (pairing demo plan: one owner,
+/// keeping the 95, 104, 110 fasting glucose series). The first two reports
+/// are seeded; the 110 report is [alertReport], saved live during the demo
+/// through the review screen so that saving it sends the family alert.
+/// Every lab, name and value here is invented.
 class DemoSeed {
   DemoSeed._();
 
-  static const String parentName = 'Amma';
-
-  static const List<DemoReport> selfReports = [
-    DemoReport(
-      title: 'Northwind Diagnostics · Annual panel',
-      lab: 'Northwind Diagnostics',
-      daysAgo: 270,
-      results: [
-        DemoResult('HBA1C', 'HbA1c', '5.4', '%', '4.0-5.6'),
-        DemoResult('GLUCOSE_FASTING', 'Fasting Glucose', '88', 'mg/dL', '70-100'),
-        DemoResult('CHOLESTEROL_TOTAL', 'Total Cholesterol', '212', 'mg/dL', '< 200'),
-        DemoResult('VITAMIN_D', 'Vitamin D (25-OH)', '18', 'ng/mL', '30-100'),
-        DemoResult('TSH', 'TSH', '2.1', 'uIU/mL', '0.4-4.0'),
-      ],
-      note: 'Vitamin D low. Cholesterol mildly raised. Review diet and recheck.',
-    ),
-    DemoReport(
-      title: 'Bluepeak Labs · Follow-up',
-      lab: 'Bluepeak Labs',
-      daysAgo: 120,
-      results: [
-        DemoResult('HBA1C', 'HbA1c', '5.5', '%', '4.0-5.6'),
-        DemoResult('GLUCOSE_FASTING', 'Fasting Glucose', '91', 'mg/dL', '70-100'),
-        DemoResult('CHOLESTEROL_TOTAL', 'Total Cholesterol', '198', 'mg/dL', '< 200'),
-        DemoResult('VITAMIN_D', 'Vitamin D (25-OH)', '26', 'ng/mL', '30-100'),
-        DemoResult('HEMOGLOBIN', 'Hemoglobin', '13.9', 'g/dL', '13.0-17.0'),
-      ],
-      note: 'Advised vitamin D supplementation, weekly.',
-      medications: ['Vitamin D3 60000 IU weekly'],
-    ),
-    DemoReport(
-      title: 'Northwind Diagnostics · Lipid and vitamin check',
-      lab: 'Northwind Diagnostics',
-      daysAgo: 30,
-      results: [
-        DemoResult('GLUCOSE_FASTING', 'Fasting Glucose', '86', 'mg/dL', '70-100'),
-        DemoResult('CHOLESTEROL_TOTAL', 'Total Cholesterol', '189', 'mg/dL', '< 200'),
-        DemoResult('LDL_CHOLESTEROL', 'LDL Cholesterol', '118', 'mg/dL', '< 100'),
-        DemoResult('VITAMIN_D', 'Vitamin D (25-OH)', '34', 'ng/mL', '30-100'),
-      ],
-      note: 'Ultrasound abdomen: no abnormality detected.',
-    ),
-  ];
-
-  static const List<DemoReport> parentReports = [
+  static const List<DemoReport> ownerReports = [
     DemoReport(
       title: 'Riverside Clinical Lab · Sugar and kidney panel',
       lab: 'Riverside Clinical Lab',
@@ -98,8 +57,10 @@ class DemoSeed {
         DemoResult('GLUCOSE_FASTING', 'Fasting Glucose', '95', 'mg/dL', '70-100'),
         DemoResult('HBA1C', 'HbA1c', '5.9', '%', '4.0-5.6'),
         DemoResult('CREATININE', 'Serum Creatinine', '0.9', 'mg/dL', '0.6-1.1'),
+        DemoResult('VITAMIN_D', 'Vitamin D (25-OH)', '18', 'ng/mL', '30-100'),
       ],
-      note: 'Fasting sugar within range. HbA1c slightly above range.',
+      note: 'Fasting sugar within range. HbA1c slightly above range. '
+          'Vitamin D low.',
     ),
     DemoReport(
       title: 'Riverside Clinical Lab · Diabetes screening',
@@ -111,36 +72,81 @@ class DemoSeed {
         DemoResult('TSH', 'TSH', '3.8', 'uIU/mL', '0.4-4.0'),
       ],
       note: 'Impaired fasting glucose. Lifestyle advice given.',
-    ),
-    DemoReport(
-      title: 'Riverside Clinical Lab · Follow-up panel',
-      lab: 'Riverside Clinical Lab',
-      daysAgo: 60,
-      results: [
-        DemoResult('GLUCOSE_FASTING', 'Fasting Glucose', '110', 'mg/dL', '70-100'),
-        DemoResult('HBA1C', 'HbA1c', '6.3', '%', '4.0-5.6'),
-        DemoResult('CHOLESTEROL_TOTAL', 'Total Cholesterol', '224', 'mg/dL', '< 200'),
-        DemoResult('CREATININE', 'Serum Creatinine', '1.0', 'mg/dL', '0.6-1.1'),
-      ],
-      note: 'Ultrasound abdomen: mild fatty liver. Started metformin.',
-      medications: ['Metformin 500 mg twice daily'],
+      medications: ['Vitamin D3 60000 IU weekly'],
     ),
   ];
 
-  /// Seeds both profiles, creating the parent profile if needed. A profile
-  /// that already has documents is left untouched.
-  static Future<void> seedBoth({
+  /// The report saved on stage: fasting glucose 110 mg/dL, above the printed
+  /// 70-100 range, so the paired phone gets a family alert.
+  static const DemoReport alertReport = DemoReport(
+    title: 'Riverside Clinical Lab · Follow-up panel',
+    lab: 'Riverside Clinical Lab',
+    daysAgo: 0,
+    results: [
+      DemoResult('GLUCOSE_FASTING', 'Fasting Glucose', '110', 'mg/dL', '70-100'),
+      DemoResult('HBA1C', 'HbA1c', '6.3', '%', '4.0-5.6'),
+      DemoResult('CHOLESTEROL_TOTAL', 'Total Cholesterol', '224', 'mg/dL', '< 200'),
+      DemoResult('CREATININE', 'Serum Creatinine', '1.0', 'mg/dL', '0.6-1.1'),
+    ],
+    note: 'Ultrasound abdomen: mild fatty liver. Started metformin.',
+    medications: ['Metformin 500 mg twice daily'],
+  );
+
+  /// Seeds the owner's reports. Does nothing if the owner has documents.
+  static Future<void> seedOwner({
     required AppDatabase db,
     required EncryptedVault vault,
     DateTime? now,
+  }) => seedProfile(
+    db: db,
+    vault: vault,
+    profileId: ProfileIds.self,
+    reports: ownerReports,
+    now: now,
+  );
+
+  /// Stores [alertReport] as a pending document (PDF in the vault, no rows
+  /// yet) and returns it with its rows as drafts for the review screen.
+  static Future<(DocumentEntry, List<DraftResult>)> stageAlertReport({
+    required AppDatabase db,
+    required EncryptedVault vault,
+    DateTime? now,
+    Uuid uuid = const Uuid(),
   }) async {
-    if (db.getProfile(ProfileIds.parent) == null) {
-      db.insertParentProfile(parentName);
-    }
-    await seedProfile(
-      db: db, vault: vault, profileId: ProfileIds.self, reports: selfReports, now: now);
-    await seedProfile(
-      db: db, vault: vault, profileId: ProfileIds.parent, reports: parentReports, now: now);
+    final ref = now ?? DateTime.now();
+    final at = DateTime(ref.year, ref.month, ref.day);
+    final id = uuid.v4();
+    final path = await vault.encryptAndSaveBytes(
+      plainBytes: await _pdf(alertReport, at),
+      relativePath: 'documents/$id.enc',
+    );
+    final doc = DocumentEntry(
+      id: id,
+      title: alertReport.title,
+      docType: DocType.labReport,
+      encryptedFilePath: path,
+      mimeType: 'application/pdf',
+      providerName: alertReport.lab,
+      reportDate: at.millisecondsSinceEpoch,
+      importedAt: ref.millisecondsSinceEpoch,
+      processingStatus: ProcessingStatus.needsReview,
+    );
+    db.insertDocument(doc, profileId: ProfileIds.self);
+    db.insertReportText(
+      reportId: id,
+      body: _text(alertReport),
+      profileId: ProfileIds.self,
+    );
+    final drafts = [
+      for (final r in alertReport.results)
+        DraftResult(
+          testName: r.name,
+          valueText: r.value,
+          unit: r.unit,
+          refText: r.range,
+        ),
+    ];
+    return (doc, drafts);
   }
 
   static Future<void> seedProfile({

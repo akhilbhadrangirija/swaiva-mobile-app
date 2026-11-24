@@ -1,10 +1,9 @@
 import 'package:flutter/foundation.dart';
 
-/// Fixed profile ids for this build: you (1) and one parent (2).
+/// One owner per phone (pairing demo plan): the profile id is always 1.
 class ProfileIds {
   ProfileIds._();
   static const int self = 1;
-  static const int parent = 2;
 }
 
 enum ProfileRelation {
@@ -33,7 +32,6 @@ class ProfileEntry {
     required this.createdAt,
   });
 
-  bool get isParent => relation == ProfileRelation.parent;
 
   factory ProfileEntry.fromMap(Map<String, dynamic> map) => ProfileEntry(
     id: map['id'] as int,

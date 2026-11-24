@@ -210,8 +210,7 @@ class DocumentVaultRepository {
     db.wipeAllData();
   }
 
-  /// Seeds fictional demo reports for both profiles (you and a parent).
-  /// See `DemoSeed` (spec: the parent's 95, 104, 110 fasting glucose).
+  /// Seeds the owner's fictional demo reports (see `DemoSeed`).
   Future<void> seedDemoData() =>
-      DemoSeed.seedBoth(db: db, vault: vault);
+      DemoSeed.seedOwner(db: db, vault: vault);
 }

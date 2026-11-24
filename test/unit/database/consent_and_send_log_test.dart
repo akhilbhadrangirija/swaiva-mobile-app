@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:swaiva_app/core/database/app_database.dart';
+import 'package:swaiva_app/core/database/migrations.dart';
 import 'package:swaiva_app/core/database/models/consent_record.dart';
 import 'package:swaiva_app/core/database/models/profile_entry.dart';
 
@@ -9,18 +10,55 @@ void main() {
   setUp(() => db = AppDatabase.openInMemory());
   tearDown(() => db.dispose());
 
-  group('profiles', () {
-    test('only one parent can be added; ids are fixed', () {
-      final parent = db.insertParentProfile('  Amma ');
-      expect(parent.id, ProfileIds.parent);
-      expect(parent.displayName, 'Amma');
-      expect(parent.isParent, isTrue);
-      expect(() => db.insertParentProfile('Appa'), throwsStateError);
-      expect(db.getProfiles(), hasLength(2));
+  group('migration v4: one owner per phone', () {
+    // A v3 database with a second profile, its records, consents, send log
+    // and a queued vault file, then migrated to v4.
+    void seedV3SecondProfile(Database raw) {
+      raw.execute("INSERT INTO profiles (id, display_name, relation, created_at) "
+          "VALUES (2, 'Amma', 'parent', 0)");
+      raw.execute("INSERT INTO documents (id, title, doc_type, encrypted_file_path, "
+          "mime_type, imported_at, processing_status, profile_id) VALUES "
+          "('d2', 'Sugar panel', 'LAB_REPORT', 'documents/d2.enc', "
+          "'application/pdf', 0, 'VERIFIED', 2), "
+          "('d1', 'Mine', 'LAB_REPORT', 'documents/d1.enc', "
+          "'application/pdf', 0, 'VERIFIED', 1)");
+      raw.execute("INSERT INTO report_text (report_id, profile_id, body) VALUES "
+          "('d2', 2, 'fasting glucose 110'), ('d1', 1, 'vitamin d 34')");
+      raw.execute("INSERT INTO consents (profile_id, purpose, granted, "
+          "notice_version, changed_at) VALUES (2, 'explain', 1, 'v1', 0), "
+          "(1, 'explain', 1, 'v1', 0)");
+      raw.execute("INSERT INTO send_log (profile_id, purpose, provider, model, "
+          "fact_count, chars_sent, sent_at) VALUES "
+          "(2, 'explain', 'google', 'm', 1, 1, 0)");
+      raw.execute("INSERT OR REPLACE INTO app_settings (key, value) "
+          "VALUES ('active_profile_id', '2')");
+      raw.execute('PRAGMA user_version = 3;');
+    }
+
+    test("deletes the second profile's rows and queues its vault files", () {
+      final raw = db.rawDatabase;
+      seedV3SecondProfile(raw);
+      expect(Migrator.migrate(raw), [4]);
+
+      expect(db.getProfiles().map((p) => p.id), [ProfileIds.self]);
+      int count(String t) => raw
+          .select('SELECT count(*) c FROM $t WHERE profile_id = 2')
+          .first['c'] as int;
+      for (final t in ['documents', 'report_text', 'consents', 'send_log']) {
+        expect(count(t), 0, reason: t);
+      }
+      expect(db.getAllDocuments(profileId: 1).map((d) => d.id), ['d1']);
+      expect(db.getConsentHistory(profileId: 1), hasLength(1));
+      expect(db.getSetting(Migrator.vaultOrphansKey), '["documents/d2.enc"]');
+      expect(db.getSetting('active_profile_id'), isNull);
+      // consents is append-only again afterwards.
+      expect(() => raw.execute('DELETE FROM consents'),
+          throwsA(isA<SqliteException>()));
     });
 
-    test('blank names are rejected', () {
-      expect(() => db.insertParentProfile('  '), throwsArgumentError);
+    test('a fresh install reaches v4 with one profile', () {
+      expect(Migrator.currentVersion(db.rawDatabase), 4);
+      expect(db.getProfiles(), hasLength(1));
     });
   });
 
@@ -61,18 +99,12 @@ void main() {
       expect(db.getConsentHistory(profileId: 1).single.granted, isTrue);
     });
 
-    test('consents are per profile and per purpose', () {
-      db.insertParentProfile('Amma');
+    test('consents are per purpose', () {
       db.insertConsent(
           profileId: 1,
           purpose: ConsentPurpose.explain,
           granted: true,
           noticeVersion: 'v1');
-      expect(
-        db.getLatestConsent(profileId: 2, purpose: ConsentPurpose.explain),
-        isNull,
-        reason: "the user's consent never stands in for the parent's",
-      );
       expect(
         db.getLatestConsent(profileId: 1, purpose: ConsentPurpose.visitBrief),
         isNull,
@@ -95,7 +127,7 @@ void main() {
             granted: true,
             noticeVersion: 'v1'),
         throwsA(isA<SqliteException>()),
-        reason: 'profile 2 does not exist yet (foreign key)',
+        reason: 'profile 2 does not exist (foreign key)',
       );
     });
   });
@@ -118,8 +150,7 @@ void main() {
       ]);
     });
 
-    test('rows are stored and read per profile, newest first', () {
-      db.insertParentProfile('Amma');
+    test('rows are stored and read newest first', () {
       db.insertSendLog(
           profileId: 1,
           purpose: ConsentPurpose.explain,
@@ -136,30 +167,21 @@ void main() {
           factCount: 5,
           charsSent: 900,
           sentAt: DateTime(2026, 11, 2));
-      db.insertSendLog(
-          profileId: 2,
-          purpose: ConsentPurpose.explain,
-          provider: 'google',
-          model: 'gemini-2.5-flash',
-          factCount: 1,
-          charsSent: 100);
       final mine = db.getSendLog(profileId: 1);
       expect(mine.map((e) => e.purpose),
           [ConsentPurpose.visitBrief, ConsentPurpose.explain]);
-      expect(db.getSendLog(profileId: 2), hasLength(1));
     });
   });
 
   group('vault wipe', () {
-    test('clears consents, send log and the parent; keeps profile 1', () {
-      db.insertParentProfile('Amma');
+    test('clears consents and send log; keeps profile 1', () {
       db.insertConsent(
-          profileId: 2,
+          profileId: 1,
           purpose: ConsentPurpose.explain,
           granted: true,
           noticeVersion: 'v1');
       db.insertSendLog(
-          profileId: 2,
+          profileId: 1,
           purpose: ConsentPurpose.explain,
           provider: 'google',
           model: 'm',
@@ -167,8 +189,8 @@ void main() {
           charsSent: 1);
       db.wipeAllData();
       expect(db.getProfiles().map((p) => p.id), [1]);
-      expect(db.getConsentHistory(profileId: 2), isEmpty);
-      expect(db.getSendLog(profileId: 2), isEmpty);
+      expect(db.getConsentHistory(profileId: 1), isEmpty);
+      expect(db.getSendLog(profileId: 1), isEmpty);
       // Append-only protection is back after the wipe.
       db.insertConsent(
           profileId: 1,

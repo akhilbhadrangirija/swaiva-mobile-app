@@ -4,15 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_typography.dart';
 import '../../../core/database/models/consent_record.dart';
-import '../../../core/database/models/profile_entry.dart';
-import '../../vault/presentation/vault_providers.dart';
 import '../domain/purpose_copy.dart';
 import 'consent_providers.dart';
 
 /// One-screen notice shown before the first cloud call for a purpose.
-///
-/// For the parent's profile it asks to hand the phone over, and the parent
-/// taps "I agree" themselves; that tap is what records the parent's consent.
 class ConsentNoticeSheet extends ConsumerWidget {
   final int profileId;
   final ConsentPurpose purpose;
@@ -47,9 +42,6 @@ class ConsentNoticeSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final copy = PurposeCopy.of(purpose);
-    final profile = ref.watch(databaseProvider).getProfile(profileId);
-    final isParent = profile?.relation == ProfileRelation.parent;
-    final name = profile?.displayName ?? '';
 
     Widget heading(String t) => Padding(
       padding: const EdgeInsets.only(top: 14, bottom: 4),
@@ -75,26 +67,6 @@ class ConsentNoticeSheet extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (isParent)
-              Container(
-                key: const ValueKey('parent-handover'),
-                margin: const EdgeInsets.only(bottom: 14),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: AppColors.primaryContainer,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  'Please hand the phone to $name. This is about their '
-                  'records, so $name needs to read this and decide.',
-                  style: const TextStyle(
-                    fontFamily: AppTypography.fontSans,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.bright,
-                  ),
-                ),
-              ),
             Text(
               copy.title,
               style: const TextStyle(
@@ -120,10 +92,10 @@ class ConsentNoticeSheet extends ConsumerWidget {
               onPressed: () {
                 ref
                     .read(consentRepositoryProvider)
-                    .grant(profileId, purpose, agreedBySubject: true);
+                    .grant(profileId, purpose);
                 Navigator.of(context).pop(true);
               },
-              child: Text(isParent ? '$name: I agree' : 'I agree'),
+              child: const Text('I agree'),
             ),
             const SizedBox(height: 6),
             TextButton(

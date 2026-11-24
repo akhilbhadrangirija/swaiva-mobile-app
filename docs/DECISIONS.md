@@ -129,3 +129,11 @@ This means everyday phones no longer run the prototype's regex extractor on impo
 
 ## D-028 Default Gemini model → `gemini-3.8-flash` (24 Nov 2026)
 First real call from a phone (debug build, App Check debug token) was rejected by Gemini: "models/gemini-2.5-flash is no longer available to new users… use models/gemini-3.8-flash". The compiled default (D-004) is now `gemini-3.8-flash`, matching the value published in Remote Config. Remote Config still overrides it. Debug builds now log the Remote Config fetch outcome (`[RemoteConfig] …`, switch values only) and why an answer fell back to the template (`[GroundedAnswerer] template: <reason>`), both inside `kDebugMode`.
+
+## D-029 Pairing demo, phase 1: one owner per phone (24 Nov 2026)
+Source: "Swaiva — Pairing and family alerts: demo plan" (replaces the two-profile scope; the build before it is tagged `showcase-2026-11-27`, work continues on `feat/pairing-alerts`).
+- The profile switcher, "Add a parent" and the consent hand-over screen are removed. `activeProfileIdProvider` is now a plain `Provider<int>` that always returns `ProfileIds.self`; DAO methods keep their required `profileId` and the SQL filter, fixed to 1.
+- Migration v4 deletes profile 2's rows (records, report text, chat, consents, send log), its profile row and the stored active-profile setting. Consent triggers are dropped and recreated inside the step. A migration only touches SQLite, so the vault paths of the deleted documents are queued in `app_settings.vault_orphans` and `VaultOrphans.sweep` deletes the files after start-up (paths that fail stay queued).
+- Consents: `grant` no longer takes `agreedBySubject`; every switch belongs to the owner. Consents stay append-only.
+- Demo data: one owner. The seed holds the 95 and 104 fasting glucose reports; the 110 report is `DemoSeed.alertReport`, saved live during the demo through the review screen (`stageAlertReport`), so saving it is what sends the family alert. After it is saved, the series is 95, 104, 110.
+- Tests: the profile-isolation, profile-switcher and parent-consent tests are deleted; tests that used profile 2 only as a data container now use profile 1. New tests cover migration v4 and the live demo report.

@@ -16,7 +16,6 @@ import '../../features/vault/presentation/vault_providers.dart';
 import '../../shared/widgets/swaiva_icon_button.dart';
 import '../../shared/widgets/swaiva_logo.dart';
 import '../../features/extraction/presentation/report_read_flow.dart';
-import '../../features/profiles/presentation/active_profile_provider.dart';
 
 /// Top-level application shell with custom HTML-matching Header,
 /// Greeting bar, Floating Bottom Navigation, and Ingestion Action Sheet.
@@ -258,10 +257,7 @@ class _AppShellState extends ConsumerState<AppShell> {
   Widget _buildGreeting(String dateStr) {
     final db = ref.watch(databaseProvider);
     final userName = db.getSetting('user_profile_name') ?? 'Alex';
-    final active = ref.watch(activeProfileProvider);
-    final greeting = active != null && active.isParent
-        ? "Viewing ${active.displayName}'s records"
-        : 'Good morning, $userName';
+    final greeting = 'Good morning, $userName';
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(21, 2, 21, 10),

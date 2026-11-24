@@ -44,7 +44,7 @@ void main() {
           importedAt: at,
           processingStatus: ProcessingStatus.verified,
         ),
-        profileId: 2,
+        profileId: 1,
       );
       db.insertObservations([
         ObservationEntry(
@@ -64,14 +64,13 @@ void main() {
           bboxJson: '[0,0,1,1]',
           confidence: 0.95,
         ),
-      ], profileId: 2);
+      ], profileId: 1);
       i++;
     }
   }
 
   setUp(() {
     db = AppDatabase.openInMemory();
-    db.insertParentProfile('Kamala');
     seedParentSeries();
     consents = ConsentRepository(db);
     gemini = FakeGeminiClient();
@@ -100,7 +99,7 @@ void main() {
 
   test('parse keeps at most 3 checked, cited questions', () {
     final d = dq(flagship: false);
-    final facts = d.factsFor(2, brief(2));
+    final facts = d.factsFor(1, brief(1));
     final qs = DoctorQuestions.parse(goodReply, facts, now: now);
     expect(qs, hasLength(3));
     expect(qs.any((q) => q.contains('99')), isFalse,
@@ -111,19 +110,19 @@ void main() {
 
   test('flagship: written on the phone, no consent, nothing sent', () async {
     gemma.reply = goodReply;
-    final qs = await dq(flagship: true).generate(2, brief(2));
+    final qs = await dq(flagship: true).generate(1, brief(1));
     expect(qs, isNotEmpty);
     expect(gemini.prompts, isEmpty);
-    expect(db.getSendLog(profileId: 2), isEmpty);
+    expect(db.getSendLog(profileId: 1), isEmpty);
     expect(gemma.prompts.single, contains('at most 3 questions'));
   });
 
-  test('everyday + visit_brief on (parent agreed): Gemini, logged', () async {
-    consents.grant(2, ConsentPurpose.visitBrief, agreedBySubject: true);
+  test('everyday + visit_brief on : Gemini, logged', () async {
+    consents.grant(1, ConsentPurpose.visitBrief);
     gemini.reply = (_) => goodReply;
-    final qs = await dq(flagship: false).generate(2, brief(2));
+    final qs = await dq(flagship: false).generate(1, brief(1));
     expect(qs, hasLength(3));
-    final log = db.getSendLog(profileId: 2).single;
+    final log = db.getSendLog(profileId: 1).single;
     expect(log.purpose, ConsentPurpose.visitBrief);
     final sent = gemini.prompts.single;
     expect(sent, isNot(contains('Kamala')));
@@ -131,17 +130,9 @@ void main() {
   });
 
   test('everyday + visit_brief off: no AI questions, nothing sent', () async {
-    consents.grant(2, ConsentPurpose.explain, agreedBySubject: true);
-    final qs = await dq(flagship: false).generate(2, brief(2));
+    consents.grant(1, ConsentPurpose.explain);
+    final qs = await dq(flagship: false).generate(1, brief(1));
     expect(qs, isEmpty);
-    expect(gemini.prompts, isEmpty);
-  });
-
-  test("the user's brief never uses the parent's results", () async {
-    consents.grant(1, ConsentPurpose.visitBrief, agreedBySubject: true);
-    final d = dq(flagship: false);
-    expect(d.factsFor(1, brief(1)), isEmpty);
-    expect(await d.generate(1, brief(1)), isEmpty);
     expect(gemini.prompts, isEmpty);
   });
 
@@ -150,7 +141,7 @@ void main() {
       profileName: 'Kamala',
       aiQuestions: ['Is 110 mg/dL something to act on? (Parent sugar panel 3, 1 Nov 2026)'],
     );
-    final bytes = await VisitBriefService(db: db, profileId: 2).generatePdfBytes(b);
+    final bytes = await VisitBriefService(db: db, profileId: 1).generatePdfBytes(b);
     expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
     expect(bytes.length, greaterThan(1000));
   });

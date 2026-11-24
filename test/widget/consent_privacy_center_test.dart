@@ -7,14 +7,12 @@ import 'package:swaiva_app/core/firebase/firebase_bootstrap.dart';
 import 'package:swaiva_app/core/firebase/firebase_providers.dart';
 import 'package:swaiva_app/features/consent/presentation/consent_notice_sheet.dart';
 import 'package:swaiva_app/features/privacy_center/presentation/cloud_privacy_section.dart';
-import 'package:swaiva_app/features/profiles/presentation/active_profile_provider.dart';
 import 'package:swaiva_app/features/vault/presentation/vault_providers.dart';
 
 void main() {
   late AppDatabase db;
   setUp(() {
     db = AppDatabase.openInMemory();
-    db.insertParentProfile('Kamala');
   });
   tearDown(() => db.dispose());
 
@@ -93,29 +91,6 @@ void main() {
           isFalse);
     });
 
-    testWidgets("parent's notice asks to hand over and the parent agrees",
-        (tester) async {
-      final results = <bool>[];
-      await tester.pumpWidget(
-          wrap(opener(2, ConsentPurpose.explain, results), activeProfile: 2));
-      await tester.tap(find.text('open'));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('parent-handover')), findsOneWidget);
-      expect(find.textContaining('hand the phone to Kamala'), findsOneWidget);
-      expect(find.text('Kamala: I agree'), findsOneWidget);
-      await tester.ensureVisible(find.byKey(const ValueKey('consent-agree')));
-      await tester.tap(find.byKey(const ValueKey('consent-agree')));
-      await tester.pumpAndSettle();
-      expect(results, [true]);
-      expect(
-          db.getLatestConsent(profileId: 2, purpose: ConsentPurpose.explain)!
-              .granted,
-          isTrue);
-      expect(
-          db.getLatestConsent(profileId: 1, purpose: ConsentPurpose.explain),
-          isNull,
-          reason: "parent's agreement never stands in for the user's");
-    });
   });
 
   group('CloudPrivacySection', () {
@@ -174,47 +149,11 @@ void main() {
           model: 'gemini-2.5-flash',
           factCount: 3,
           charsSent: 512);
-      db.insertSendLog(
-          profileId: 2,
-          purpose: ConsentPurpose.explain,
-          provider: 'google',
-          model: 'gemini-2.5-flash',
-          factCount: 9,
-          charsSent: 999);
       await tester.pumpWidget(wrap(const CloudPrivacySection()));
       await tester.pumpAndSettle();
       expect(find.text('SEND LOG · 1 CALL'), findsOneWidget);
       expect(find.textContaining('3 facts · 512 characters · gemini-2.5-flash'),
           findsOneWidget);
-      expect(find.textContaining('999'), findsNothing,
-          reason: "the parent's log is not shown on the user's profile");
-    });
-
-    testWidgets('switches follow the active profile', (tester) async {
-      db.insertConsent(
-          profileId: 2,
-          purpose: ConsentPurpose.readReport,
-          granted: true,
-          noticeVersion: 'v1');
-      await tester.pumpWidget(wrap(const CloudPrivacySection()));
-      await tester.pumpAndSettle();
-      expect(
-          tester
-              .widget<SwitchListTile>(
-                  find.byKey(const ValueKey('consent-switch-read_report')))
-              .value,
-          isFalse);
-      final c = ProviderScope.containerOf(
-          tester.element(find.byType(CloudPrivacySection)));
-      c.read(activeProfileIdProvider.notifier).select(2);
-      await tester.pumpAndSettle();
-      expect(find.textContaining('KAMALA'), findsOneWidget);
-      expect(
-          tester
-              .widget<SwitchListTile>(
-                  find.byKey(const ValueKey('consent-switch-read_report')))
-              .value,
-          isTrue);
     });
 
     testWidgets('shows when the cloud is not configured', (tester) async {

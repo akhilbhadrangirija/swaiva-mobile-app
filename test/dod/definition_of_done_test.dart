@@ -46,7 +46,7 @@ void main() {
   setUp(() async {
     db = AppDatabase.openInMemory();
     vaultDir = Directory.systemTemp.createTempSync('dod_');
-    await DemoSeed.seedBoth(
+    await DemoSeed.seedOwner(
       db: db,
       vault: EncryptedVault(
         keystoreProvider: KeystoreProvider(),
@@ -55,10 +55,8 @@ void main() {
     );
     db.renameProfile(ProfileIds.self, 'Alex Mathew');
     consents = ConsentRepository(db);
-    for (final p in [ProfileIds.self, ProfileIds.parent]) {
-      for (final purpose in ConsentPurpose.values) {
-        consents.grant(p, purpose, agreedBySubject: true);
-      }
+    for (final purpose in ConsentPurpose.values) {
+      consents.grant(ProfileIds.self, purpose);
     }
     // Replies cite f1 with the fact's own value, so they pass the checks.
     gemini = FakeGeminiClient(reply: (prompt) {
@@ -102,20 +100,16 @@ void main() {
   test('DoD 1: the same question gets a cited, correct answer on both phones',
       () async {
     final gemma = FakeGemmaRuntime();
-    for (final q in questions.take(3)) {
+    for (final q in questions.take(2)) {
       final obs = db.getObservationsByCanonicalCode(
-          q.contains('glucose')
-              ? 'GLUCOSE_FASTING'
-              : q.contains('HbA1c')
-                  ? 'HBA1C'
-                  : 'CHOLESTEROL_TOTAL',
-          profileId: ProfileIds.parent);
+          q.contains('glucose') ? 'GLUCOSE_FASTING' : 'HBA1C',
+          profileId: ProfileIds.self);
       final latest = obs.last.valueText;
       gemma.reply = 'The latest value was $latest [f1].';
-      final onPhone = await qa(ProfileIds.parent, selector(flagship: true, gemma: gemma))
+      final onPhone = await qa(ProfileIds.self, selector(flagship: true, gemma: gemma))
           .answerQuestion(q);
       final inCloud =
-          await qa(ProfileIds.parent, selector(flagship: false)).answerQuestion(q);
+          await qa(ProfileIds.self, selector(flagship: false)).answerQuestion(q);
       expect(onPhone.engineUsed, AiInferenceEngine.gemma4LiteRt, reason: q);
       expect(inCloud.engineUsed, AiInferenceEngine.cloudRelayGeminiFlash, reason: q);
       expect(onPhone.educationalExplanation, inCloud.educationalExplanation,
@@ -128,49 +122,24 @@ void main() {
   test('DoD 2: turning a switch off stops cloud calls; the log shows each call',
       () async {
     final s = selector(flagship: false);
-    await qa(ProfileIds.parent, s).answerQuestion(questions[0]);
-    await qa(ProfileIds.parent, s).answerQuestion(questions[1]);
-    expect(db.getSendLog(profileId: ProfileIds.parent), hasLength(2));
+    await qa(ProfileIds.self, s).answerQuestion(questions[0]);
+    await qa(ProfileIds.self, s).answerQuestion(questions[1]);
+    expect(db.getSendLog(profileId: ProfileIds.self), hasLength(2));
 
-    consents.revoke(ProfileIds.parent, ConsentPurpose.explain);
-    final after = await qa(ProfileIds.parent, s).answerQuestion(questions[2]);
+    consents.revoke(ProfileIds.self, ConsentPurpose.explain);
+    final after = await qa(ProfileIds.self, s).answerQuestion(questions[2]);
     expect(after.engineUsed, AiInferenceEngine.deterministicEngine,
         reason: 'template answer, no cloud');
     expect(gemini.prompts, hasLength(2));
-    final log = db.getSendLog(profileId: ProfileIds.parent);
+    final log = db.getSendLog(profileId: ProfileIds.self);
     expect(log, hasLength(2), reason: 'one row per call that was made');
     expect(log.every((e) => e.purpose == ConsentPurpose.explain), isTrue);
   });
 
-  test("DoD 3: the parent's data never appears in the user's answers",
-      () async {
-    final parentValues = db
-        .getObservationsByCanonicalCode('GLUCOSE_FASTING', profileId: ProfileIds.parent)
-        .map((o) => o.valueText)
-        .toSet(); // 95, 104, 110
-    final s = selector(flagship: false);
-    for (final q in questions) {
-      final a = await qa(ProfileIds.self, s).answerQuestion(q);
-      final text = '${a.educationalExplanation} '
-          '${a.sourceFacts.map((f) => f.statement).join(' ')}';
-      for (final v in parentValues) {
-        expect(RegExp('\\b$v\\b').hasMatch(text), isFalse, reason: '$q -> $v');
-      }
-      expect(text, isNot(contains('Riverside')), reason: q);
-      expect(text, isNot(contains('fatty liver')), reason: q);
-    }
-    // Every payload sent for the user holds only the user's facts.
-    for (final p in gemini.prompts) {
-      for (final v in parentValues) {
-        expect(RegExp('\\]?[^\\n]*: $v ').hasMatch(p), isFalse);
-      }
-    }
-  });
-
   test('DoD 4: no absolute date, name or ID in any payload sent to Gemini',
       () async {
-    // Every purpose, both profiles, both writer paths falling back to cloud.
-    for (final profileId in [ProfileIds.self, ProfileIds.parent]) {
+    // Every purpose, the owner's profile, writer path falling back to cloud.
+    for (final profileId in [ProfileIds.self]) {
       final s = selector(flagship: false);
       for (final q in questions) {
         await qa(profileId, s).answerQuestion(q);
@@ -190,14 +159,14 @@ void main() {
             .catchError((Object _) => const <Never>[]);
       }
     }
-    expect(gemini.prompts.length, greaterThan(20));
+    expect(gemini.prompts.length, greaterThanOrEqualTo(7));
 
     final names = db.getProfiles().map((p) => p.displayName).toList();
     final ids = [
-      for (final p in [1, 2]) ...db.getAllDocuments(profileId: p).map((d) => d.id),
+      for (final p in [1]) ...db.getAllDocuments(profileId: p).map((d) => d.id),
     ];
     final dates = <String>{
-      for (final p in [1, 2])
+      for (final p in [1])
         for (final d in db.getAllDocuments(profileId: p)) ...[
           DateFormat('d MMM yyyy').format(DateTime.fromMillisecondsSinceEpoch(d.reportDate!)),
           DateFormat('dd/MM/yyyy').format(DateTime.fromMillisecondsSinceEpoch(d.reportDate!)),
@@ -264,11 +233,11 @@ void main() {
 
   test('facts sent are only test, value, unit, printed range, relative date',
       () {
-    final obs = db.getObservationsByCanonicalCode('HBA1C', profileId: ProfileIds.parent);
-    final facts = FactBuilder.fromObservations(db, ProfileIds.parent, obs);
+    final obs = db.getObservationsByCanonicalCode('HBA1C', profileId: ProfileIds.self);
+    final facts = FactBuilder.fromObservations(db, ProfileIds.self, obs);
     final prompt = FactPromptBuilder.build(WriterRequest(
       purpose: ConsentPurpose.explain,
-      profileId: ProfileIds.parent,
+      profileId: ProfileIds.self,
       task: WriterTask.answer,
       question: 'q',
       facts: facts,

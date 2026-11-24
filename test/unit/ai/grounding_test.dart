@@ -123,7 +123,7 @@ void main() {
     setUp(() {
       db = AppDatabase.openInMemory();
       consents = ConsentRepository(db)
-        ..grant(1, ConsentPurpose.explain, agreedBySubject: true);
+        ..grant(1, ConsentPurpose.explain);
       gemini = FakeGeminiClient();
       gemma = FakeGemmaRuntime();
     });
@@ -222,7 +222,6 @@ void main() {
 
     setUp(() {
       db = AppDatabase.openInMemory();
-      db.insertParentProfile('Kamala');
       var i = 0;
       for (final (v, month) in [(95.0, 1), (104.0, 5), (110.0, 8)]) {
         final id = 'p$i';
@@ -237,7 +236,7 @@ void main() {
             importedAt: DateTime(2026, month, 10).millisecondsSinceEpoch,
             processingStatus: ProcessingStatus.verified,
           ),
-          profileId: 2,
+          profileId: 1,
         );
         db.insertObservations([
           ObservationEntry(
@@ -257,7 +256,7 @@ void main() {
             bboxJson: '[0,0,1,1]',
             confidence: 0.95,
           ),
-        ], profileId: 2);
+        ], profileId: 1);
         i++;
       }
       gemini = FakeGeminiClient();
@@ -265,23 +264,23 @@ void main() {
     tearDown(() => db.dispose());
 
     test('facts are newest first with a Dart-computed change', () {
-      final obs = db.getObservationsByCanonicalCode('GLUCOSE_FASTING', profileId: 2);
-      final facts = FactBuilder.fromObservations(db, 2, obs);
+      final obs = db.getObservationsByCanonicalCode('GLUCOSE_FASTING', profileId: 1);
+      final facts = FactBuilder.fromObservations(db, 1, obs);
       expect(facts.take(3).map((f) => f.valueText), ['110', '104', '95']);
       final delta = facts.last;
       expect(delta.computedLabel, isNotNull);
       expect(delta.valueText, '+6');
     });
 
-    test('Ask on the parent profile: cited answer via Gemini', () async {
+    test("Ask on the owner's profile: cited answer via Gemini", () async {
       final consents = ConsentRepository(db)
-        ..grant(2, ConsentPurpose.explain, agreedBySubject: true);
+        ..grant(1, ConsentPurpose.explain);
       gemini.reply = (_) =>
           'Fasting glucose was 110 mg/dL [f1], up 6 mg/dL since the previous report [f4].';
       final qa = GroundedQaService(
         db: db,
         dictionary: BiomarkerDictionary(const []),
-        profileId: 2,
+        profileId: 1,
         answerer: GroundedAnswerer(WriterSelector(
           device: FakeDeviceSpecSource(everydaySpec),
           onDevice: OnDeviceWriter(runtime: FakeGemmaRuntime()),
@@ -298,7 +297,7 @@ void main() {
       expect(sent, isNot(contains('Kamala')));
       expect(sent, isNot(contains('Parent sugar panel')));
       expect(sent, isNot(contains('2026')));
-      expect(db.getSendLog(profileId: 2), hasLength(1));
+      expect(db.getSendLog(profileId: 1), hasLength(1));
     });
   });
 }

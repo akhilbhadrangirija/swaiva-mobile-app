@@ -41,7 +41,7 @@ void main() {
   setUp(() {
     db = AppDatabase.openInMemory();
     consents = ConsentRepository(db)
-      ..grant(1, ConsentPurpose.explain, agreedBySubject: true);
+      ..grant(1, ConsentPurpose.explain);
     gemini = FakeGeminiClient();
     cloud = CloudWriter(makeGateway(db, consents, gemini));
   });

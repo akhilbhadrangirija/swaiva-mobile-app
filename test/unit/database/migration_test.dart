@@ -71,7 +71,7 @@ void main() {
 
     test('reaches the latest version', () {
       expect(Migrator.currentVersion(raw), Migrator.latestVersion);
-      expect(Migrator.latestVersion, 3);
+      expect(Migrator.latestVersion, 4);
     });
 
     test('creates profile 1 (self) and the new tables', () {

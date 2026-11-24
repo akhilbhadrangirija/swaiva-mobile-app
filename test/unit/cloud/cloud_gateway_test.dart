@@ -34,13 +34,12 @@ void main() {
   setUp(() {
     db = AppDatabase.openInMemory();
     db.renameProfile(1, 'Alex');
-    db.insertParentProfile('Kamala');
     consents = ConsentRepository(db);
     client = FakeGeminiClient();
   });
   tearDown(() => db.dispose());
 
-  group('consent gating (invariants 2, 3)', () {
+  group('consent gating (invariant 2)', () {
     test('no consent answered -> blocked, nothing sent, nothing logged',
         () async {
       final g = makeGateway(db, consents, client);
@@ -54,7 +53,7 @@ void main() {
     });
 
     test('consent off -> blocked', () async {
-      consents.grant(1, ConsentPurpose.explain, agreedBySubject: true);
+      consents.grant(1, ConsentPurpose.explain);
       consents.revoke(1, ConsentPurpose.explain);
       final g = makeGateway(db, consents, client);
       await expectLater(
@@ -66,33 +65,15 @@ void main() {
     });
 
     test('consent is per purpose', () async {
-      consents.grant(1, ConsentPurpose.readReport, agreedBySubject: true);
+      consents.grant(1, ConsentPurpose.readReport);
       final g = makeGateway(db, consents, client);
       await expectLater(g.write(req()), throwsA(isA<CloudCallBlocked>()));
       expect(client.prompts, isEmpty);
     });
 
-    test("the user's consent never covers the parent's profile", () async {
-      consents.grant(1, ConsentPurpose.explain, agreedBySubject: true);
-      final g = makeGateway(db, consents, client);
-      await expectLater(
-          g.write(req(profileId: 2)), throwsA(isA<CloudCallBlocked>()));
-      expect(client.prompts, isEmpty);
-    });
-
-    test('parent consent needs the parent\'s own agreement', () {
-      expect(
-        () => consents.grant(2, ConsentPurpose.explain, agreedBySubject: false),
-        throwsA(isA<ParentAgreementRequired>()),
-      );
-      expect(consents.isGranted(2, ConsentPurpose.explain), isFalse);
-      consents.grant(2, ConsentPurpose.explain, agreedBySubject: true);
-      expect(consents.isGranted(2, ConsentPurpose.explain), isTrue);
-    });
-
     test('turning a switch off drops a call that is already queued',
         () async {
-      consents.grant(1, ConsentPurpose.explain, agreedBySubject: true);
+      consents.grant(1, ConsentPurpose.explain);
       final g = makeGateway(db, consents, client);
       client.gate = Completer<void>();
 
@@ -112,7 +93,7 @@ void main() {
   });
 
   group('availability', () {
-    setUp(() => consents.grant(1, ConsentPurpose.explain, agreedBySubject: true));
+    setUp(() => consents.grant(1, ConsentPurpose.explain));
 
     test('Firebase not configured -> blocked', () async {
       final g = makeGateway(db, consents, client,
@@ -138,8 +119,8 @@ void main() {
 
   group('payload (invariant 1) and send log (invariant 4)', () {
     setUp(() {
-      consents.grant(1, ConsentPurpose.explain, agreedBySubject: true);
-      consents.grant(2, ConsentPurpose.explain, agreedBySubject: true);
+      consents.grant(1, ConsentPurpose.explain);
+      consents.grant(1, ConsentPurpose.explain);
     });
 
     test('payload holds only purpose, question and fact lines', () async {
@@ -160,11 +141,11 @@ void main() {
     test('question identifiers are removed before sending', () async {
       final g = makeGateway(db, consents, client);
       await g.write(req(
-        profileId: 2,
-        question: "Is Kamala's sugar from 12/08/2026 OK? Call 9876543210",
+        profileId: 1,
+        question: "Is Alex's sugar from 12/08/2026 OK? Call 9876543210",
       ));
       final sent = client.prompts.single;
-      expect(sent, isNot(contains('Kamala')));
+      expect(sent, isNot(contains('Alex')));
       expect(sent, isNot(contains('9876543210')));
       expect(sent, isNot(contains('12/08/2026')));
     });
@@ -205,7 +186,6 @@ void main() {
       expect(log.model, 'gemini-2.5-flash-lite');
       expect(log.factCount, 2);
       expect(log.charsSent, client.prompts.single.length);
-      expect(db.getSendLog(profileId: 2), isEmpty);
     });
 
     test('a call that fails after sending is still logged', () async {
@@ -217,7 +197,7 @@ void main() {
 
     test('extraction sends scrubbed, date-free text with a JSON schema',
         () async {
-      consents.grant(1, ConsentPurpose.readReport, agreedBySubject: true);
+      consents.grant(1, ConsentPurpose.readReport);
       client.reply = (_) => '{"results": []}';
       final g = makeGateway(db, consents, client);
       final out = await g.extractReport(

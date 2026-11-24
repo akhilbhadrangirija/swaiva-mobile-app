@@ -119,8 +119,7 @@ HbA1c 6.8 % 4.0-5.6
     late AppDatabase db;
     setUp(() {
       db = AppDatabase.openInMemory();
-      db.insertParentProfile('Kamala');
-      db.insertDocument(_doc('p-doc'), profileId: 2);
+      db.insertDocument(_doc('p-doc'), profileId: 1);
     });
     tearDown(() => db.dispose());
 
@@ -128,7 +127,7 @@ HbA1c 6.8 % 4.0-5.6
       final date = DateTime(2026, 8, 20).millisecondsSinceEpoch;
       final n = DraftSaver(db: db, dictionary: BiomarkerDictionary(const []))
           .save(
-        profileId: 2,
+        profileId: 1,
         docId: 'p-doc',
         observedAt: date,
         ocrText: 'Fasting Glucose 110 mg/dL. Call 9876543210',
@@ -145,35 +144,22 @@ HbA1c 6.8 % 4.0-5.6
         ],
       );
       expect(n, 4);
-      final obs = db.getObservationsForDocument('p-doc', profileId: 2);
+      final obs = db.getObservationsForDocument('p-doc', profileId: 1);
       final byName = {for (final o in obs) o.rawTestName: o};
       expect(byName['Fasting Glucose']!.abnormalFlag, AbnormalFlag.high);
       expect(byName['HbA1c']!.abnormalFlag, AbnormalFlag.normal);
       expect(byName['Vitamin D']!.abnormalFlag, AbnormalFlag.low);
       expect(byName['Urine sugar']!.abnormalFlag, AbnormalFlag.unknown);
       expect(obs.every((o) => o.isUserVerified && o.observedAt == date), isTrue);
-      expect(db.getObservationsForDocument('p-doc', profileId: 1), isEmpty);
 
-      final doc = db.getDocumentById('p-doc', profileId: 2)!;
+      final doc = db.getDocumentById('p-doc', profileId: 1)!;
       expect(doc.processingStatus, ProcessingStatus.verified);
       expect(doc.reportDate, date);
 
-      final fts = db.searchOcrFts('Glucose', profileId: 2).single;
+      final fts = db.searchOcrFts('Glucose', profileId: 1).single;
       expect(fts['raw_text'], isNot(contains('9876543210')),
           reason: 'indexed text is scrubbed');
     });
 
-    test("refuses to save into a document of another profile", () {
-      expect(
-        () => DraftSaver(db: db, dictionary: BiomarkerDictionary(const []))
-            .save(
-          profileId: 1,
-          docId: 'p-doc',
-          observedAt: 0,
-          drafts: [DraftResult(testName: 'X', valueText: '1')],
-        ),
-        throwsArgumentError,
-      );
-    });
   });
 }

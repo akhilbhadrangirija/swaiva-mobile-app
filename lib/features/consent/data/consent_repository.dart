@@ -2,15 +2,6 @@ import 'dart:async';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/database/models/consent_record.dart';
-import '../../../core/database/models/profile_entry.dart';
-
-/// Thrown when the parent's consent is recorded without the parent's own
-/// "I agree" (privacy invariant 3).
-class ParentAgreementRequired implements Exception {
-  @override
-  String toString() =>
-      'ParentAgreementRequired: the parent must tap "I agree" themselves';
-}
 
 /// A consent change, broadcast so screens and queued calls react at once.
 class ConsentChange {
@@ -48,18 +39,10 @@ class ConsentRepository {
     return latest != null && latest.noticeVersion == noticeVersion;
   }
 
-  /// Records "I agree". For the parent's profile, [agreedBySubject] must be
-  /// true: the parent tapped "I agree" on the notice themselves.
-  ConsentRecord grant(
-    int profileId,
-    ConsentPurpose purpose, {
-    required bool agreedBySubject,
-    DateTime? now,
-  }) {
-    final profile = db.getProfile(profileId);
-    if (profile == null) throw ArgumentError('Unknown profile $profileId');
-    if (profile.relation == ProfileRelation.parent && !agreedBySubject) {
-      throw ParentAgreementRequired();
+  /// Records "I agree". Every switch belongs to the phone's owner.
+  ConsentRecord grant(int profileId, ConsentPurpose purpose, {DateTime? now}) {
+    if (db.getProfile(profileId) == null) {
+      throw ArgumentError('Unknown profile $profileId');
     }
     final rec = db.insertConsent(
       profileId: profileId,

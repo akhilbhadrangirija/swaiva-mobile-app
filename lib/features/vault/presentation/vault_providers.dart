@@ -86,17 +86,13 @@ class DocumentListNotifier extends StateNotifier<List<DocumentEntry>> {
 
   Future<void> wipeVault() async {
     await _repo.wipeVault();
-    // The wipe removes the parent profile; fall back to self.
-    _ref.read(activeProfileIdProvider.notifier).resetToSelf();
     _ref.read(profilesProvider.notifier).refresh();
     refresh();
   }
 
   Future<void> seedDemoData() async {
     await _repo.seedDemoData();
-    // The seed also creates the parent profile.
     if (!mounted) return;
-    _ref.read(profilesProvider.notifier).refresh();
     refresh();
   }
 }

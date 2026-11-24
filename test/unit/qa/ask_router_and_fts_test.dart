@@ -57,7 +57,6 @@ void main() {
 
     setUp(() {
       db = AppDatabase.openInMemory();
-      db.insertParentProfile('Kamala');
       db.insertDocument(doc('s-us', 'Abdomen ultrasound'), profileId: 1);
       db.insertReportText(
         reportId: 's-us',
@@ -84,12 +83,6 @@ void main() {
           confidence: 0.9,
         ),
       ], profileId: 1);
-      db.insertDocument(doc('p-us', 'Parent ultrasound'), profileId: 2);
-      db.insertReportText(
-        reportId: 'p-us',
-        body: 'Ultrasound: PARENTONLY gallstones. Liver normal.',
-        profileId: 2,
-      );
     });
     tearDown(() => db.dispose());
 
@@ -101,12 +94,10 @@ void main() {
       expect(body, isNot(contains('Alex Mathew')));
     });
 
-    test('search is profile-scoped and ranked', () {
+    test('search finds matching reports only', () {
       expect(db.searchReportText('liver', profileId: 1).map((r) => r.reportId),
           ['s-us']);
       expect(db.searchReportText('gallstones', profileId: 1), isEmpty);
-      expect(db.searchReportText('gallstones', profileId: 2).single.reportId,
-          'p-us');
       expect(db.searchReportText('the and of', profileId: 1), isEmpty,
           reason: 'stop words only');
     });
@@ -118,7 +109,7 @@ void main() {
 
     test('open question -> FTS -> facts -> cited answer', () async {
       final consents = ConsentRepository(db)
-        ..grant(1, ConsentPurpose.explain, agreedBySubject: true);
+        ..grant(1, ConsentPurpose.explain);
       final gemini = FakeGeminiClient(
           reply: (_) => 'The report with fatty liver also lists ALT 52 U/L [f1].');
       final qa = GroundedQaService(
@@ -140,23 +131,5 @@ void main() {
       expect(gemini.prompts.single, contains('[f1] ALT (SGPT): 52 U/L'));
     });
 
-    test("open question never finds the other profile's report", () async {
-      final gemini = FakeGeminiClient();
-      final qa = GroundedQaService(
-        db: db,
-        dictionary: BiomarkerDictionary(const []),
-        profileId: 1,
-        answerer: GroundedAnswerer(WriterSelector(
-          device: FakeDeviceSpecSource(everydaySpec),
-          onDevice: OnDeviceWriter(runtime: FakeGemmaRuntime()),
-          cloud: CloudWriter(makeGateway(db, ConsentRepository(db), gemini)),
-        )),
-      );
-      final r = await qa.answerQuestion('Any mention of gallstones?');
-      expect(r.educationalExplanation, contains("None of this profile's reports"));
-      expect(r.educationalExplanation, isNot(contains('PARENTONLY')));
-      expect(r.sourceFacts, isEmpty);
-      expect(gemini.prompts, isEmpty);
-    });
   });
 }

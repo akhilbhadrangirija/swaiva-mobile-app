@@ -29,9 +29,9 @@ class ProfileMismatchException implements Exception {
 
 /// Local relational database (one encrypted SQLite file).
 ///
-/// Privacy invariant 5: every method that reads or writes records takes a
-/// required `profileId` and filters by it, so one profile's data never
-/// reaches the other's answers, search results or visit brief.
+/// Every method that reads or writes records takes a required `profileId`
+/// and filters by it. Since the pairing demo there is one owner per phone,
+/// so the id is always `ProfileIds.self` (1); the column and the filter stay.
 class AppDatabase {
   final Database _db;
   final DbEncryptionStatus encryptionStatus;
@@ -243,21 +243,6 @@ class AppDatabase {
   ProfileEntry? getProfile(int id) {
     final rows = _db.select('SELECT * FROM profiles WHERE id = ?', [id]);
     return rows.isEmpty ? null : ProfileEntry.fromMap(rows.first);
-  }
-
-  /// Creates profile 2 (parent). At most one parent in this build.
-  ProfileEntry insertParentProfile(String displayName, {DateTime? now}) {
-    final name = displayName.trim();
-    if (name.isEmpty) throw ArgumentError('Display name is required');
-    if (getProfile(ProfileIds.parent) != null) {
-      throw StateError('A parent profile already exists');
-    }
-    final ts = (now ?? DateTime.now()).millisecondsSinceEpoch;
-    _db.execute(
-      "INSERT INTO profiles (id, display_name, relation, created_at) VALUES (?, ?, 'parent', ?)",
-      [ProfileIds.parent, name, ts],
-    );
-    return getProfile(ProfileIds.parent)!;
   }
 
   void renameProfile(int id, String displayName) {
@@ -959,6 +944,10 @@ class AppDatabase {
     }
   }
 
+  void deleteSetting(String key) {
+    _db.execute('DELETE FROM app_settings WHERE key = ?', [key]);
+  }
+
   void setSetting(String key, String value) {
     try {
       final stmt = _db.prepare(
@@ -973,8 +962,8 @@ class AppDatabase {
   // Database Wipe & Portability
   // ---------------------------------------------------------------------------
 
-  /// Vault wipe: deletes every record of both profiles, the consent history,
-  /// the send log and the parent profile. Profile 1 (self) stays.
+  /// Vault wipe: deletes every record, the consent history and the send log.
+  /// Profile 1 (the owner) stays.
   void wipeAllData() {
     _db.execute('PRAGMA foreign_keys = OFF;');
     _db.execute('BEGIN IMMEDIATE;');

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:sqlite3/sqlite3.dart';
 
 import '../security/pii_scrubber.dart';
@@ -29,7 +31,13 @@ class Migrator {
     _v1ProfilesConsentsSendLog,
     _v2ProfileIdColumns,
     _v3ReportTextFts,
+    _v4SingleOwner,
   ];
+
+  /// `app_settings` key holding vault paths whose rows v4 deleted. The files
+  /// are removed after the vault opens (`VaultOrphans.sweep`), since a
+  /// migration only touches SQLite.
+  static const String vaultOrphansKey = 'vault_orphans';
 
   static int get latestVersion => _steps.length;
 
@@ -218,6 +226,57 @@ class Migrator {
       insert.close();
     }
     db.execute('DROP TABLE ocr_fts;');
+  }
+
+  // v4: one owner per phone (pairing demo plan, phase 1). The second
+  // profile's rows, consents, send log and profile row are deleted; its
+  // vault files are queued for deletion. profile_id stays, fixed to 1.
+  static void _v4SingleOwner(Database db, int now) {
+    const removed = 2; // the former parent profile id
+    final paths = db
+        .select(
+          'SELECT encrypted_file_path FROM documents WHERE profile_id = ?',
+          [removed],
+        )
+        .map((r) => r['encrypted_file_path'] as String?)
+        .whereType<String>()
+        .where((p) => p.isNotEmpty)
+        .toList();
+    if (paths.isNotEmpty) {
+      final old = db.select(
+        'SELECT value FROM app_settings WHERE key = ?',
+        [vaultOrphansKey],
+      );
+      final queued = <String>{
+        if (old.isNotEmpty)
+          ...(jsonDecode(old.first['value'] as String) as List).cast<String>(),
+        ...paths,
+      };
+      db.execute(
+        'INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)',
+        [vaultOrphansKey, jsonEncode(queued.toList())],
+      );
+    }
+    for (final table in [
+      'observations',
+      'medications',
+      'clinical_events',
+      'chat_messages',
+      'cloud_consent_logs',
+      'send_log',
+      'report_text',
+      'documents',
+    ]) {
+      db.execute('DELETE FROM $table WHERE profile_id = ?', [removed]);
+    }
+    // consents is append-only; this one-off removal lifts the triggers inside
+    // the migration's transaction and puts them back.
+    db.execute('DROP TRIGGER IF EXISTS consents_no_update;');
+    db.execute('DROP TRIGGER IF EXISTS consents_no_delete;');
+    db.execute('DELETE FROM consents WHERE profile_id = ?', [removed]);
+    createConsentTriggers(db);
+    db.execute('DELETE FROM profiles WHERE id = ?', [removed]);
+    db.execute("DELETE FROM app_settings WHERE key = 'active_profile_id';");
   }
 
   static bool _hasColumn(Database db, String table, String column) => db
