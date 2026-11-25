@@ -1,0 +1,193 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:swaiva_app/core/ai/local_document_extractor.dart';
+import 'package:swaiva_app/core/normalizer/biomarker_dictionary.dart';
+
+/// Dictionary 1.1.0 (issue 001, D-043): the common tests that were missing,
+/// and rows that used to be filed under the wrong test.
+void main() {
+  final raw = File('assets/data/biomarker_dictionary.json').readAsStringSync();
+  final json = jsonDecode(raw) as Map<String, dynamic>;
+  final entries = (json['biomarkers'] as List).cast<Map<String, dynamic>>();
+  final dict = BiomarkerDictionary.fromJsonString(raw);
+
+  // Same cleaning as BiomarkerDictionary._cleanString.
+  String clean(String s) => s
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^a-z0-9\s]'), ' ')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+
+  group('integrity', () {
+    test('codes are unique', () {
+      final codes = entries.map((e) => e['code']).toList();
+      expect(codes.toSet().length, codes.length);
+    });
+
+    test('no alias, name or code belongs to two tests', () {
+      final owner = <String, String>{};
+      final clashes = <String>[];
+      for (final e in entries) {
+        final code = e['code'] as String;
+        for (final a in [...(e['aliases'] as List), e['name'], code]) {
+          final k = clean(a as String);
+          final prev = owner.putIfAbsent(k, () => code);
+          if (prev != code) clashes.add('"$k": $prev / $code');
+        }
+      }
+      expect(clashes, isEmpty);
+    });
+
+    test('every test has a name, category, unit and description', () {
+      for (final e in entries) {
+        for (final f in ['name', 'category', 'canonical_unit', 'description']) {
+          expect(
+            (e[f] as String).trim(),
+            isNotEmpty,
+            reason: '${e['code']} $f',
+          );
+        }
+        final lo = e['ref_low'] as num?, hi = e['ref_high'] as num?;
+        if (lo != null && hi != null) {
+          expect(lo <= hi, isTrue, reason: '${e['code']} range');
+        }
+      }
+    });
+  });
+
+  group('printed row names resolve to the right test', () {
+    const newTests = {
+      'Absolute Neutrophil Count': 'NEUTROPHILS_ABS',
+      'ANC': 'NEUTROPHILS_ABS',
+      'Neutrophils Absolute': 'NEUTROPHILS_ABS',
+      'Absolute Lymphocyte Count': 'LYMPHOCYTES_ABS',
+      'Absolute Eosinophil Count': 'EOSINOPHILS_ABS',
+      'AEC': 'EOSINOPHILS_ABS',
+      'Absolute Monocyte Count': 'MONOCYTES_ABS',
+      'Absolute Basophil Count': 'BASOPHILS_ABS',
+      'MPV': 'MPV',
+      'Mean Platelet Volume': 'MPV',
+      'PDW': 'PDW',
+      'Estimated Average Glucose': 'EAG',
+      'eAG': 'EAG',
+      'Mean Blood Glucose': 'EAG',
+      'Magnesium': 'MAGNESIUM',
+      'Serum Bicarbonate': 'BICARBONATE',
+      'LDH': 'LDH',
+      'Lactate Dehydrogenase': 'LDH',
+      'Amylase': 'AMYLASE',
+      'Lipase': 'LIPASE',
+      'Lipoprotein (a)': 'LPA',
+      'Apolipoprotein A1': 'APO_A1',
+      'Apolipoprotein B': 'APO_B',
+      'Apo B / Apo A1 Ratio': 'APO_B_A1_RATIO',
+      'UACR': 'UACR',
+      'Folic Acid': 'FOLATE',
+      'Serum Folate': 'FOLATE',
+      'Prolactin': 'PROLACTIN',
+      'Testosterone Total': 'TESTOSTERONE_TOTAL',
+      'Free Testosterone': 'TESTOSTERONE_FREE',
+      'Cortisol (Morning)': 'CORTISOL',
+      'FSH': 'FSH',
+      'Luteinizing Hormone': 'LH',
+      'Estradiol': 'ESTRADIOL',
+      'PTH Intact': 'PTH',
+      'CPK': 'CPK',
+      'Creatine Kinase': 'CPK',
+      'UIBC': 'UIBC',
+      'Transferrin': 'TRANSFERRIN',
+    };
+    // Rows that the 1.0.0 dictionary filed under another test.
+    const misfiledBefore = {
+      'RDW-SD': 'RDW_SD', // was RDW_CV
+      'BUN/Creatinine Ratio': 'BUN_CREAT_RATIO', // was CREATININE
+      'Urea / Creatinine Ratio': 'UREA_CREAT_RATIO', // was CREATININE
+      'Ionized Calcium': 'CALCIUM_IONIZED', // was CALCIUM
+      'Urine Microalbumin': 'MICROALBUMIN_URINE', // was ALBUMIN
+      'Urine Albumin Creatinine Ratio': 'UACR', // was CREATININE
+    };
+    // Rows that must keep resolving as before.
+    const unchanged = {
+      'Neutrophils': 'NEUTROPHILS',
+      'Lymphocytes %': 'LYMPHOCYTES',
+      'RDW-CV': 'RDW_CV',
+      'RDW': 'RDW_CV',
+      'Serum Creatinine': 'CREATININE',
+      'Serum Calcium': 'CALCIUM',
+      'Albumin': 'ALBUMIN',
+      'A/G Ratio': 'AG_RATIO',
+      'Transferrin Saturation': 'TRANSFERRIN_SAT',
+      '% Transferrin Sat': 'TRANSFERRIN_SAT',
+      'Total Iron Binding Capacity': 'TIBC',
+      'Serum Iron': 'IRON_SERUM',
+      'Fasting Blood Sugar': 'GLU_FASTING',
+      'HbA1c': 'HBA1C',
+      'Platelet Count': 'PLATELET_COUNT',
+      'LDL Cholesterol': 'CHOL_LDL',
+      'HDL Cholesterol': 'CHOL_HDL',
+      'TSH': 'TSH',
+      'Fasting Insulin': 'INSULIN_FASTING',
+      'Blood Urea Nitrogen': 'BUN',
+    };
+
+    for (final table in [newTests, misfiledBefore, unchanged]) {
+      table.forEach((printed, code) {
+        test('"$printed" -> $code', () {
+          // As a report row: name, value and unit on one line.
+          expect(dict.matchCanonicalCode('$printed 12.3 units'), code);
+        });
+      });
+    }
+  });
+
+  test('everyday questions still name no test (Ask routing unchanged)', () {
+    const sentences = [
+      'Can you help a friend understand this report?',
+      'How do I prepare for my doctor visit?',
+      'Show me everything that changed since last year',
+      'Why do I feel tired in the afternoon?',
+      'Is it safe to exercise every day?',
+      'What should I eat before a blood test?',
+      'Explain how sleep affects health',
+      'Thanks, that was useful',
+      'Is my report normal overall?',
+    ];
+    for (final s in sentences) {
+      expect(dict.matchCanonicalCode(s), isNull, reason: s);
+    }
+  });
+
+  test('known limit: "lipoprotein a…" in a question resolves to Lp(a)', () {
+    // The fallback substring match (aliases of 4+ characters) sees
+    // "lipoprotein a" inside "lipoprotein and". Accepted in D-043: such a
+    // question gets a labelled general answer about Lp(a).
+    expect(dict.matchCanonicalCode('What do lipoprotein and fat mean?'), 'LPA');
+  });
+
+  test('a CBC with absolute counts keeps percent and count apart', () {
+    const text =
+        'Complete Blood Count\n'
+        'Neutrophils 62 % 40-75\n'
+        'Lymphocytes 30 % 20-40\n'
+        'Absolute Neutrophil Count 4340 /cumm 2000-7000\n'
+        'Absolute Lymphocyte Count 2100 /cumm 1000-3000\n'
+        'RDW-CV 13.1 % 11.5-14.5\n'
+        'RDW-SD 42.0 fL 39-46\n'
+        'MPV 9.8 fL 7.5-11.5\n';
+    final rows = LocalDocumentExtractor(dictionary: dict)
+        .extractFromText(docId: 'd', rawText: text)
+        .observations;
+    final byCode = {for (final o in rows) o.canonicalCode: o.valueText};
+    expect(byCode, {
+      'NEUTROPHILS': '62',
+      'LYMPHOCYTES': '30',
+      'NEUTROPHILS_ABS': '4340',
+      'LYMPHOCYTES_ABS': '2100',
+      'RDW_CV': '13.1',
+      'RDW_SD': '42.0',
+      'MPV': '9.8',
+    });
+  });
+}

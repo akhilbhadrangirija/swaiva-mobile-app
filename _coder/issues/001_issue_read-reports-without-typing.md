@@ -12,7 +12,7 @@ The first import of a real report is what makes or breaks the app, and today it 
 
 - **Everyday phones without `read_report` consent** get manual entry: every value is typed by hand (`ExtractionRouter.choose` → `ExtractionPath.manual`, D-020). Nothing on the phone tries to read the report first.
 - **Flagship phones** use the prototype's regex extractor (`lib/core/ai/local_document_extractor.dart`). It saves first and asks for review afterwards, and its accuracy on real Indian lab layouts has never been measured.
-- **The test dictionary has 67 tests** (`assets/data/biomarker_dictionary.json`, version 5). The core panels are there (most of CBC, LFT, KFT, lipids, thyroid, iron, vitamins), but common rows are missing: absolute counts, MPV/PDW, urine routine, folate, magnesium, bicarbonate, LDH, amylase/lipase, Lp(a), UACR, hormones. A row whose name is not in the dictionary cannot be matched, trended or asked about by name.
+- **The test dictionary has 67 tests** (`assets/data/biomarker_dictionary.json`, version 1.0.0). The core panels are there (most of CBC, LFT, KFT, lipids, thyroid, iron, vitamins), but common rows are missing: absolute counts, MPV/PDW, urine routine, folate, magnesium, bicarbonate, LDH, amylase/lipase, Lp(a), UACR, hormones. A row whose name is not in the dictionary cannot be matched, trended or asked about by name.
 
 ## Wanted
 

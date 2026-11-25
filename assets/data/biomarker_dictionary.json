@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "biomarkers": [
     {
       "code": "HBA1C",
@@ -755,7 +755,7 @@
       "ref_low": 20.0,
       "ref_high": 50.0,
       "aliases": [
-        "transferrin saturation", "iron saturation", "sat %", "% transferrin saturation"
+        "transferrin saturation", "iron saturation", "sat %", "% transferrin saturation", "transferrin sat", "% transferrin sat"
       ],
       "description": "Percentage of transferrin iron-binding sites occupied by iron."
     },
@@ -818,6 +818,426 @@
         "psa", "total psa", "psa total", "prostate specific antigen"
       ],
       "description": "Glycoprotein produced by prostate epithelium; screening biomarker for prostate pathology."
+    },
+    {
+      "code": "NEUTROPHILS_ABS",
+      "name": "Absolute Neutrophil Count",
+      "category": "Complete Blood Count",
+      "canonical_unit": "/μL",
+      "ref_low": null,
+      "ref_high": null,
+      "aliases": [
+        "absolute neutrophil count", "anc", "neutrophils absolute", "absolute neutrophils", "neutrophil absolute count", "neutrophils absolute count"
+      ],
+      "description": "Number of neutrophils (infection-fighting white cells) in a volume of blood, rather than their percentage."
+    },
+    {
+      "code": "LYMPHOCYTES_ABS",
+      "name": "Absolute Lymphocyte Count",
+      "category": "Complete Blood Count",
+      "canonical_unit": "/μL",
+      "ref_low": null,
+      "ref_high": null,
+      "aliases": [
+        "absolute lymphocyte count", "lymphocytes absolute", "absolute lymphocytes", "lymphocyte absolute count", "lymphocytes absolute count"
+      ],
+      "description": "Number of lymphocytes (white cells of the immune system) in a volume of blood, rather than their percentage."
+    },
+    {
+      "code": "EOSINOPHILS_ABS",
+      "name": "Absolute Eosinophil Count",
+      "category": "Complete Blood Count",
+      "canonical_unit": "/μL",
+      "ref_low": null,
+      "ref_high": null,
+      "aliases": [
+        "absolute eosinophil count", "aec", "eosinophils absolute", "absolute eosinophils", "eosinophil absolute count", "eosinophils absolute count"
+      ],
+      "description": "Number of eosinophils (white cells involved in allergy and parasite responses) in a volume of blood."
+    },
+    {
+      "code": "MONOCYTES_ABS",
+      "name": "Absolute Monocyte Count",
+      "category": "Complete Blood Count",
+      "canonical_unit": "/μL",
+      "ref_low": null,
+      "ref_high": null,
+      "aliases": [
+        "absolute monocyte count", "monocytes absolute", "absolute monocytes", "monocyte absolute count", "monocytes absolute count"
+      ],
+      "description": "Number of monocytes (white cells that clear debris and fight infection) in a volume of blood."
+    },
+    {
+      "code": "BASOPHILS_ABS",
+      "name": "Absolute Basophil Count",
+      "category": "Complete Blood Count",
+      "canonical_unit": "/μL",
+      "ref_low": null,
+      "ref_high": null,
+      "aliases": [
+        "absolute basophil count", "basophils absolute", "absolute basophils", "basophil absolute count", "basophils absolute count"
+      ],
+      "description": "Number of basophils (a rare white cell type) in a volume of blood."
+    },
+    {
+      "code": "RDW_SD",
+      "name": "Red Cell Distribution Width (SD)",
+      "category": "Complete Blood Count",
+      "canonical_unit": "fL",
+      "ref_low": 39.0,
+      "ref_high": 46.0,
+      "aliases": [
+        "rdw-sd", "rdw sd", "rdw (sd)", "red cell distribution width sd"
+      ],
+      "description": "Spread of red blood cell sizes, reported as a width in femtolitres."
+    },
+    {
+      "code": "MPV",
+      "name": "Mean Platelet Volume",
+      "category": "Complete Blood Count",
+      "canonical_unit": "fL",
+      "ref_low": 7.5,
+      "ref_high": 11.5,
+      "aliases": [
+        "mpv", "mean platelet volume"
+      ],
+      "description": "Average size of platelets in the blood sample."
+    },
+    {
+      "code": "PDW",
+      "name": "Platelet Distribution Width",
+      "category": "Complete Blood Count",
+      "canonical_unit": "fL",
+      "ref_low": null,
+      "ref_high": null,
+      "aliases": [
+        "pdw", "platelet distribution width"
+      ],
+      "description": "Spread of platelet sizes in the blood sample."
+    },
+    {
+      "code": "EAG",
+      "name": "Estimated Average Glucose",
+      "category": "Diabetes",
+      "canonical_unit": "mg/dL",
+      "ref_low": null,
+      "ref_high": null,
+      "aliases": [
+        "estimated average glucose", "eag", "mean blood glucose", "mean plasma glucose", "average blood glucose"
+      ],
+      "description": "Average blood sugar over the past 2 to 3 months, calculated from the HbA1c result."
+    },
+    {
+      "code": "BUN_CREAT_RATIO",
+      "name": "BUN/Creatinine Ratio",
+      "category": "Kidney Function",
+      "canonical_unit": "ratio",
+      "ref_low": 10.0,
+      "ref_high": 20.0,
+      "aliases": [
+        "bun/creatinine ratio", "bun creatinine ratio", "bun : creatinine ratio", "bun to creatinine ratio"
+      ],
+      "description": "Blood urea nitrogen divided by creatinine; read alongside both results."
+    },
+    {
+      "code": "UREA_CREAT_RATIO",
+      "name": "Urea/Creatinine Ratio",
+      "category": "Kidney Function",
+      "canonical_unit": "ratio",
+      "ref_low": null,
+      "ref_high": null,
+      "aliases": [
+        "urea/creatinine ratio", "urea creatinine ratio", "urea : creatinine ratio", "urea to creatinine ratio"
+      ],
+      "description": "Urea divided by creatinine; read alongside both results."
+    },
+    {
+      "code": "UACR",
+      "name": "Urine Albumin/Creatinine Ratio",
+      "category": "Kidney Function",
+      "canonical_unit": "mg/g",
+      "ref_low": 0.0,
+      "ref_high": 30.0,
+      "aliases": [
+        "urine albumin creatinine ratio", "albumin creatinine ratio", "albumin/creatinine ratio", "microalbumin creatinine ratio", "microalbumin/creatinine ratio", "uacr", "urine acr"
+      ],
+      "description": "Albumin in a urine sample compared with creatinine; used to look for small amounts of protein leaking into urine."
+    },
+    {
+      "code": "MICROALBUMIN_URINE",
+      "name": "Urine Microalbumin",
+      "category": "Kidney Function",
+      "canonical_unit": "mg/L",
+      "ref_low": null,
+      "ref_high": null,
+      "aliases": [
+        "urine microalbumin", "microalbumin", "micro albumin", "urine albumin", "microalbumin urine", "microalbumin, urine"
+      ],
+      "description": "Small amounts of albumin (a blood protein) found in urine."
+    },
+    {
+      "code": "CALCIUM_IONIZED",
+      "name": "Ionized Calcium",
+      "category": "Minerals",
+      "canonical_unit": "mmol/L",
+      "ref_low": 1.12,
+      "ref_high": 1.32,
+      "aliases": [
+        "ionized calcium", "ionised calcium", "calcium ionized", "calcium ionised", "ica", "free calcium"
+      ],
+      "description": "Calcium in the blood that is not bound to proteins; reported separately from total calcium."
+    },
+    {
+      "code": "MAGNESIUM",
+      "name": "Magnesium",
+      "category": "Minerals",
+      "canonical_unit": "mg/dL",
+      "ref_low": 1.7,
+      "ref_high": 2.2,
+      "aliases": [
+        "magnesium", "serum magnesium", "s. magnesium"
+      ],
+      "description": "Mineral used by muscles, nerves and the heart."
+    },
+    {
+      "code": "BICARBONATE",
+      "name": "Bicarbonate",
+      "category": "Electrolytes",
+      "canonical_unit": "mEq/L",
+      "ref_low": 22.0,
+      "ref_high": 29.0,
+      "aliases": [
+        "bicarbonate", "serum bicarbonate", "s. bicarbonate", "hco3", "total co2", "tco2"
+      ],
+      "description": "Measure of the blood's acid-base balance."
+    },
+    {
+      "code": "LDH",
+      "name": "Lactate Dehydrogenase (LDH)",
+      "category": "Liver Function",
+      "canonical_unit": "U/L",
+      "ref_low": null,
+      "ref_high": null,
+      "aliases": [
+        "ldh", "lactate dehydrogenase", "serum ldh", "ldh total", "lactic dehydrogenase"
+      ],
+      "description": "Enzyme found in many tissues; released into the blood when cells are damaged."
+    },
+    {
+      "code": "AMYLASE",
+      "name": "Amylase",
+      "category": "Pancreas",
+      "canonical_unit": "U/L",
+      "ref_low": null,
+      "ref_high": null,
+      "aliases": [
+        "amylase", "serum amylase", "s. amylase"
+      ],
+      "description": "Digestive enzyme made mainly by the pancreas and salivary glands."
+    },
+    {
+      "code": "LIPASE",
+      "name": "Lipase",
+      "category": "Pancreas",
+      "canonical_unit": "U/L",
+      "ref_low": null,
+      "ref_high": null,
+      "aliases": [
+        "lipase", "serum lipase", "s. lipase"
+      ],
+      "description": "Digestive enzyme made by the pancreas that breaks down fats."
+    },
+    {
+      "code": "CPK",
+      "name": "Creatine Kinase (CPK)",
+      "category": "Cardiac & Metabolic",
+      "canonical_unit": "U/L",
+      "ref_low": null,
+      "ref_high": null,
+      "aliases": [
+        "cpk", "creatine kinase", "creatine phosphokinase", "ck total", "cpk total", "serum cpk"
+      ],
+      "description": "Enzyme found mainly in muscle; released into the blood when muscle is strained or damaged."
+    },
+    {
+      "code": "LPA",
+      "name": "Lipoprotein (a)",
+      "category": "Lipid Profile",
+      "canonical_unit": "mg/dL",
+      "ref_low": null,
+      "ref_high": null,
+      "aliases": [
+        "lipoprotein (a)", "lipoprotein a", "lipoprotein little a"
+      ],
+      "description": "A type of LDL-like particle whose level is mostly inherited."
+    },
+    {
+      "code": "APO_A1",
+      "name": "Apolipoprotein A1",
+      "category": "Lipid Profile",
+      "canonical_unit": "mg/dL",
+      "ref_low": null,
+      "ref_high": null,
+      "aliases": [
+        "apolipoprotein a1", "apolipoprotein a-1", "apolipoprotein a-i", "apo a1", "apo a-1", "apoa1", "apo-a1"
+      ],
+      "description": "Main protein carried on HDL particles."
+    },
+    {
+      "code": "APO_B",
+      "name": "Apolipoprotein B",
+      "category": "Lipid Profile",
+      "canonical_unit": "mg/dL",
+      "ref_low": null,
+      "ref_high": null,
+      "aliases": [
+        "apolipoprotein b", "apo b", "apob", "apo-b", "apo b-100", "apolipoprotein b-100"
+      ],
+      "description": "Protein carried on each LDL and VLDL particle; reflects the number of those particles."
+    },
+    {
+      "code": "APO_B_A1_RATIO",
+      "name": "Apo B/Apo A1 Ratio",
+      "category": "Lipid Profile",
+      "canonical_unit": "ratio",
+      "ref_low": null,
+      "ref_high": null,
+      "aliases": [
+        "apo b/apo a1 ratio", "apo b / apo a1 ratio", "apob/apoa1 ratio", "apo b a1 ratio", "apo b to apo a1 ratio"
+      ],
+      "description": "Apolipoprotein B divided by apolipoprotein A1."
+    },
+    {
+      "code": "FOLATE",
+      "name": "Folate (Vitamin B9)",
+      "category": "Vitamins",
+      "canonical_unit": "ng/mL",
+      "ref_low": null,
+      "ref_high": null,
+      "aliases": [
+        "folate", "folic acid", "serum folate", "folate serum", "vitamin b9", "vit b9", "serum folic acid"
+      ],
+      "description": "Vitamin needed to make red blood cells and DNA."
+    },
+    {
+      "code": "PROLACTIN",
+      "name": "Prolactin",
+      "category": "Hormones",
+      "canonical_unit": "ng/mL",
+      "ref_low": null,
+      "ref_high": null,
+      "aliases": [
+        "prolactin", "serum prolactin", "s. prolactin", "prl"
+      ],
+      "description": "Hormone from the pituitary gland involved in milk production; its range depends on sex and life stage."
+    },
+    {
+      "code": "FSH",
+      "name": "Follicle Stimulating Hormone (FSH)",
+      "category": "Hormones",
+      "canonical_unit": "mIU/mL",
+      "ref_low": null,
+      "ref_high": null,
+      "aliases": [
+        "fsh", "follicle stimulating hormone", "serum fsh"
+      ],
+      "description": "Pituitary hormone that regulates the ovaries and testes; its range depends on sex and cycle phase."
+    },
+    {
+      "code": "LH",
+      "name": "Luteinizing Hormone (LH)",
+      "category": "Hormones",
+      "canonical_unit": "mIU/mL",
+      "ref_low": null,
+      "ref_high": null,
+      "aliases": [
+        "luteinizing hormone", "luteinising hormone", "lh (luteinizing hormone)", "serum lh"
+      ],
+      "description": "Pituitary hormone that regulates the ovaries and testes; its range depends on sex and cycle phase."
+    },
+    {
+      "code": "ESTRADIOL",
+      "name": "Estradiol (E2)",
+      "category": "Hormones",
+      "canonical_unit": "pg/mL",
+      "ref_low": null,
+      "ref_high": null,
+      "aliases": [
+        "estradiol", "oestradiol", "estradiol (e2)", "serum estradiol"
+      ],
+      "description": "Main form of estrogen; its range depends on sex and cycle phase."
+    },
+    {
+      "code": "TESTOSTERONE_TOTAL",
+      "name": "Total Testosterone",
+      "category": "Hormones",
+      "canonical_unit": "ng/dL",
+      "ref_low": null,
+      "ref_high": null,
+      "aliases": [
+        "testosterone", "total testosterone", "testosterone total", "serum testosterone", "testosterone, total"
+      ],
+      "description": "Main male sex hormone, also present in women; its range depends on sex and age."
+    },
+    {
+      "code": "TESTOSTERONE_FREE",
+      "name": "Free Testosterone",
+      "category": "Hormones",
+      "canonical_unit": "pg/mL",
+      "ref_low": null,
+      "ref_high": null,
+      "aliases": [
+        "free testosterone", "testosterone free", "testosterone, free"
+      ],
+      "description": "Testosterone not bound to proteins in the blood."
+    },
+    {
+      "code": "CORTISOL",
+      "name": "Cortisol",
+      "category": "Hormones",
+      "canonical_unit": "μg/dL",
+      "ref_low": null,
+      "ref_high": null,
+      "aliases": [
+        "cortisol", "serum cortisol", "cortisol (morning)", "morning cortisol", "cortisol am", "cortisol random"
+      ],
+      "description": "Stress hormone from the adrenal glands; its level changes through the day."
+    },
+    {
+      "code": "PTH",
+      "name": "Parathyroid Hormone (PTH)",
+      "category": "Hormones",
+      "canonical_unit": "pg/mL",
+      "ref_low": 15.0,
+      "ref_high": 65.0,
+      "aliases": [
+        "pth", "parathyroid hormone", "pth intact", "intact pth", "pth (intact)", "serum pth"
+      ],
+      "description": "Hormone that controls calcium levels in the blood."
+    },
+    {
+      "code": "TRANSFERRIN",
+      "name": "Transferrin",
+      "category": "Iron Studies",
+      "canonical_unit": "mg/dL",
+      "ref_low": 200.0,
+      "ref_high": 360.0,
+      "aliases": [
+        "transferrin", "serum transferrin", "s. transferrin"
+      ],
+      "description": "Protein that carries iron in the blood."
+    },
+    {
+      "code": "UIBC",
+      "name": "Unsaturated Iron Binding Capacity (UIBC)",
+      "category": "Iron Studies",
+      "canonical_unit": "μg/dL",
+      "ref_low": null,
+      "ref_high": null,
+      "aliases": [
+        "uibc", "unsaturated iron binding capacity"
+      ],
+      "description": "Part of transferrin's iron-carrying capacity not yet holding iron."
     }
   ]
 }
