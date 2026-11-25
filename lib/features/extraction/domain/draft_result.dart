@@ -25,6 +25,15 @@ class DraftResult {
   bool get isComplete =>
       testName.trim().isNotEmpty && valueText.trim().isNotEmpty;
 
+  /// True when [value] is printed in [source] as a whole number token (not
+  /// part of a longer number). Rows whose value fails this are never shown.
+  static bool isPrintedIn(String value, String source) {
+    final v = RegExp.escape(value.trim());
+    if (v.isEmpty) return false;
+    return RegExp('(?<![\\d.])$v(?![\\d])', caseSensitive: false)
+        .hasMatch(source);
+  }
+
   static (double?, double?) parseRange(String text) {
     final t = text.trim().replaceAll(',', '');
     final between = RegExp(r'^(\d+(?:\.\d+)?)\s*[-–—to]+\s*(\d+(?:\.\d+)?)')
@@ -44,4 +53,6 @@ class DraftResult {
   }
 }
 
-enum DraftSource { cloud, manual }
+/// Where a draft row came from: Gemini (`read_report` on), read on this phone
+/// by the on-device extractor (nothing sent), or typed by the user.
+enum DraftSource { cloud, onDevice, manual }

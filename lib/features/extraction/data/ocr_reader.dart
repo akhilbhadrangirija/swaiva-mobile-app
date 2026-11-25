@@ -8,12 +8,24 @@ import 'package:path_provider/path_provider.dart';
 import 'package:printing/printing.dart';
 
 import '../../../core/ai/local_document_extractor.dart';
+import '../../../core/database/models/observation_entry.dart';
+import '../domain/draft_result.dart';
+import '../domain/on_device_drafts.dart';
 
 /// OCR text of a report plus what was detected on the phone.
 class OcrText {
   final String text;
   final int? detectedReportDate;
-  const OcrText(this.text, {this.detectedReportDate});
+
+  /// Result rows read on the phone from the page layout (empty when none
+  /// were found or no layout was available). Shown only as suggestions.
+  final List<DraftResult> localRows;
+
+  const OcrText(
+    this.text, {
+    this.detectedReportDate,
+    this.localRows = const [],
+  });
 }
 
 /// Reads text without saving anything (used by the cloud and manual paths;
@@ -60,6 +72,7 @@ class MlKitOcrReader implements OcrReader {
       }
 
       final buffer = StringBuffer();
+      final observations = <ObservationEntry>[];
       int? date;
       final recognizer = TextRecognizer(script: TextRecognitionScript.latin);
       try {
@@ -73,12 +86,22 @@ class MlKitOcrReader implements OcrReader {
             imageHeight: img.$2,
           );
           date ??= s.detectedReportDate;
+          observations.addAll(s.observations);
           buffer.writeln(rec.text);
         }
       } finally {
         await recognizer.close();
       }
-      return OcrText(buffer.toString(), detectedReportDate: date);
+      final text = buffer.toString();
+      return OcrText(
+        text,
+        detectedReportDate: date,
+        localRows: OnDeviceDrafts.fromObservations(
+          observations,
+          ocrText: text,
+          standardizeUnit: extractor.dictionary.standardizeUnit,
+        ),
+      );
     } finally {
       for (final f in pages) {
         try {

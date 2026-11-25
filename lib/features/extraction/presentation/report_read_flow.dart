@@ -18,6 +18,7 @@ import '../domain/cloud_extractor.dart';
 import '../domain/draft_result.dart';
 import '../domain/draft_saver.dart';
 import '../domain/extraction_router.dart';
+import '../domain/on_device_drafts.dart';
 import 'draft_review_screen.dart';
 
 /// Builds the OCR reader (overridden in tests; ML Kit is native).
@@ -27,7 +28,8 @@ final ocrReaderFactoryProvider =
     );
 
 /// Turns a just-imported report into result rows on everyday phones:
-/// Gemini (read_report on) or manual entry, always reviewed before saving.
+/// Gemini (read_report on), else rows read on this phone, else manual entry;
+/// always reviewed before saving.
 class ReportReadFlow {
   ReportReadFlow._();
 
@@ -66,26 +68,54 @@ class ReportReadFlow {
         .read(bytes: bytes, mimeType: doc.mimeType);
     final scrubbed = PiiScrubber.scrubRawText(ocr.text);
 
+    // Rows read on this phone (nothing sent): the layout pass first, else
+    // the OCR text line by line. Used whenever the screen would otherwise
+    // open empty (issue 001, D-042).
+    List<DraftResult> readOnPhone() => ocr.localRows.isNotEmpty
+        ? ocr.localRows
+        : OnDeviceDrafts.fromText(
+            ocr.text,
+            LocalDocumentExtractor(dictionary: dict),
+          );
+    const checkOnPhoneRows = 'These rows were read on this phone. Check each '
+        'one against the report and add any that are missing.';
+
     var drafts = <DraftResult>[];
     String banner;
     if (path == ExtractionPath.cloud) {
       try {
         drafts = await CloudExtractor(ref.read(cloudGatewayProvider))
             .extract(profileId: profileId, scrubbedText: scrubbed);
-        banner = drafts.isEmpty
-            ? 'Google AI found no results in this report. Enter them below.'
-            : 'Suggested by Google AI from the report text, after names, '
-                  'ID numbers and dates were removed on this phone. Check '
-                  'every row before saving.';
+        if (drafts.isNotEmpty) {
+          banner = 'Suggested by Google AI from the report text, after names, '
+              'ID numbers and dates were removed on this phone. Check '
+              'every row before saving.';
+        } else {
+          drafts = readOnPhone();
+          banner = drafts.isEmpty
+              ? 'Google AI found no results in this report. Enter them below.'
+              : 'Google AI found no results in this report. $checkOnPhoneRows';
+        }
       } catch (_) {
-        banner = 'This report could not be read with AI. Enter the results '
-            'from the report.';
+        drafts = readOnPhone();
+        banner = drafts.isEmpty
+            ? 'This report could not be read with AI. Enter the results '
+                  'from the report.'
+            : 'This report could not be read with AI. $checkOnPhoneRows';
       }
     } else {
-      banner = cloudReady
-          ? 'Reading reports with AI is off for this profile, so nothing '
-                'was sent. Enter the results from the report.'
-          : 'Enter the results from the report. Nothing leaves this phone.';
+      drafts = readOnPhone();
+      if (drafts.isEmpty) {
+        banner = cloudReady
+            ? 'Reading reports with AI is off for this profile, so nothing '
+                  'was sent. Enter the results from the report.'
+            : 'Enter the results from the report. Nothing leaves this phone.';
+      } else {
+        banner = cloudReady
+            ? 'Reading reports with AI is off for this profile, so nothing '
+                  'was sent. $checkOnPhoneRows'
+            : 'Nothing leaves this phone. $checkOnPhoneRows';
+      }
     }
 
     if (!context.mounted) return 0;

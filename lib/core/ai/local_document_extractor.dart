@@ -461,6 +461,51 @@ class LocalDocumentExtractor {
     required int profileId,
     int? fallbackDate,
   }) async {
+    final summary = extractFromText(
+      docId: docId,
+      rawText: rawText,
+      fallbackDate: fallbackDate,
+    );
+    final observations = summary.observations;
+    final medications = summary.medications;
+
+    if (observations.isNotEmpty) {
+      db.insertObservations(observations, profileId: profileId);
+    }
+    if (medications.isNotEmpty) {
+      db.insertMedications(medications, profileId: profileId);
+    }
+
+    // Index raw text in FTS5 full-text index
+    if (rawText.trim().isNotEmpty) {
+      db.insertOcrFts(
+        docId: docId,
+        profileId: profileId,
+        pageNum: 1,
+        rawText: rawText,
+      );
+    }
+
+    final existingDoc = db.getDocumentById(docId, profileId: profileId);
+    if (existingDoc != null) {
+      final updatedDoc = existingDoc.copyWith(
+        providerName: summary.detectedProvider ?? existingDoc.providerName,
+        reportDate: summary.detectedReportDate,
+        processingStatus: ProcessingStatus.verified,
+      );
+      db.updateDocument(updatedDoc, profileId: profileId);
+    }
+
+    return summary;
+  }
+
+  /// Extracts observations and medications from plain text without touching
+  /// the database (used to pre-fill the review screen on everyday phones).
+  LocalExtractionSummary extractFromText({
+    required String docId,
+    required String rawText,
+    int? fallbackDate,
+  }) {
     final detectedProvider = _extractProviderFromText(rawText);
     final detectedDate =
         _extractReportDate(rawText) ??
@@ -495,38 +540,11 @@ class LocalDocumentExtractor {
       }
     }
 
-    if (observations.isNotEmpty) {
-      db.insertObservations(observations, profileId: profileId);
-    }
-
     final medications = _extractMedications(
       docId: docId,
       fullText: rawText,
       reportDate: detectedDate,
     );
-    if (medications.isNotEmpty) {
-      db.insertMedications(medications, profileId: profileId);
-    }
-
-    // Index raw text in FTS5 full-text index
-    if (rawText.trim().isNotEmpty) {
-      db.insertOcrFts(
-        docId: docId,
-        profileId: profileId,
-        pageNum: 1,
-        rawText: rawText,
-      );
-    }
-
-    final existingDoc = db.getDocumentById(docId, profileId: profileId);
-    if (existingDoc != null) {
-      final updatedDoc = existingDoc.copyWith(
-        providerName: detectedProvider ?? existingDoc.providerName,
-        reportDate: detectedDate,
-        processingStatus: ProcessingStatus.verified,
-      );
-      db.updateDocument(updatedDoc, profileId: profileId);
-    }
 
     return LocalExtractionSummary(
       detectedProvider: detectedProvider,

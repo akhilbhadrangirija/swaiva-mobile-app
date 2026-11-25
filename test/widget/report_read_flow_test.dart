@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -5,11 +7,13 @@ import 'package:swaiva_app/core/ai/writer/writer_providers.dart';
 import 'package:swaiva_app/core/database/app_database.dart';
 import 'package:swaiva_app/core/database/models/consent_record.dart';
 import 'package:swaiva_app/core/database/models/document_entry.dart';
+import 'package:swaiva_app/core/database/models/observation_entry.dart';
 import 'package:swaiva_app/core/firebase/firebase_bootstrap.dart';
 import 'package:swaiva_app/core/firebase/firebase_providers.dart';
 import 'package:swaiva_app/core/normalizer/biomarker_dictionary.dart';
 import 'package:swaiva_app/features/consent/data/consent_repository.dart';
 import 'package:swaiva_app/features/extraction/data/ocr_reader.dart';
+import 'package:swaiva_app/features/extraction/domain/draft_result.dart';
 import 'package:swaiva_app/features/extraction/presentation/report_read_flow.dart';
 import 'package:swaiva_app/features/vault/presentation/vault_providers.dart';
 import 'package:swaiva_app/shared/widgets/sw_components.dart';
@@ -17,14 +21,22 @@ import 'package:swaiva_app/shared/widgets/sw_components.dart';
 import '../helpers/cloud_fakes.dart';
 
 class _FakeOcr implements OcrReader {
+  final List<DraftResult> localRows;
+  _FakeOcr({this.localRows = const []});
+
   @override
   Future<OcrText> read({required List<int> bytes, required String mimeType}) async =>
       OcrText(
         'Fictional Diagnostics\nPatient Name: Ravi Kumar\n'
         'Collected 20/08/2026\nFasting Glucose 110 mg/dL 70-100',
         detectedReportDate: DateTime(2026, 8, 20).millisecondsSinceEpoch,
+        localRows: localRows,
       );
 }
+
+BiomarkerDictionary _shippedDictionary() => BiomarkerDictionary.fromJsonString(
+      File('assets/data/biomarker_dictionary.json').readAsStringSync(),
+    );
 
 void main() {
   late AppDatabase db;
@@ -54,7 +66,12 @@ void main() {
   });
   tearDown(() => db.dispose());
 
-  Widget app({bool flagship = false, bool cloudReady = true}) {
+  Widget app({
+    bool flagship = false,
+    bool cloudReady = true,
+    BiomarkerDictionary? dictionary,
+    OcrReader? ocr,
+  }) {
     final consents = ConsentRepository(db);
     return ProviderScope(
       overrides: [
@@ -63,9 +80,9 @@ void main() {
             ? const FirebaseBootstrapResult(CloudAvailability.ready)
             : FirebaseBootstrapResult.notConfigured),
         isFlagshipProvider.overrideWith((ref) async => flagship),
-        ocrReaderFactoryProvider.overrideWithValue((_) => _FakeOcr()),
-        biomarkerDictionaryProvider
-            .overrideWith((ref) async => BiomarkerDictionary(const [])),
+        ocrReaderFactoryProvider.overrideWithValue((_) => ocr ?? _FakeOcr()),
+        biomarkerDictionaryProvider.overrideWith(
+            (ref) async => dictionary ?? BiomarkerDictionary(const [])),
         cloudGatewayProvider
             .overrideWithValue(makeGateway(db, consents, gemini)),
       ],
@@ -191,5 +208,107 @@ void main() {
     await tester.pumpAndSettle();
     expect(results, [0]);
     expect(db.getObservationsForDocument('d1', profileId: 1), isEmpty);
+  });
+
+  group('rows read on this phone (issue 001)', () {
+    void consent(bool granted) => db.insertConsent(
+        profileId: 1,
+        purpose: ConsentPurpose.readReport,
+        granted: granted,
+        noticeVersion: 'v1');
+
+    testWidgets('read_report off: rows are pre-filled, nothing is sent',
+        (tester) async {
+      consent(false);
+      await tester.pumpWidget(app(dictionary: _shippedDictionary()));
+      await tester.tap(find.text('import'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('read on this phone'), findsOneWidget);
+      expect(find.textContaining('nothing was sent'), findsOneWidget);
+      expect(find.widgetWithText(TextFormField, '110'), findsOneWidget);
+      expect(find.widgetWithText(TextFormField, '70-100'), findsOneWidget);
+      expect(gemini.prompts, isEmpty);
+      expect(db.getSendLog(profileId: 1), isEmpty);
+      expect(db.getObservationsForDocument('d1', profileId: 1), isEmpty,
+          reason: 'nothing saved before Save');
+
+      await tester.tap(find.byKey(const ValueKey('draft-save')));
+      await tester.pumpAndSettle();
+      expect(results, [1]);
+      final obs = db.getObservationsForDocument('d1', profileId: 1).single;
+      expect(obs.canonicalCode, 'GLU_FASTING');
+      expect(obs.valueText, '110');
+      expect(obs.unit, 'mg/dL');
+      expect(obs.abnormalFlag, AbnormalFlag.high);
+      expect(obs.isUserVerified, isTrue);
+    });
+
+    testWidgets('cloud not configured: rows are pre-filled on the phone',
+        (tester) async {
+      await tester.pumpWidget(
+          app(cloudReady: false, dictionary: _shippedDictionary()));
+      await tester.tap(find.text('import'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Nothing leaves this phone'), findsOneWidget);
+      expect(find.widgetWithText(TextFormField, '110'), findsOneWidget);
+      expect(gemini.prompts, isEmpty);
+    });
+
+    testWidgets('Gemini fails: rows read on this phone are shown instead',
+        (tester) async {
+      consent(true);
+      gemini.error = Exception('network down');
+      await tester.pumpWidget(app(dictionary: _shippedDictionary()));
+      await tester.tap(find.text('import'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('could not be read with AI'), findsOneWidget);
+      expect(find.textContaining('read on this phone'), findsOneWidget);
+      expect(find.widgetWithText(TextFormField, '110'), findsOneWidget);
+    });
+
+    testWidgets('Gemini finds nothing: rows read on this phone are shown',
+        (tester) async {
+      consent(true);
+      gemini.reply = (_) => '{"results":[]}';
+      await tester.pumpWidget(app(dictionary: _shippedDictionary()));
+      await tester.tap(find.text('import'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('found no results'), findsOneWidget);
+      expect(find.widgetWithText(TextFormField, '110'), findsOneWidget);
+    });
+
+    testWidgets('Gemini rows win over rows read on this phone',
+        (tester) async {
+      consent(true);
+      await tester.pumpWidget(app(
+        dictionary: _shippedDictionary(),
+        ocr: _FakeOcr(localRows: [
+          DraftResult(
+              testName: 'TSH', valueText: '3.1', source: DraftSource.onDevice),
+        ]),
+      ));
+      await tester.tap(find.text('import'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Suggested by Google AI'), findsOneWidget);
+      expect(find.widgetWithText(TextFormField, '110'), findsOneWidget);
+      expect(find.widgetWithText(TextFormField, '3.1'), findsNothing);
+    });
+
+    testWidgets('layout rows from OCR are used before the text fallback',
+        (tester) async {
+      consent(false);
+      await tester.pumpWidget(app(
+        dictionary: _shippedDictionary(),
+        ocr: _FakeOcr(localRows: [
+          DraftResult(
+              testName: 'TSH', valueText: '3.1', source: DraftSource.onDevice),
+        ]),
+      ));
+      await tester.tap(find.text('import'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextFormField, '3.1'), findsOneWidget);
+      expect(find.widgetWithText(TextFormField, '110'), findsNothing);
+    });
   });
 }

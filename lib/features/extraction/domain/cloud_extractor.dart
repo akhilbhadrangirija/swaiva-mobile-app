@@ -55,7 +55,7 @@ class CloudExtractor {
       final name = (r['test_name'] ?? '').toString().trim();
       final value = (r['value'] ?? '').toString().trim();
       if (name.isEmpty || value.isEmpty) continue;
-      if (!_printedIn(value, sourceText)) continue;
+      if (!DraftResult.isPrintedIn(value, sourceText)) continue;
       out.add(DraftResult(
         testName: name,
         valueText: value,
@@ -65,11 +65,5 @@ class CloudExtractor {
       ));
     }
     return out;
-  }
-
-  static bool _printedIn(String value, String source) {
-    final v = RegExp.escape(value);
-    return RegExp('(?<![\\d.])$v(?![\\d])', caseSensitive: false)
-        .hasMatch(source);
   }
 }
