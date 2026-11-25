@@ -35,4 +35,6 @@ Committed. Made-up reports with fictional names, each built around one OCR quirk
 2. Remove the person's name, age, sex, phone, IDs (patient, sample, UHID, Aadhaar), address, doctor and lab names, and every date except the report date (shift it if you prefer). Keep the test rows and their layout exactly as they are.
 3. Write `NAME.expected.json` from the paper report, not from the app's output.
 
+To see what the extractor reads from a report file on your computer before writing a fixture (PDF, `.txt`, or a photo when `tesseract` is installed), run `SWAIVA_REPORT=path/to/file-or-folder flutter test tool/extract_report_test.dart`. `SWAIVA_REPORT_SAVE=<dir>` also writes the text it read, for step 1. This checks the OCR-text path only; ML Kit's layout pass runs only on a phone.
+
 Run: `flutter test test/benchmark/draft_quality_benchmark_test.dart`. To keep the numbers, add `SWAIVA_DRAFT_BENCH_JSON=build/draft_bench.json`.
