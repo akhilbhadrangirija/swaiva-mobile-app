@@ -8,6 +8,7 @@ import '../../../shared/widgets/paper_card.dart';
 import '../../../shared/widgets/swaiva_badge.dart';
 import '../../../shared/widgets/swaiva_icon_button.dart';
 import '../../vault/presentation/vault_providers.dart';
+import '../domain/observation_edit.dart';
 import '../../profiles/presentation/active_profile_provider.dart';
 
 /// Human-in-the-Loop Review Screen matching the Swaiva HTML reference design.
@@ -370,27 +371,12 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   }
 
   void _saveAndVerify() {
-    final updatedText = _valueController.text.trim();
-    final updatedUnit = _unitController.text.trim();
-    final updatedTest = _testNameController.text.trim();
-    final updatedRef = _refRangeController.text.trim();
-
-    final numericVal = double.tryParse(
-      updatedText.replaceAll(RegExp(r'[^\d.]'), ''),
-    );
-
-    final updatedObservation = widget.observation.copyWith(
-      valueText: updatedText,
-      valueNumeric: numericVal,
-      unit: updatedUnit.isNotEmpty ? updatedUnit : widget.observation.unit,
-      rawTestName: updatedTest.isNotEmpty
-          ? updatedTest
-          : widget.observation.rawTestName,
-      refRangeRaw: updatedRef.isNotEmpty
-          ? updatedRef
-          : widget.observation.refRangeRaw,
-      isUserVerified: true,
-      confidence: 1.0,
+    final updatedObservation = ObservationEdit.apply(
+      widget.observation,
+      valueText: _valueController.text,
+      unit: _unitController.text,
+      testName: _testNameController.text,
+      refRange: _refRangeController.text,
     );
 
     final db = ref.read(databaseProvider);

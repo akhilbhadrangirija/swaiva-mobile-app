@@ -33,8 +33,10 @@ class _BiomarkerTrendChartState extends State<BiomarkerTrendChart> {
 
   @override
   Widget build(BuildContext context) {
-    final points = widget.summary.chronologicalPoints;
-    if (points.isEmpty) return const SizedBox.shrink();
+    final allPoints = widget.summary.chronologicalPoints;
+    if (allPoints.isEmpty) return const SizedBox.shrink();
+    // The chart and the readings list follow the All/1Y/6M/3M tab.
+    final points = _inWindow(allPoints);
 
     final dateFormat = DateFormat('MMM yy');
     final latestVal = widget.summary.latestObservation.valueNumeric ?? 0.0;
@@ -49,7 +51,14 @@ class _BiomarkerTrendChartState extends State<BiomarkerTrendChart> {
       DateTime.fromMillisecondsSinceEpoch(latest.observedAt),
     );
 
-    final values = points
+    // The card header and sparkline always describe every reading.
+    final allEarliestStr = dateFormat.format(
+      DateTime.fromMillisecondsSinceEpoch(allPoints.first.observedAt),
+    );
+    final allLatestStr = dateFormat.format(
+      DateTime.fromMillisecondsSinceEpoch(allPoints.last.observedAt),
+    );
+    final values = allPoints
         .map((ObservationEntry p) => p.valueNumeric ?? 0.0)
         .where((double v) => v > 0)
         .toList();
@@ -88,7 +97,7 @@ class _BiomarkerTrendChartState extends State<BiomarkerTrendChart> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '${points.length} REPORTS · ${earliestDateStr.toUpperCase()} – ${latestDateStr.toUpperCase()}',
+                      '${allPoints.length} REPORTS · ${allEarliestStr.toUpperCase()} – ${allLatestStr.toUpperCase()}',
                       style: AppTypography.eyebrowDark,
                     ),
                     const SizedBox(height: 5),
@@ -394,6 +403,20 @@ class _BiomarkerTrendChartState extends State<BiomarkerTrendChart> {
     );
   }
 
+  /// Points within [_selectedMonths] of the latest reading (all when 0).
+  /// Counted back from the latest reading, not today, so older reports
+  /// still show; the latest reading is always kept.
+  List<ObservationEntry> _inWindow(List<ObservationEntry> points) {
+    if (_selectedMonths == 0) return points;
+    final latest = DateTime.fromMillisecondsSinceEpoch(points.last.observedAt);
+    final cutoff = DateTime(
+      latest.year,
+      latest.month - _selectedMonths,
+      latest.day,
+    ).millisecondsSinceEpoch;
+    return points.where((p) => p.observedAt >= cutoff).toList();
+  }
+
   Widget _buildBigChart(BuildContext context, List<ObservationEntry> points) {
     double minY = points
         .map((p) => p.valueNumeric ?? 0.0)
@@ -425,7 +448,8 @@ class _BiomarkerTrendChartState extends State<BiomarkerTrendChart> {
         minY: minY,
         maxY: maxY,
         minX: 0,
-        maxX: (points.length - 1).toDouble(),
+        // One reading in the window: give the axis a width.
+        maxX: points.length > 1 ? (points.length - 1).toDouble() : 1,
         rangeAnnotations: hasRefRange
             ? RangeAnnotations(
                 horizontalRangeAnnotations: [

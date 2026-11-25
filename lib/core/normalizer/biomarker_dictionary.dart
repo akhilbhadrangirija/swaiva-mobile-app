@@ -149,7 +149,7 @@ class BiomarkerDictionary {
       return 'U/L';
     }
     if (trimmed == 'μiu/ml' ||
-        trimmed == 'u対応/ml' ||
+        trimmed == 'µiu/ml' ||
         trimmed == 'uiu/ml' ||
         trimmed == 'microu/ml') {
       return 'μIU/mL';
@@ -163,8 +163,13 @@ class BiomarkerDictionary {
     if (trimmed == 'mm/hr' || trimmed == 'mm / hr' || trimmed == 'mm 1st hr') {
       return 'mm/hr';
     }
-    if (trimmed == 'meq/l' || trimmed == 'mmol/l') {
+    // mmol/L and mEq/L are equal only for monovalent ions, so they stay
+    // separate units.
+    if (trimmed == 'meq/l' || trimmed == 'meq / l') {
       return 'mEq/L';
+    }
+    if (trimmed == 'mmol/l' || trimmed == 'mmol / l') {
+      return 'mmol/L';
     }
     if (trimmed == 'lakh/μl' ||
         trimmed == 'lakh/cumm' ||

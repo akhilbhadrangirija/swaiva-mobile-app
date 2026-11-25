@@ -40,6 +40,8 @@ class _InviteSheetState extends ConsumerState<InviteSheet> {
   Timer? _tick;
   Duration _left = Duration.zero;
   bool _paired = false;
+  bool _completing = false;
+  String? _error;
 
   @override
   void initState() {
@@ -47,14 +49,31 @@ class _InviteSheetState extends ConsumerState<InviteSheet> {
     _update();
     _tick = Timer.periodic(const Duration(seconds: 1), (_) => _update());
     final backend = ref.read(familyBackendProvider);
-    _sub = backend?.watchPair(widget.invite.hash).listen((pair) async {
-      if (pair == null || _paired) return;
-      _paired = true;
+    _sub = backend
+        ?.watchPair(widget.invite.hash)
+        .listen(_onPair, onError: (Object _) {});
+  }
+
+  /// [_completing] guards against the stream firing again while the pair is
+  /// being saved. [_paired] is set only once it is saved.
+  Future<void> _onPair(RemotePair? pair) async {
+    if (pair == null || _paired || _completing) return;
+    _completing = true;
+    try {
       final local = await ref
           .read(pairingServiceProvider)
           ?.completeAsInviter(pair);
-      if (mounted) Navigator.of(context).pop(local);
-    }, onError: (Object _) {});
+      _paired = local != null;
+      if (mounted && local != null) Navigator.of(context).pop(local);
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _error = 'Could not finish pairing. Cancel and try again.',
+        );
+      }
+    } finally {
+      _completing = false;
+    }
   }
 
   void _update() {
@@ -139,6 +158,18 @@ class _InviteSheetState extends ConsumerState<InviteSheet> {
                 color: AppColors.bright,
               ),
             ),
+            if (_error != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                _error!,
+                key: const ValueKey('pair-error'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: AppColors.criticalRed,
+                ),
+              ),
+            ],
             const SizedBox(height: 16),
             OutlinedButton(
               key: const ValueKey('pair-cancel'),
