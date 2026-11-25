@@ -16,8 +16,52 @@ import 'vault_providers.dart';
 
 /// Centralized service handling camera scanning, file import, and on-device OCR extraction.
 class DocumentIngestionService {
+  static bool _importing = false;
+
+  /// True while a scan or upload import is running.
+  static bool get isImporting => _importing;
+
+  /// Runs [run] unless another import is running; then calls [onBusy] and
+  /// returns null. The progress screen can be closed mid-import and the add
+  /// button stays on screen, so a second tap must not start a second import
+  /// on top of the first (two review flows, two progress screens).
+  @visibleForTesting
+  static Future<T?> exclusive<T>(
+    Future<T?> Function() run, {
+    VoidCallback? onBusy,
+  }) async {
+    if (_importing) {
+      onBusy?.call();
+      return null;
+    }
+    _importing = true;
+    try {
+      return await run();
+    } finally {
+      _importing = false;
+    }
+  }
+
+  static void _busyNotice(BuildContext context) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('An import is still running. Try again when it ends.'),
+      ),
+    );
+  }
+
   /// Scans documents via Google ML Kit Document Scanner, encrypts into vault, and runs OCR.
   static Future<int?> scanDocument({
+    required BuildContext context,
+    required WidgetRef ref,
+    void Function(String status)? onProgress,
+  }) => exclusive(
+    () => _scanDocument(context: context, ref: ref, onProgress: onProgress),
+    onBusy: () => _busyNotice(context),
+  );
+
+  static Future<int?> _scanDocument({
     required BuildContext context,
     required WidgetRef ref,
     void Function(String status)? onProgress,
@@ -127,6 +171,15 @@ class DocumentIngestionService {
 
   /// Imports PDFs or images via FilePicker, encrypts into vault, and runs OCR.
   static Future<int?> pickFiles({
+    required BuildContext context,
+    required WidgetRef ref,
+    void Function(String status)? onProgress,
+  }) => exclusive(
+    () => _pickFiles(context: context, ref: ref, onProgress: onProgress),
+    onBusy: () => _busyNotice(context),
+  );
+
+  static Future<int?> _pickFiles({
     required BuildContext context,
     required WidgetRef ref,
     void Function(String status)? onProgress,
