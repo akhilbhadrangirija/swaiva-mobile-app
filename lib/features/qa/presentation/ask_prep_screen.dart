@@ -29,6 +29,7 @@ import '../../consent/presentation/consent_notice_sheet.dart';
 import '../../../core/ai/writer/writer_providers.dart';
 import '../../../core/firebase/firebase_providers.dart';
 import '../../visit_brief/domain/doctor_questions.dart';
+import '../domain/visit_prep_intent.dart';
 
 /// Primary Destination: Cited Q&A & Doctor Visit Preparation matching HTML reference
 class AskPrepScreen extends ConsumerStatefulWidget {
@@ -66,10 +67,7 @@ class _AskPrepScreenState extends ConsumerState<AskPrepScreen> {
     final query = question ?? _promptController.text.trim();
     if (query.isEmpty) return;
 
-    if (query.toLowerCase().contains('prepare') ||
-        query.toLowerCase().contains('visit') ||
-        query.toLowerCase().contains('brief') ||
-        query.toLowerCase().contains('doctor')) {
+    if (VisitPrepIntent.matches(query)) {
       _openDoctorVisitPrep();
       return;
     }
@@ -639,11 +637,13 @@ class _AskPrepScreenState extends ConsumerState<AskPrepScreen> {
                                   ),
                                 ),
                                 const SizedBox(width: 8),
-                                GestureDetector(
-                                  onTap: () => _showAiModelSelector(context),
-                                  child: ModelAttributionBadge(
-                                    engine: chatState.activeEngine,
-                                    isHeaderStyle: true,
+                                Flexible(
+                                  child: GestureDetector(
+                                    onTap: () => _showAiModelSelector(context),
+                                    child: ModelAttributionBadge(
+                                      engine: chatState.activeEngine,
+                                      isHeaderStyle: true,
+                                    ),
                                   ),
                                 ),
                               ],

@@ -14,6 +14,7 @@ import '../../../core/ai/grounding/general_answerer.dart';
 import '../../../core/ai/grounding/grounded_answerer.dart';
 import '../../../core/database/models/consent_record.dart';
 import 'ask_router.dart';
+import '../../../core/normalizer/legacy_codes.dart';
 
 class CitedFact {
   final String statement;
@@ -262,6 +263,17 @@ class GroundedQaService {
 
   /// A value question about a test with no results: general information
   /// about the test, under a line saying there are no results.
+  /// The question sent for a test with no results: about the test itself,
+  /// written by code ("What was my last X?" cannot be answered generally).
+  String _aboutTest(QaToolResult r) {
+    final code = '${r.arguments['test']}';
+    final name = (dictionary.getDefinition(code) ??
+                dictionary.getDefinition(LegacyCodes.normalise(code)))
+            ?.name ??
+        'this';
+    return 'What is the $name test, and what does it show?';
+  }
+
   bool _generalForEmptyTool(QaToolResult r) =>
       general != null &&
       r.observations.isEmpty &&
@@ -411,7 +423,7 @@ class GroundedQaService {
             : toolResult.factualSummary;
         if (_generalForEmptyTool(toolResult)) {
           return _generalResponse(
-            query,
+            _aboutTest(toolResult),
             fallback: explanation,
             preface: noResultsForTest,
           );
@@ -770,7 +782,7 @@ class GroundedQaService {
             : toolResult.factualSummary;
         if (_generalForEmptyTool(toolResult)) {
           yield* _streamGeneral(
-            query,
+            _aboutTest(toolResult),
             fallback: explanation,
             preface: noResultsForTest,
           );

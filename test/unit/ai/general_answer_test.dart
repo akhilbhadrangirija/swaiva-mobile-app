@@ -172,7 +172,7 @@ void main() {
     () async {
       final dict = BiomarkerDictionary([
         BiomarkerDefinition(
-          code: 'VITAMIN_B12',
+          code: 'VIT_B12',
           name: 'Vitamin B12',
           category: 'Vitamins',
           description: 'Vitamin B12 helps make red blood cells.',
@@ -190,6 +190,11 @@ void main() {
         startsWith('${GroundedQaService.noResultsForTest}\n\n$label'),
       );
       expect(r.engineUsed, AiInferenceEngine.gemma4LiteRt);
+      expect(
+        gemma.prompts.single,
+        contains('Question: What is the Vitamin B12 test, and what does it show?'),
+        reason: 'asks about the test, not "my last" value',
+      );
     },
   );
 
