@@ -91,6 +91,7 @@ class TrendsScreen extends ConsumerWidget {
                         'highlightBbox': point.boundingBox,
                         'testName': point.canonicalCode,
                         'testValue': '${point.valueText} ${point.unit ?? ""}',
+                        'observationId': point.id,
                       },
                     );
                   },

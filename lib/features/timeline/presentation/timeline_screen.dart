@@ -349,6 +349,7 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
                                 'initialPage': obs.pageNum,
                                 'highlightBbox': obs.boundingBox,
                                 'testName': obs.canonicalCode,
+                                'observationId': obs.id,
                                 'testValue':
                                     '${obs.valueText} ${obs.unit ?? ""}',
                               },

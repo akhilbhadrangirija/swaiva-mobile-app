@@ -381,7 +381,8 @@ void main() {
       expect(find.text('EXTRACTED FROM THIS DOCUMENT · TAP TO LOCATE'), findsOneWidget);
 
       // Verify biomarker marker pill is present
-      final markerPillFinder = find.text('HBA1C 6.8 · p1');
+      // Chips name the test (D-035), not the internal code.
+      final markerPillFinder = find.text('Glycosylated Hemoglobin 6.8 % · p1');
       expect(markerPillFinder, findsOneWidget);
 
       // Verify font size is increased (11.0)

@@ -177,3 +177,8 @@ Asked on the phone: the generated text should hold only a link; the report's nam
 - The chat renders "[n]" as a small numbered pill; tapping it opens that source, like tapping the Sources row.
 - The spec's citation swap ("ids are swapped for report name and date") now ends in a link to that name and date; the template answer and visit-brief questions still write names. The DoD check asserts the link leads to the right report.
 - Also: the chat formatter now highlights a whole range ("70-100 mg/dL") instead of only its second half.
+
+## D-035 Report viewer: highlight the tapped row, name the tests (25 Nov 2026)
+- The viewer draws PDFs and demo reports as a rebuilt page from the saved results. The blue box used stored page positions (made for photos of reports), which do not line up with that layout, so it sat below the table. The box is now drawn only over photos (`image/*`); on the rebuilt page the selected row highlights itself, as it already did on tap.
+- Opening the viewer from a source (Ask's source links and Sources rows, Trends points, Timeline results) passes the result's id (`observationId`), so that row and its chip are selected on arrival.
+- The chips under the page showed internal codes (`CHOL_TOTAL 189 · p1`); they now show the printed test name and unit (`Total Cholesterol 189 mg/dL · p1`). The prototype's widget test that checked the old chip text was updated to the new label.

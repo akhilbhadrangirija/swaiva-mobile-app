@@ -928,6 +928,7 @@ class _AskPrepScreenState extends ConsumerState<AskPrepScreen> {
             'documentId': source.documentId,
             'initialPage': source.pageNum,
             'highlightBbox': source.boundingBox,
+            'observationId': source.observationId,
           },
         );
       },

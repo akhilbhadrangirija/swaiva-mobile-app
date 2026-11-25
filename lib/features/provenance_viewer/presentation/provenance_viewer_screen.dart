@@ -24,6 +24,9 @@ class ProvenanceViewerScreen extends ConsumerStatefulWidget {
   final String? testName;
   final String? testValue;
 
+  /// The result to select on opening (e.g. the source tapped in Ask).
+  final String? observationId;
+
   const ProvenanceViewerScreen({
     super.key,
     required this.documentId,
@@ -31,6 +34,7 @@ class ProvenanceViewerScreen extends ConsumerStatefulWidget {
     this.highlightBbox,
     this.testName,
     this.testValue,
+    this.observationId,
   });
 
   @override
@@ -46,6 +50,7 @@ class _ProvenanceViewerScreenState
   List<double>? _currentBbox;
   String? _currentTestName;
   ObservationEntry? _highlightedObservation;
+  bool _initialSelectionDone = false;
 
   Uint8List? _decryptedBytes;
   bool _isLoading = true;
@@ -153,6 +158,15 @@ class _ProvenanceViewerScreenState
     final profileId = ref.watch(activeProfileIdProvider);
     final doc = db.getDocumentById(widget.documentId, profileId: profileId);
     final observations = db.getObservationsForDocument(widget.documentId, profileId: profileId);
+    if (!_initialSelectionDone) {
+      _initialSelectionDone = true;
+      for (final o in observations) {
+        if (o.id == widget.observationId) {
+          _highlightedObservation = o;
+          _currentPage = o.pageNum;
+        }
+      }
+    }
 
     final title = doc?.title ?? 'Medical Document';
     final provider = doc?.providerName ?? 'Clinical Laboratory';
@@ -448,7 +462,9 @@ class _ProvenanceViewerScreenState
                                   ),
                                 ),
                                 child: Text(
-                                  '${obs.canonicalCode} ${obs.valueText} · p${obs.pageNum}',
+                                  '${obs.rawTestName} ${obs.valueText}'
+                                  '${obs.unit == null || obs.unit!.isEmpty ? '' : ' ${obs.unit}'}'
+                                  ' · p${obs.pageNum}',
                                   style: TextStyle(
                                     fontFamily: AppTypography.fontMono,
                                     fontSize: 11.0,
@@ -509,9 +525,10 @@ class _ProvenanceViewerScreenState
     List<ObservationEntry> observations,
   ) {
     Widget content;
-    if (_decryptedBytes != null &&
+    final isImage = _decryptedBytes != null &&
         doc != null &&
-        doc.mimeType.startsWith('image/')) {
+        doc.mimeType.startsWith('image/');
+    if (isImage) {
       content = Image.memory(
         _decryptedBytes!,
         fit: BoxFit.contain,
@@ -522,7 +539,10 @@ class _ProvenanceViewerScreenState
       content = _buildSimulatedPage(doc, observations);
     }
 
-    if (_currentBbox != null && _currentBbox!.length >= 4) {
+    // The box marks a position on a photo of the report. The rebuilt page
+    // (PDFs, demo reports) has its own layout, so its rows highlight
+    // themselves instead; stored positions would not line up with it.
+    if (isImage && _currentBbox != null && _currentBbox!.length >= 4) {
       return LayoutBuilder(
         builder: (context, constraints) {
           final w = constraints.maxWidth;

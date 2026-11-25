@@ -137,6 +137,7 @@ GoRouter createAppRouter({String initialLocation = '/timeline'}) => GoRouter(
           highlightBbox: extra['highlightBbox'] as List<double>?,
           testName: extra['testName'] as String?,
           testValue: extra['testValue'] as String?,
+          observationId: extra['observationId'] as String?,
         );
       },
     ),
