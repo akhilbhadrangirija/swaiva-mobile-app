@@ -89,20 +89,24 @@ class ChatNotifier extends StateNotifier<ChatState> {
     _initEngine();
   }
 
-  Future<void> _initEngine() async {
-    final activeEngine = await _ref
-        .read(localLlmServiceProvider)
-        .resolveActiveEngine();
+  Future<void> _initEngine() => refreshEngine();
+
+  /// The header shows who is set to write the next answer (Privacy Center
+  /// choice, model file, cloud), not the engine of the last reply.
+  Future<void> refreshEngine() async {
+    final activeEngine = await _expectedEngine();
     if (!mounted) return;
     state = state.copyWith(activeEngine: activeEngine);
   }
 
-  Future<void> refreshEngine() async {
-    final activeEngine = await _ref
-        .read(localLlmServiceProvider)
-        .resolveActiveEngine();
-    if (!mounted) return;
-    state = state.copyWith(activeEngine: activeEngine);
+  Future<AiInferenceEngine> _expectedEngine() async {
+    final forced = _ref.read(localLlmServiceProvider).forcedEngine;
+    if (forced != null) return forced;
+    try {
+      return await _ref.read(writerSelectorProvider).expectedEngine();
+    } catch (_) {
+      return AiInferenceEngine.deterministicEngine;
+    }
   }
 
   Future<void> sendMessage(String query) async {
@@ -185,7 +189,6 @@ class ChatNotifier extends StateNotifier<ChatState> {
             messages: [...state.messages, liveAssistantMsg],
             isThinking: false,
             isStreaming: !event.isDone,
-            activeEngine: event.engineUsed,
           );
         } else {
           final updatedList = List<ChatMessageEntry>.from(state.messages);
@@ -198,7 +201,6 @@ class ChatNotifier extends StateNotifier<ChatState> {
             messages: updatedList,
             isThinking: false,
             isStreaming: !event.isDone,
-            activeEngine: event.engineUsed,
           );
         }
       }
@@ -280,5 +282,7 @@ final chatNotifierProvider = StateNotifierProvider<ChatNotifier, ChatState>((
 ) {
   final db = ref.watch(databaseProvider);
   final profileId = ref.watch(activeProfileIdProvider);
-  return ChatNotifier(db, ref, profileId: profileId);
+  final notifier = ChatNotifier(db, ref, profileId: profileId);
+  ref.listen(writerPreferenceProvider, (_, _) => notifier.refreshEngine());
+  return notifier;
 });

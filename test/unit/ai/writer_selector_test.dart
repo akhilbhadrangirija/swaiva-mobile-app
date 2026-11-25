@@ -1,6 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:swaiva_app/core/ai/ai_engine_types.dart';
+import 'package:swaiva_app/core/firebase/firebase_bootstrap.dart';
 import 'package:swaiva_app/core/ai/grounding/fact_prompt_builder.dart';
 import 'package:swaiva_app/core/ai/writer/answer_writer.dart';
 import 'package:swaiva_app/core/ai/writer/cloud_writer.dart';
@@ -203,6 +205,36 @@ void main() {
               .write(request),
           throwsA(isA<CloudCallBlocked>()));
       expect(rt.prompts, isEmpty, reason: 'the override tests the cloud path');
+    });
+
+    test('header engine follows the choice, not the last reply', () async {
+      expect(await selector(flagshipSpec).expectedEngine(),
+          AiInferenceEngine.gemma4LiteRt);
+      expect(
+          await selector(flagshipSpec, preference: WriterPreference.cloud)
+              .expectedEngine(),
+          AiInferenceEngine.cloudRelayGeminiFlash);
+      expect(await selector(everydaySpec).expectedEngine(),
+          AiInferenceEngine.cloudRelayGeminiFlash);
+      expect(
+          await selector(everydaySpec, preference: WriterPreference.onDevice)
+              .expectedEngine(),
+          AiInferenceEngine.gemma4LiteRt);
+    });
+
+    test('header engine: no model and no cloud -> template', () async {
+      final s = WriterSelector(
+        device: FakeDeviceSpecSource(flagshipSpec),
+        onDevice: OnDeviceWriter(
+          runtime: FakeGemmaRuntime(),
+          modelFile: _VerifiedModel(false),
+        ),
+        cloud: CloudWriter(makeGateway(db, consents, gemini,
+            availability: const FirebaseBootstrapResult(
+                CloudAvailability.notConfigured))),
+        override: 'auto',
+      );
+      expect(await s.expectedEngine(), AiInferenceEngine.deterministicEngine);
     });
 
     test('the choice is stored on the phone and read back', () {

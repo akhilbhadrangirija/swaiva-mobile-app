@@ -73,13 +73,17 @@ class ModelAttributionBadge extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 6),
-              Text(
+              Flexible(
+                child: Text(
                 '${engine.displayName} · ${engine.isLocal ? "Offline" : "Cloud"}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontFamily: AppTypography.fontSans,
                   fontSize: 10,
                   fontWeight: FontWeight.w600,
                   color: effectiveColor,
+                ),
                 ),
               ),
             ],

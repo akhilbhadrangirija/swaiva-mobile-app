@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../cloud/cloud_gateway.dart';
+import '../ai_engine_types.dart';
 import '../grounding/fact_prompt_builder.dart';
 import 'answer_writer.dart';
 import 'cloud_writer.dart';
@@ -101,6 +102,25 @@ class WriterSelector {
       _preference() == WriterPreference.cloud &&
       await isFlagship() &&
       await _loadOnDevice();
+
+  /// Who will write the next answer, for the Ask header: Gemma when it is
+  /// the choice and its model file is verified, else Gemini when the cloud
+  /// is set up and switched on, else Gemma if it can still run, else the
+  /// template answer. Does not load the model.
+  Future<AiInferenceEngine> expectedEngine() async {
+    final pref = preference;
+    final gemmaReady =
+        !_onDeviceFailed && await onDevice.modelFile.isVerified();
+    final wantsGemma = pref != WriterPreference.cloud &&
+        (pref == WriterPreference.onDevice || await isFlagship());
+    if (wantsGemma && gemmaReady) return onDevice.engine;
+    final gateway = cloud.gateway;
+    if (gateway.availability.isReady && gateway.config.current.cloudEnabled) {
+      return cloud.engine;
+    }
+    if (gemmaReady && await isFlagship()) return onDevice.engine;
+    return AiInferenceEngine.deterministicEngine;
+  }
 
   /// Writes with the selected writer, falling back as described on the
   /// class. Other cloud errors propagate so the caller shows the template
