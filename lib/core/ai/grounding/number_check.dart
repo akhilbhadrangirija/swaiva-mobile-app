@@ -9,6 +9,14 @@ class NumberCheck {
   static final RegExp _digitComma = RegExp(r'(?<=\d),(?=\d)');
   static final RegExp _number = RegExp(r'(?<![A-Za-z0-9.])\d+(?:\.\d+)?');
 
+  /// A list marker ("1. ", "2) ") at the start of a line, or a streamed
+  /// sentence that is only the marker ("1."). One or two digits, then `.`
+  /// or `)`, then whitespace or the end: "5.4 mg/dL" is not a marker.
+  static final RegExp _listMarker = RegExp(
+    r'^[ \t]*\d{1,2}[.)](?=\s|$)',
+    multiLine: true,
+  );
+
   /// Numbers in [text] as normalised strings ("110.0" -> "110").
   static Set<String> numbersIn(String text) {
     final cleaned = text.replaceAll(_citation, ' ').replaceAll(_digitComma, '');
@@ -29,7 +37,8 @@ class NumberCheck {
     for (final f in facts) {
       allowed.addAll(numbersIn(f.promptLine(now: now)));
     }
-    return numbersIn(reply).difference(allowed);
+    // List numbering is not a claim about the records (D-041).
+    return numbersIn(reply.replaceAll(_listMarker, ' ')).difference(allowed);
   }
 
   static bool passes(String reply, List<Fact> facts, {DateTime? now}) =>

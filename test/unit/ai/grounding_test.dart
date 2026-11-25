@@ -74,6 +74,28 @@ void main() {
       expect(NumberCheck.passes('It rose by 6 mg/dL [f3].', withDelta, now: _now),
           isTrue);
     });
+
+    test('list numbering is not a number; values still are', () {
+      expect(
+        NumberCheck.passes(
+            '1. Your fasting glucose was 110 mg/dL [f1].\n'
+            '2) It was 104 before [f2].',
+            facts,
+            now: _now),
+        isTrue,
+      );
+      // A streamed sentence that is only the marker.
+      expect(NumberCheck.passes('1.', facts, now: _now), isTrue);
+      // A decimal at the start of a line is a value, not a marker.
+      expect(NumberCheck.passes('5.4 is high [f1].', facts, now: _now),
+          isFalse);
+      // A number after the marker still has to be in the facts.
+      expect(NumberCheck.passes('3. Aim for 99 [f1].', facts, now: _now),
+          isFalse);
+      // Three digits are never a marker.
+      expect(NumberCheck.passes('120. That is high [f1].', facts, now: _now),
+          isFalse);
+    });
   });
 
   group('CitationSwapper', () {
