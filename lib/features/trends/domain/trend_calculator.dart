@@ -57,8 +57,9 @@ class TrendCalculator {
     final summaries = <BiomarkerTrendSummary>[];
 
     for (final entry in grouped.entries) {
-      final points = List<ObservationEntry>.from(entry.value)
+      final sorted = List<ObservationEntry>.from(entry.value)
         ..sort((a, b) => a.observedAt.compareTo(b.observedAt)); // Ascending
+      final points = _inLatestUnit(sorted);
 
       if (points.length < minCount) continue;
 
@@ -112,5 +113,30 @@ class TrendCalculator {
       ),
     );
     return summaries;
+  }
+
+  /// Keeps the readings in the unit of the latest reading that has one, so
+  /// deltas never mix units (glucose 98 mg/dL then 5.4 mmol/L is not a
+  /// -94% change). Readings with no unit are kept. [points] is ascending.
+  static List<ObservationEntry> _inLatestUnit(List<ObservationEntry> points) {
+    String? unitKey(ObservationEntry o) {
+      final u = o.unit?.trim();
+      if (u == null || u.isEmpty) return null;
+      return u
+          .toLowerCase()
+          .replaceAll(RegExp(r'\s+'), '')
+          .replaceAll(RegExp('[µμ]'), 'u');
+    }
+
+    String? ref;
+    for (final o in points.reversed) {
+      ref = unitKey(o);
+      if (ref != null) break;
+    }
+    if (ref == null) return points;
+    return points.where((o) {
+      final k = unitKey(o);
+      return k == null || k == ref;
+    }).toList();
   }
 }

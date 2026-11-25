@@ -101,4 +101,54 @@ void main() {
       expect((hba1cTrend.deltaOverall! - (-0.9)).abs() < 0.0001, isTrue);
     },
   );
+
+  group('mixed units', () {
+    ObservationEntry glucose(String id, double v, String? unit, int day) =>
+        ObservationEntry(
+          id: id,
+          docId: 'doc-$id',
+          canonicalCode: 'GLUCOSE_FASTING',
+          rawTestName: 'Fasting glucose',
+          valueNumeric: v,
+          valueText: '$v',
+          unit: unit,
+          abnormalFlag: AbnormalFlag.normal,
+          observedAt: DateTime(2026, 1, day).millisecondsSinceEpoch,
+          pageNum: 1,
+          bboxJson: '[0, 0, 1, 1]',
+          confidence: 1.0,
+        );
+
+    test('a reading in another unit is left out of the delta', () {
+      final trends = TrendCalculator.computeTrends([
+        glucose('a', 95, 'mg/dL', 1),
+        glucose('b', 98, 'mg/dL', 2),
+        glucose('c', 5.4, 'mmol/L', 3),
+        glucose('d', 5.6, 'mmol / L', 4),
+      ]);
+      expect(trends, hasLength(1));
+      final t = trends.single;
+      expect(t.unit, 'mmol / L');
+      expect(t.chronologicalPoints.map((p) => p.id), ['c', 'd']);
+      expect(t.deltaFromPrevious, closeTo(0.2, 1e-9));
+      expect(t.deltaOverall, closeTo(0.2, 1e-9));
+    });
+
+    test('readings with no unit stay in the trend', () {
+      final t = TrendCalculator.computeTrends([
+        glucose('a', 95, null, 1),
+        glucose('b', 98, 'mg/dL', 2),
+      ]).single;
+      expect(t.chronologicalPoints, hasLength(2));
+      expect(t.deltaFromPrevious, 3);
+    });
+
+    test('one reading left in the latest unit is not a trend', () {
+      final trends = TrendCalculator.computeTrends([
+        glucose('a', 98, 'mg/dL', 1),
+        glucose('b', 5.4, 'mmol/L', 2),
+      ]);
+      expect(trends, isEmpty);
+    });
+  });
 }
