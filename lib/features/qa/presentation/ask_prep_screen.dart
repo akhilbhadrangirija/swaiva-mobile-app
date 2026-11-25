@@ -30,6 +30,8 @@ import '../../../core/ai/writer/writer_providers.dart';
 import '../../../core/firebase/firebase_providers.dart';
 import '../../visit_brief/domain/doctor_questions.dart';
 import '../domain/visit_prep_intent.dart';
+import '../../../core/ai/writer/writer_preference.dart';
+import '../../privacy_center/presentation/answer_writer_section.dart';
 
 /// Primary Destination: Cited Q&A & Doctor Visit Preparation matching HTML reference
 class AskPrepScreen extends ConsumerStatefulWidget {
@@ -194,7 +196,11 @@ class _AskPrepScreenState extends ConsumerState<AskPrepScreen> {
                 borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
                 border: Border(top: BorderSide(color: Color(0x336FB1FF))),
               ),
-              child: Column(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.of(context).size.height * 0.9,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -213,7 +219,7 @@ class _AskPrepScreenState extends ConsumerState<AskPrepScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       const Text(
-                        'Local AI Inference Engine',
+                        'AI for Ask',
                         style: TextStyle(
                           fontFamily: AppTypography.fontSans,
                           fontSize: 16,
@@ -228,15 +234,24 @@ class _AskPrepScreenState extends ConsumerState<AskPrepScreen> {
                     ],
                   ),
                   const SizedBox(height: 4),
-                  const Text(
-                    'Runs 100% on your device · Zero data egress to servers',
-                    style: TextStyle(
+                  Text(
+                    ref.watch(writerPreferenceProvider) == WriterPreference.cloud
+                        ? 'Google AI gets the de-identified question and test '
+                              'facts only. Your reports stay on this phone.'
+                        : 'Gemma runs on this phone; nothing is sent. Without '
+                              'the model, Google AI is used if allowed.',
+                    style: const TextStyle(
                       fontFamily: AppTypography.fontSans,
                       fontSize: 10,
                       color: AppColors.muted,
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
+                  // Same choice as Privacy Center › Answers written by.
+                  const AnswerWriterSection(),
+                  const SizedBox(height: 14),
+                  const Text('ON-DEVICE MODEL', style: AppTypography.eyebrow),
+                  const SizedBox(height: 6),
 
                   // Option 1: Gemma 4 LiteRT (Local 2B LLM)
                   Container(
@@ -457,95 +472,9 @@ class _AskPrepScreenState extends ConsumerState<AskPrepScreen> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 10),
 
-                  // Option 2: Built-in OS AI (Gemini Nano)
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: AppColors.soft,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: const Color(0x1F6FB1FF)),
-                    ),
-                    child: const Row(
-                      children: [
-                        Icon(Icons.auto_awesome, size: 18, color: Color(0xFF10B981)),
-                        SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Native OS AI (Gemini Nano / Apple Foundation)',
-                                style: TextStyle(
-                                  fontFamily: AppTypography.fontSans,
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.bright,
-                                ),
-                              ),
-                              SizedBox(height: 2),
-                              Text(
-                                'Available automatically on supported hardware (Pixel 8+, S24+, iPhone 16+)',
-                                style: TextStyle(
-                                  fontFamily: AppTypography.fontSans,
-                                  fontSize: 9,
-                                  color: AppColors.muted,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-
-                  // Option 3: Rule-Based Deterministic Engine
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: AppColors.soft,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: chatState.activeEngine == AiInferenceEngine.deterministicEngine
-                            ? const Color(0xFF0284C7)
-                            : const Color(0x1F6FB1FF),
-                      ),
-                    ),
-                    child: const Row(
-                      children: [
-                        Icon(Icons.shield_outlined, size: 18, color: Color(0xFF0284C7)),
-                        SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Deterministic Rule-Based Engine (0 MB)',
-                                style: TextStyle(
-                                  fontFamily: AppTypography.fontSans,
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.bright,
-                                ),
-                              ),
-                              SizedBox(height: 2),
-                              Text(
-                                'Instant zero-download fallback. Calculates trends and cross-references values verbatim.',
-                                style: TextStyle(
-                                  fontFamily: AppTypography.fontSans,
-                                  fontSize: 9,
-                                  color: AppColors.muted,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
                 ],
+              ),
               ),
             );
           },
