@@ -3,6 +3,7 @@ import '../../../core/database/models/observation_entry.dart';
 import '../../../core/normalizer/biomarker_dictionary.dart';
 import '../../trends/domain/trend_calculator.dart';
 import 'grounded_qa_service.dart';
+import '../../../core/normalizer/legacy_codes.dart';
 
 /// Represents the deterministic output of a function/tool execution over health records.
 class QaToolResult {
@@ -76,11 +77,15 @@ class QaToolDispatcher {
     int? lastN,
     required String originalQuery,
   }) {
-    // Fetch all observations for canonical code ordered by observed_at ASC
-    final allObs = db.getObservationsByCanonicalCode(canonicalCode, profileId: profileId);
+    // Fetch all observations for canonical code ordered by observed_at ASC.
+    // Old and dictionary spellings of the code are one test (D-032).
+    final allObs = [
+      for (final code in LegacyCodes.equivalents(canonicalCode))
+        ...db.getObservationsByCanonicalCode(code, profileId: profileId),
+    ]..sort((a, b) => a.observedAt.compareTo(b.observedAt));
 
     if (allObs.isEmpty) {
-      final def = dictionary.getDefinition(canonicalCode);
+      final def = dictionary.getDefinition(LegacyCodes.normalise(canonicalCode));
       final testName = def?.name ?? canonicalCode;
       return QaToolResult(
         toolName: 'get_test_history',

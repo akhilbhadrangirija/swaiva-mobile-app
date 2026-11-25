@@ -54,10 +54,10 @@ class DemoSeed {
       lab: 'Riverside Clinical Lab',
       daysAgo: 300,
       results: [
-        DemoResult('GLUCOSE_FASTING', 'Fasting Glucose', '95', 'mg/dL', '70-100'),
+        DemoResult('GLU_FASTING', 'Fasting Glucose', '95', 'mg/dL', '70-100'),
         DemoResult('HBA1C', 'HbA1c', '5.9', '%', '4.0-5.6'),
         DemoResult('CREATININE', 'Serum Creatinine', '0.9', 'mg/dL', '0.6-1.1'),
-        DemoResult('VITAMIN_D', 'Vitamin D (25-OH)', '18', 'ng/mL', '30-100'),
+        DemoResult('VIT_D_25OH', 'Vitamin D (25-OH)', '18', 'ng/mL', '30-100'),
       ],
       note: 'Fasting sugar within range. HbA1c slightly above range. '
           'Vitamin D low.',
@@ -67,7 +67,7 @@ class DemoSeed {
       lab: 'Riverside Clinical Lab',
       daysAgo: 180,
       results: [
-        DemoResult('GLUCOSE_FASTING', 'Fasting Glucose', '104', 'mg/dL', '70-100'),
+        DemoResult('GLU_FASTING', 'Fasting Glucose', '104', 'mg/dL', '70-100'),
         DemoResult('HBA1C', 'HbA1c', '6.1', '%', '4.0-5.6'),
         DemoResult('TSH', 'TSH', '3.8', 'uIU/mL', '0.4-4.0'),
       ],
@@ -83,9 +83,9 @@ class DemoSeed {
     lab: 'Riverside Clinical Lab',
     daysAgo: 0,
     results: [
-      DemoResult('GLUCOSE_FASTING', 'Fasting Glucose', '110', 'mg/dL', '70-100'),
+      DemoResult('GLU_FASTING', 'Fasting Glucose', '110', 'mg/dL', '70-100'),
       DemoResult('HBA1C', 'HbA1c', '6.3', '%', '4.0-5.6'),
-      DemoResult('CHOLESTEROL_TOTAL', 'Total Cholesterol', '224', 'mg/dL', '< 200'),
+      DemoResult('CHOL_TOTAL', 'Total Cholesterol', '224', 'mg/dL', '< 200'),
       DemoResult('CREATININE', 'Serum Creatinine', '1.0', 'mg/dL', '0.6-1.1'),
     ],
     note: 'Ultrasound abdomen: mild fatty liver. Started metformin.',

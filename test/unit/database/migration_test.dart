@@ -71,7 +71,7 @@ void main() {
 
     test('reaches the latest version', () {
       expect(Migrator.currentVersion(raw), Migrator.latestVersion);
-      expect(Migrator.latestVersion, 5);
+      expect(Migrator.latestVersion, 6);
     });
 
     test('creates profile 1 (self) and the new tables', () {
@@ -109,8 +109,12 @@ void main() {
     test('migrated rows are readable through profile-scoped DAOs', () {
       expect(db.getAllDocuments(profileId: 1), hasLength(2));
       expect(db.getAllDocuments(profileId: 2), isEmpty);
+      // v6 renamed the prototype's code to the dictionary code (D-032).
+      expect(
+          db.getObservationsByCanonicalCode('GLUCOSE_FASTING', profileId: 1),
+          isEmpty);
       final glucose =
-          db.getObservationsByCanonicalCode('GLUCOSE_FASTING', profileId: 1);
+          db.getObservationsByCanonicalCode('GLU_FASTING', profileId: 1);
       expect(glucose.single.valueNumeric, 110);
       expect(glucose.single.isUserVerified, isTrue);
       expect(db.searchReportText('Glucose', profileId: 1), hasLength(1));

@@ -38,7 +38,7 @@ void main() {
     test("deletes the second profile's rows and queues its vault files", () {
       final raw = db.rawDatabase;
       seedV3SecondProfile(raw);
-      expect(Migrator.migrate(raw), [4, 5]);
+      expect(Migrator.migrate(raw), [4, 5, 6]);
 
       expect(db.getProfiles().map((p) => p.id), [ProfileIds.self]);
       int count(String t) => raw
@@ -73,7 +73,7 @@ void main() {
           granted: true,
           noticeVersion: 'v1');
       raw.execute('PRAGMA user_version = 4;');
-      expect(Migrator.migrate(raw), [5]);
+      expect(Migrator.migrate(raw), [5, 6]);
       expect(db.getConsentHistory(profileId: 1).single.purpose,
           ConsentPurpose.explain);
 

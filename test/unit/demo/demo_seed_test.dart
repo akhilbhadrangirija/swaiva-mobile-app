@@ -43,7 +43,7 @@ void main() {
   test('seeded fasting glucose is 95, 104; saving the demo report adds 110',
       () async {
     List<double?> series() => db
-        .getObservationsByCanonicalCode('GLUCOSE_FASTING', profileId: 1)
+        .getObservationsByCanonicalCode('GLU_FASTING', profileId: 1)
         .map((o) => o.valueNumeric)
         .toList();
     expect(series(), [95, 104]);
@@ -53,7 +53,7 @@ void main() {
     expect(doc.processingStatus, ProcessingStatus.needsReview);
     final dict = BiomarkerDictionary([
       BiomarkerDefinition(
-        code: 'GLUCOSE_FASTING',
+        code: 'GLU_FASTING',
         name: 'Fasting Glucose',
         category: 'Glycemic Control',
         description: '',
@@ -70,7 +70,7 @@ void main() {
       observedAt: doc.reportDate!,
     );
     final obs =
-        db.getObservationsByCanonicalCode('GLUCOSE_FASTING', profileId: 1);
+        db.getObservationsByCanonicalCode('GLU_FASTING', profileId: 1);
     expect(obs.map((o) => o.valueNumeric), [95, 104, 110]);
     expect(obs.last.abnormalFlag, AbnormalFlag.high);
     expect(obs.last.refRangeRaw, '70-100');
@@ -123,6 +123,6 @@ void main() {
       ...brief.abnormalTrends.map((t) => t.canonicalCode),
       ...brief.abnormalObservations.map((o) => o.canonicalCode),
     ];
-    expect(codes, contains('GLUCOSE_FASTING'));
+    expect(codes, contains('GLU_FASTING'));
   });
 }

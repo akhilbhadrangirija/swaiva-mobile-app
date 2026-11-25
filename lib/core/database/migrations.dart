@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../security/pii_scrubber.dart';
+import '../normalizer/legacy_codes.dart';
 
 /// Versioned schema migrations on `PRAGMA user_version`.
 ///
@@ -33,6 +34,7 @@ class Migrator {
     _v3ReportTextFts,
     _v4SingleOwner,
     _v5FamilyAlerts,
+    _v6DictionaryCodes,
   ];
 
   /// `app_settings` key holding vault paths whose rows v4 deleted. The files
@@ -356,4 +358,16 @@ class Migrator {
   static bool _hasColumn(Database db, String table, String column) => db
       .select('PRAGMA table_info($table)')
       .any((row) => row['name'] == column);
+
+  // v6: test codes from the prototype's demo data that are not in the
+  // biomarker dictionary are renamed to the dictionary code, so demo rows
+  // and imported rows form one series and Ask finds them (D-032).
+  static void _v6DictionaryCodes(Database db, int now) {
+    for (final e in LegacyCodes.toDictionary.entries) {
+      db.execute(
+        'UPDATE observations SET canonical_code = ? WHERE canonical_code = ?',
+        [e.value, e.key],
+      );
+    }
+  }
 }

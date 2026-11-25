@@ -106,7 +106,7 @@ void main() {
     final gemma = FakeGemmaRuntime();
     for (final q in questions.take(2)) {
       final obs = db.getObservationsByCanonicalCode(
-          q.contains('glucose') ? 'GLUCOSE_FASTING' : 'HBA1C',
+          q.contains('glucose') ? 'GLU_FASTING' : 'HBA1C',
           profileId: ProfileIds.self);
       final latest = obs.last.valueText;
       gemma.reply = 'The latest value was $latest [f1].';
