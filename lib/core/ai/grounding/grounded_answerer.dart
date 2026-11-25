@@ -83,6 +83,7 @@ class _SentenceGate {
 
   final _shown = StringBuffer();
   final _held = <String>[];
+  final _labels = <String>{};
   final cited = <Fact>[];
   bool sawText = false;
   bool anyCitation = false;
@@ -96,7 +97,7 @@ class _SentenceGate {
     sawText = true;
     final SwappedAnswer swapped;
     try {
-      swapped = CitationSwapper.swap(body, facts);
+      swapped = CitationSwapper.swap(body, facts, shownLabels: _labels);
     } on CitationError {
       return TemplateReason.badCitation;
     }
@@ -147,7 +148,11 @@ class GroundedAnswerer {
     final reply = out.text.trim();
     final reason = check(reply, request.facts, now: _now());
     if (reason != null) return _template(request.facts, reason);
-    final swapped = CitationSwapper.swap(reply, request.facts);
+    final swapped = CitationSwapper.swap(
+      reply,
+      request.facts,
+      shownLabels: <String>{},
+    );
     return GroundedAnswer(
       text: swapped.text,
       engine: out.writer.engine,

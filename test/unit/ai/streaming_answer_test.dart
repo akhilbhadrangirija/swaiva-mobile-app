@@ -92,6 +92,23 @@ void main() {
       expect(last.cited, hasLength(2));
     });
 
+    test('a report is named once, at its first citation', () async {
+      gemma.reply =
+          'Your fasting glucose was 110 mg/dL [f1]. '
+          'That is above the printed range of 70-100 [f1]. '
+          'Earlier it was 104 mg/dL [f2].';
+      final last = await answerer().answerStream(request()).last;
+      expect(last.usedTemplate, isFalse);
+      expect('Fictional Diagnostics Sugar Panel'.allMatches(last.text).length,
+          lessThanOrEqualTo(2),
+          reason: 'f1 and f2 are two dates, each named once');
+      expect(last.text, contains('range of 70-100.'),
+          reason: 'the repeat citation is dropped cleanly');
+      expect(last.cited, hasLength(2), reason: 'sources still list both');
+      final oneShot = await answerer().answer(request());
+      expect(oneShot.text, last.text);
+    });
+
     test('the streamed answer matches the one-shot answer', () async {
       gemma.reply =
           'Your fasting glucose was 110 mg/dL [f1]. '
