@@ -58,3 +58,4 @@ lib/firebase_options.dart
 
 # Pairing demo backend (setup/setup.sh installs these)
 setup/functions/node_modules/
+_coder/logs/

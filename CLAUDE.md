@@ -44,3 +44,5 @@ Flutter (Android first) personal health memory. Records stay on the phone. Spec:
 - Don't run `dart format` on whole folders: it reformats prototype files and buries real diffs. Format only files you wrote.
 - `file_picker 8.3.7` pins `win32 ^5`; packages needing `win32 6` (device_info_plus 13, share_plus 13) are held back (D-012). Don't upgrade file_picker without asking.
 - Definition-of-done checks live in `test/dod/definition_of_done_test.dart`; keep them green.
+
+@AGENTS.md
