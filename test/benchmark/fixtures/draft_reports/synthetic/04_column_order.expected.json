@@ -1,0 +1,9 @@
+{
+  "source": "synthetic",
+  "layout": "Table read column by column (all names, then all values, units, ranges), as OCR often returns it.",
+  "rows": [
+    {"code": "SODIUM", "value": "139", "unit": "mEq/L", "range": "136 - 145"},
+    {"code": "POTASSIUM", "value": "4.6", "unit": "mEq/L", "range": "3.5 - 5.1"},
+    {"code": "CHLORIDE", "value": "101", "unit": "mEq/L", "range": "98 - 107"}
+  ]
+}

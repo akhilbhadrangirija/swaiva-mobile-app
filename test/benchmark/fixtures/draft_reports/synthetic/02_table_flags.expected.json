@@ -1,0 +1,14 @@
+{
+  "source": "synthetic",
+  "layout": "Results table: name, value, H/L flag or asterisk, unit, '<'/'>' or 'a - b' range on one line.",
+  "report_date": "2026-09-03",
+  "rows": [
+    {"code": "CHOL_TOTAL", "value": "212", "unit": "mg/dL", "range": "< 200"},
+    {"code": "TRIGLYCERIDES", "value": "180", "unit": "mg/dL", "range": "< 150"},
+    {"code": "CHOL_HDL", "value": "38", "unit": "mg/dL", "range": "> 40"},
+    {"code": "CHOL_LDL", "value": "138.0", "unit": "mg/dL", "range": "< 100"},
+    {"code": "CHOL_VLDL", "value": "36", "unit": "mg/dL", "range": "5 - 30"},
+    {"code": "CHOL_NON_HDL", "value": "174", "unit": "mg/dL", "range": "< 130"},
+    {"code": "LPA", "value": "42", "unit": "mg/dL", "range": "< 30"}
+  ]
+}

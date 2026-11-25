@@ -1,0 +1,14 @@
+{
+  "source": "synthetic",
+  "layout": "Banded vitamin D interpretation on the row, iron studies, folate and prolactin; micro sign in units.",
+  "rows": [
+    {"code": "VIT_D_25OH", "value": "18.5", "unit": "ng/mL"},
+    {"code": "VIT_B12", "value": "245", "unit": "pg/mL", "range": "211 - 911"},
+    {"code": "FERRITIN", "value": "32.0", "unit": "ng/mL", "range": "22 - 322"},
+    {"code": "IRON_SERUM", "value": "68", "unit": "µg/dL", "range": "65 - 175"},
+    {"code": "TIBC", "value": "352", "unit": "µg/dL", "range": "250 - 450"},
+    {"code": "TRANSFERRIN_SAT", "value": "19.3", "unit": "%", "range": "20 - 50"},
+    {"code": "FOLATE", "value": "6.2", "unit": "ng/mL", "range": "> 5.38"},
+    {"code": "PROLACTIN", "value": "14.2", "unit": "ng/mL", "range": "4.04 - 15.2"}
+  ]
+}

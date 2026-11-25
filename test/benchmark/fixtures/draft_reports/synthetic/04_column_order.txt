@@ -1,0 +1,17 @@
+ELECTROLYTES
+Test Name
+Serum Sodium
+Serum Potassium
+Serum Chloride
+Result
+139
+4.6
+101
+Unit
+mEq/L
+mEq/L
+mEq/L
+Reference Range
+136 - 145
+3.5 - 5.1
+98 - 107

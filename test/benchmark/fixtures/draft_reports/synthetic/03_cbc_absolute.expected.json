@@ -1,0 +1,20 @@
+{
+  "source": "synthetic",
+  "layout": "Blood count with percentages and absolute counts, a thousands comma, lakh/cumm.",
+  "rows": [
+    {"code": "HEMOGLOBIN", "value": "13.8", "unit": "g/dL", "range": "13.0 - 17.0"},
+    {"code": "WBC_COUNT", "value": "7,800", "unit": "/cumm", "range": "4000 - 11000"},
+    {"code": "NEUTROPHILS", "value": "62", "unit": "%", "range": "40 - 80"},
+    {"code": "LYMPHOCYTES", "value": "28", "unit": "%", "range": "20 - 40"},
+    {"code": "EOSINOPHILS", "value": "4", "unit": "%", "range": "1 - 6"},
+    {"code": "MONOCYTES", "value": "5", "unit": "%", "range": "2 - 10"},
+    {"code": "BASOPHILS", "value": "1", "unit": "%", "range": "0 - 2"},
+    {"code": "NEUTROPHILS_ABS", "value": "4836", "unit": "/cumm", "range": "2000 - 7000"},
+    {"code": "EOSINOPHILS_ABS", "value": "312", "unit": "/cumm", "range": "20 - 500"},
+    {"code": "PLATELET_COUNT", "value": "2.45", "unit": "lakh/cumm", "range": "1.5 - 4.1"},
+    {"code": "MPV", "value": "10.2", "unit": "fL", "range": "7.5 - 11.5"},
+    {"code": "RDW_CV", "value": "13.4", "unit": "%", "range": "11.6 - 14.0"},
+    {"code": "RDW_SD", "value": "44.1", "unit": "fL", "range": "39 - 46"},
+    {"code": "PCV", "value": "41.5", "unit": "%", "range": "40 - 50"}
+  ]
+}

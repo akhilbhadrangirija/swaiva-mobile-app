@@ -35,8 +35,7 @@ class DraftSaver {
       rows.add(ObservationEntry(
         id: _uuid.v4(),
         docId: docId,
-        canonicalCode: dictionary.matchCanonicalCode(d.testName) ??
-            _fallbackCode(d.testName),
+        canonicalCode: codeFor(dictionary, d.testName),
         rawTestName: d.testName.trim(),
         valueNumeric: value,
         valueText: d.valueText.trim(),
@@ -84,6 +83,11 @@ class DraftSaver {
     if (low != null && value < low) return AbnormalFlag.low;
     return AbnormalFlag.normal;
   }
+
+  /// The code a reviewed row is saved under: the dictionary's, else one
+  /// made from the printed name.
+  static String codeFor(BiomarkerDictionary dictionary, String testName) =>
+      dictionary.matchCanonicalCode(testName) ?? _fallbackCode(testName);
 
   static String _fallbackCode(String name) => name
       .trim()

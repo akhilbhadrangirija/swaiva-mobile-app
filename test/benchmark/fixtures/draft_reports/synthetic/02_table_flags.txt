@@ -1,0 +1,11 @@
+Fictional Diagnostics Centre
+Name: Test Person   Sample collected: 03-09-2026
+Investigation        Result   Flag  Units     Biological Ref. Interval
+LIPID PROFILE
+Total Cholesterol    212      H     mg/dL     < 200
+Triglycerides        180      H     mg/dL     < 150
+HDL Cholesterol      38       L     mg/dL     > 40
+LDL Cholesterol      138.0 *        mg/dL     < 100
+VLDL Cholesterol     36             mg/dL     5 - 30
+Non-HDL Cholesterol  174            mg/dL     < 130
+Lipoprotein (a)      42             mg/dL     < 30

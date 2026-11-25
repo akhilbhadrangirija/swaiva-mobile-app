@@ -1,0 +1,9 @@
+{
+  "source": "synthetic",
+  "layout": "Test name on one line, value, unit and range on the next; micro sign (U+00B5) in the unit.",
+  "rows": [
+    {"code": "TSH", "value": "3.12", "unit": "µIU/mL", "range": "0.27 - 4.20"},
+    {"code": "T4_FREE", "value": "1.21", "unit": "ng/dL", "range": "0.93 - 1.70"},
+    {"code": "T3_FREE", "value": "3.4", "unit": "pg/mL", "range": "2.0 - 4.4"}
+  ]
+}
