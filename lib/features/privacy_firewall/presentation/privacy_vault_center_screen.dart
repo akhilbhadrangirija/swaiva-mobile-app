@@ -13,6 +13,7 @@ import '../../../core/ai/local_ai_model_manager.dart';
 import '../../../core/database/models/cloud_consent_entry.dart';
 import '../../../core/security/app_lock_provider.dart';
 import '../../vault/presentation/vault_providers.dart';
+import '../../privacy_center/presentation/answer_writer_section.dart';
 import '../../privacy_center/presentation/cloud_privacy_section.dart';
 import '../../profiles/presentation/active_profile_provider.dart';
 
@@ -278,6 +279,10 @@ class _PrivacyVaultCenterScreenState
                 ],
               ),
             ),
+            const SizedBox(height: 12),
+
+            // Who writes Ask answers: automatic, Gemma or Gemini.
+            const AnswerWriterSection(),
             const SizedBox(height: 12),
 
             // Cloud AI consent switches + send log (spec: Privacy Center)

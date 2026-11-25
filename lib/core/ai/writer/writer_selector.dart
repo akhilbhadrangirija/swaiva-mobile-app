@@ -1,13 +1,15 @@
 import 'package:flutter/foundation.dart';
 
+import '../../cloud/cloud_gateway.dart';
 import '../grounding/fact_prompt_builder.dart';
 import 'answer_writer.dart';
 import 'cloud_writer.dart';
 import 'device_check.dart';
 import 'on_device_writer.dart';
+import 'writer_preference.dart';
 
 /// Debug/testing override: `--dart-define=SWAIVA_AI_PATH=cloud|ondevice`.
-/// Default `auto` uses the device check.
+/// Default `auto` uses the Privacy Center choice, then the device check.
 const String kAiPathOverride = String.fromEnvironment(
   'SWAIVA_AI_PATH',
   defaultValue: 'auto',
@@ -18,19 +20,26 @@ class WriterOutput {
   final String text;
   final AnswerWriter writer;
 
-  /// True when the on-device writer failed and the cloud writer was used.
+  /// True when the first-choice writer could not run and another was used.
   final bool fellBack;
   const WriterOutput(this.text, this.writer, {this.fellBack = false});
 }
 
-/// Picks the writer: Gemma on flagships with a verified model file,
-/// otherwise Gemini. If Gemma fails to load or run, it is marked unavailable
-/// for this session and the cloud writer is used instead.
+/// Picks the writer from the build override, then the Privacy Center choice
+/// ([WriterPreference]), then the device check: Gemma on flagships with a
+/// verified model file, otherwise Gemini.
+///
+/// - If Gemma fails to load or run, it is marked unavailable for this session
+///   and Gemini is used instead.
+/// - If the user chose Gemini but the call is blocked before anything is sent
+///   (consent off, cloud switched off or not configured), Gemma writes
+///   instead when this phone can run it.
 class WriterSelector {
   final DeviceSpecSource device;
   final OnDeviceWriter onDevice;
   final CloudWriter cloud;
   final String override;
+  final WriterPreference Function() _preference;
 
   bool _onDeviceFailed = false;
   bool? _isFlagship;
@@ -40,42 +49,74 @@ class WriterSelector {
     required this.onDevice,
     required this.cloud,
     this.override = kAiPathOverride,
-  });
+    WriterPreference Function()? preference,
+  }) : _preference = preference ?? (() => WriterPreference.auto);
 
   bool get onDeviceFailed => _onDeviceFailed;
+
+  /// The choice in effect: the build override wins over Privacy Center.
+  WriterPreference get preference => switch (override) {
+    'cloud' => WriterPreference.cloud,
+    'ondevice' => WriterPreference.onDevice,
+    _ => _preference(),
+  };
 
   Future<bool> isFlagship() async =>
       _isFlagship ??= DeviceCheck.isFlagship(await device.read());
 
   /// The writer that will be tried first.
   Future<AnswerWriter> select() async {
-    if (override == 'cloud' || _onDeviceFailed) return cloud;
-    final wantOnDevice = override == 'ondevice' || await isFlagship();
+    final pref = preference;
+    if (pref == WriterPreference.cloud || _onDeviceFailed) return cloud;
+    final wantOnDevice =
+        pref == WriterPreference.onDevice || await isFlagship();
     if (!wantOnDevice) return cloud;
+    return await _loadOnDevice() ? onDevice : cloud;
+  }
+
+  Future<bool> _loadOnDevice() async {
+    if (_onDeviceFailed) return false;
     try {
       await onDevice.ensureLoaded();
-      return onDevice;
+      return true;
     } on OnDeviceUnavailable catch (e) {
       if (kDebugMode) debugPrint('[WriterSelector] Gemma unavailable: $e');
       _onDeviceFailed = true;
-      return cloud;
+      return false;
     }
   }
 
-  /// Writes with the selected writer, falling back to cloud if the
-  /// on-device model fails mid-way. Cloud errors (consent off, not
-  /// configured, payload rejected) propagate so the caller shows the
-  /// template answer.
+  /// Gemini was chosen in Privacy Center but blocked before sending: use
+  /// Gemma if this phone would run it anyway. Never for the build override,
+  /// which exists to test the cloud path.
+  Future<bool> _gemmaInsteadOfBlockedCloud() async =>
+      override != 'cloud' &&
+      _preference() == WriterPreference.cloud &&
+      await isFlagship() &&
+      await _loadOnDevice();
+
+  /// Writes with the selected writer, falling back as described on the
+  /// class. Other cloud errors propagate so the caller shows the template
+  /// answer.
   Future<WriterOutput> write(WriterRequest request) async {
     final writer = await select();
-    if (kDebugMode) {
-      // Debug builds only: which writer runs. No question or facts.
-      debugPrint('[WriterSelector] ${writer.path.name} '
-          '(override $override, onDeviceFailed $_onDeviceFailed)');
-    }
+    _logChoice(writer);
     if (writer.path == AiPath.cloud) {
-      return WriterOutput(await cloud.write(request), cloud,
-          fellBack: _onDeviceFailed);
+      try {
+        return WriterOutput(
+          await cloud.write(request),
+          cloud,
+          fellBack: _onDeviceFailed,
+        );
+      } on CloudCallBlocked catch (e) {
+        if (!await _gemmaInsteadOfBlockedCloud()) rethrow;
+        if (kDebugMode) debugPrint('[WriterSelector] Gemini blocked: $e');
+        return WriterOutput(
+          await onDevice.write(request),
+          onDevice,
+          fellBack: true,
+        );
+      }
     }
     try {
       return WriterOutput(await writer.write(request), writer);
@@ -83,6 +124,16 @@ class WriterSelector {
       if (kDebugMode) debugPrint('[WriterSelector] Gemma failed: $e');
       _onDeviceFailed = true;
       return WriterOutput(await cloud.write(request), cloud, fellBack: true);
+    }
+  }
+
+  void _logChoice(AnswerWriter writer) {
+    if (kDebugMode) {
+      // Debug builds only: which writer runs. No question or facts.
+      debugPrint(
+        '[WriterSelector] ${writer.path.name} '
+        '(preference ${preference.value}, onDeviceFailed $_onDeviceFailed)',
+      );
     }
   }
 }

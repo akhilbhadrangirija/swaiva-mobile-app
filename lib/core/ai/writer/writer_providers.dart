@@ -8,6 +8,7 @@ import '../grounding/grounded_answerer.dart';
 import 'cloud_writer.dart';
 import 'device_check.dart';
 import 'on_device_writer.dart';
+import 'writer_preference.dart';
 import 'writer_selector.dart';
 
 /// The single gateway instance (its queue serialises all cloud calls).
@@ -28,12 +29,35 @@ final onDeviceWriterProvider = Provider<OnDeviceWriter>(
   (ref) => OnDeviceWriter(),
 );
 
-/// Chooses Gemma or Gemini per the device check, with fallback to cloud.
+final writerPreferenceStoreProvider = Provider<WriterPreferenceStore>(
+  (ref) => WriterPreferenceStore(ref.watch(databaseProvider)),
+);
+
+/// Who writes answers (Privacy Center). Saved by [WriterPreferenceNotifier].
+final writerPreferenceProvider =
+    StateNotifierProvider<WriterPreferenceNotifier, WriterPreference>(
+      (ref) => WriterPreferenceNotifier(ref.watch(writerPreferenceStoreProvider)),
+    );
+
+class WriterPreferenceNotifier extends StateNotifier<WriterPreference> {
+  final WriterPreferenceStore _store;
+  WriterPreferenceNotifier(this._store) : super(_store.read());
+
+  void set(WriterPreference preference) {
+    _store.save(preference);
+    state = preference;
+  }
+}
+
+/// Chooses Gemma or Gemini (build override, then the Privacy Center choice,
+/// then the device check), with fallback.
 final writerSelectorProvider = Provider<WriterSelector>((ref) {
   return WriterSelector(
     device: ref.watch(deviceSpecSourceProvider),
     onDevice: ref.watch(onDeviceWriterProvider),
     cloud: CloudWriter(ref.watch(cloudGatewayProvider)),
+    // Read at call time, so changing it keeps the loaded model.
+    preference: () => ref.read(writerPreferenceProvider),
   );
 });
 

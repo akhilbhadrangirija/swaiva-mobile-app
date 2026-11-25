@@ -7,6 +7,7 @@ import 'package:swaiva_app/core/ai/writer/cloud_writer.dart';
 import 'package:swaiva_app/core/ai/writer/device_check.dart';
 import 'package:swaiva_app/core/ai/writer/gemma_model_file.dart';
 import 'package:swaiva_app/core/ai/writer/on_device_writer.dart';
+import 'package:swaiva_app/core/ai/writer/writer_preference.dart';
 import 'package:swaiva_app/core/ai/writer/writer_selector.dart';
 import 'package:swaiva_app/core/cloud/cloud_gateway.dart';
 import 'package:swaiva_app/core/database/app_database.dart';
@@ -52,6 +53,7 @@ void main() {
     FakeGemmaRuntime? runtime,
     bool modelVerified = true,
     String override = 'auto',
+    WriterPreference preference = WriterPreference.auto,
   }) => WriterSelector(
     device: FakeDeviceSpecSource(spec),
     onDevice: OnDeviceWriter(
@@ -60,6 +62,7 @@ void main() {
     ),
     cloud: cloud,
     override: override,
+    preference: () => preference,
   );
 
   group('DeviceCheck (O3)', () {
@@ -145,6 +148,70 @@ void main() {
       final out = await selector(flagshipSpec, override: 'cloud')
           .write(request);
       expect(out.writer.path, AiPath.cloud);
+    });
+
+    test('Privacy Center choice Gemini -> cloud on a flagship', () async {
+      final rt = FakeGemmaRuntime();
+      final out = await selector(flagshipSpec,
+              runtime: rt, preference: WriterPreference.cloud)
+          .write(request);
+      expect(out.writer.path, AiPath.cloud);
+      expect(rt.prompts, isEmpty);
+      expect(gemini.prompts, hasLength(1));
+    });
+
+    test('Privacy Center choice Gemma -> on device even on an everyday phone',
+        () async {
+      final rt = FakeGemmaRuntime();
+      final out = await selector(everydaySpec,
+              runtime: rt, preference: WriterPreference.onDevice)
+          .write(request);
+      expect(out.writer.path, AiPath.onDevice);
+      expect(gemini.prompts, isEmpty);
+    });
+
+    test('Gemini chosen but consent off -> Gemma writes, nothing sent',
+        () async {
+      consents.revoke(1, ConsentPurpose.explain);
+      final rt = FakeGemmaRuntime();
+      final out = await selector(flagshipSpec,
+              runtime: rt, preference: WriterPreference.cloud)
+          .write(request);
+      expect(out.writer.path, AiPath.onDevice);
+      expect(out.fellBack, isTrue);
+      expect(gemini.prompts, isEmpty);
+    });
+
+    test('Gemini chosen, consent off, no Gemma -> blocked (template)',
+        () async {
+      consents.revoke(1, ConsentPurpose.explain);
+      await expectLater(
+          selector(everydaySpec, preference: WriterPreference.cloud)
+              .write(request),
+          throwsA(isA<CloudCallBlocked>()));
+      expect(gemini.prompts, isEmpty);
+    });
+
+    test('override=cloud wins over the Privacy Center choice', () async {
+      consents.revoke(1, ConsentPurpose.explain);
+      final rt = FakeGemmaRuntime();
+      await expectLater(
+          selector(flagshipSpec,
+                  runtime: rt,
+                  override: 'cloud',
+                  preference: WriterPreference.onDevice)
+              .write(request),
+          throwsA(isA<CloudCallBlocked>()));
+      expect(rt.prompts, isEmpty, reason: 'the override tests the cloud path');
+    });
+
+    test('the choice is stored on the phone and read back', () {
+      final store = WriterPreferenceStore(db);
+      expect(store.read(), WriterPreference.auto);
+      store.save(WriterPreference.cloud);
+      expect(WriterPreferenceStore(db).read(), WriterPreference.cloud);
+      db.setSetting(WriterPreferenceStore.key, 'unknown');
+      expect(store.read(), WriterPreference.auto);
     });
 
     test('both writers receive the same shared prompt', () async {
