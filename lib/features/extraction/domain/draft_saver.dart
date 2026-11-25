@@ -53,22 +53,26 @@ class DraftSaver {
         isUserVerified: true,
       ));
     }
-    db.insertObservations(rows, profileId: profileId);
-    if (ocrText != null && ocrText.trim().isNotEmpty) {
-      db.insertOcrFts(
-        docId: docId,
-        pageNum: 1,
-        rawText: PiiScrubber.scrubRawText(ocrText),
+    // One transaction: a failure part-way leaves nothing saved, so a retry
+    // cannot insert the rows twice.
+    db.transaction(() {
+      db.insertObservations(rows, profileId: profileId);
+      if (ocrText != null && ocrText.trim().isNotEmpty) {
+        db.insertOcrFts(
+          docId: docId,
+          pageNum: 1,
+          rawText: PiiScrubber.scrubRawText(ocrText),
+          profileId: profileId,
+        );
+      }
+      db.updateDocument(
+        doc.copyWith(
+          reportDate: observedAt,
+          processingStatus: ProcessingStatus.verified,
+        ),
         profileId: profileId,
       );
-    }
-    db.updateDocument(
-      doc.copyWith(
-        reportDate: observedAt,
-        processingStatus: ProcessingStatus.verified,
-      ),
-      profileId: profileId,
-    );
+    });
     return rows.length;
   }
 

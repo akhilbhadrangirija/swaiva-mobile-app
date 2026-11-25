@@ -40,6 +40,27 @@ class AppDatabase {
     prepareSchema(_db);
   }
 
+  int _savepoints = 0;
+
+  /// Runs [body] all-or-nothing. Uses a SAVEPOINT, so calls nest: a write
+  /// that runs its own [transaction] inside a caller's joins the outer one,
+  /// and a throw anywhere rolls back everything since the outermost start.
+  T transaction<T>(T Function() body) {
+    final name = 'sp_${_savepoints++}';
+    _db.execute('SAVEPOINT $name;');
+    try {
+      final result = body();
+      _db.execute('RELEASE $name;');
+      return result;
+    } catch (_) {
+      _db.execute('ROLLBACK TO $name;');
+      _db.execute('RELEASE $name;');
+      rethrow;
+    } finally {
+      _savepoints--;
+    }
+  }
+
   /// Creates the prototype (v0) schema if missing, then runs migrations.
   /// Idempotent.
   static void prepareSchema(Database db) {
@@ -566,8 +587,7 @@ class AppDatabase {
   }) {
     if (observations.isEmpty) return;
     _assertDocsOwned(observations.map((o) => o.docId), profileId);
-    _db.execute('BEGIN TRANSACTION;');
-    try {
+    transaction(() {
       final stmt = _db.prepare('''
         INSERT INTO observations (
           id, doc_id, canonical_code, raw_test_name, value_numeric,
@@ -576,33 +596,32 @@ class AppDatabase {
           is_user_verified, profile_id
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ''');
-      for (final obs in observations) {
-        stmt.execute([
-          obs.id,
-          obs.docId,
-          obs.canonicalCode,
-          obs.rawTestName,
-          obs.valueNumeric,
-          obs.valueText,
-          obs.unit,
-          obs.refRangeLow,
-          obs.refRangeHigh,
-          obs.refRangeRaw,
-          obs.abnormalFlag.value,
-          obs.observedAt,
-          obs.pageNum,
-          obs.bboxJson,
-          obs.confidence,
-          obs.isUserVerified ? 1 : 0,
-          profileId,
-        ]);
+      try {
+        for (final obs in observations) {
+          stmt.execute([
+            obs.id,
+            obs.docId,
+            obs.canonicalCode,
+            obs.rawTestName,
+            obs.valueNumeric,
+            obs.valueText,
+            obs.unit,
+            obs.refRangeLow,
+            obs.refRangeHigh,
+            obs.refRangeRaw,
+            obs.abnormalFlag.value,
+            obs.observedAt,
+            obs.pageNum,
+            obs.bboxJson,
+            obs.confidence,
+            obs.isUserVerified ? 1 : 0,
+            profileId,
+          ]);
+        }
+      } finally {
+        stmt.close();
       }
-      stmt.close();
-      _db.execute('COMMIT;');
-    } catch (e) {
-      _db.execute('ROLLBACK;');
-      rethrow;
-    }
+    });
   }
 
   void updateObservation(ObservationEntry obs, {required int profileId}) {
