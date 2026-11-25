@@ -274,6 +274,24 @@ class GroundedQaService {
     return 'What is the $name test, and what does it show?';
   }
 
+  bool _isGeneral(String query) =>
+      answerer != null &&
+      general != null &&
+      AskRouter.isGeneralQuestion(query);
+
+  /// Shown when a general question could not get an AI answer: the
+  /// dictionary's description of a named test, else a pointer to what Ask
+  /// can answer from the records.
+  String _generalFallback(String query) {
+    final code = dictionary.matchCanonicalCode(query);
+    final def = code == null ? null : dictionary.getDefinition(code);
+    if (def != null && def.description.isNotEmpty) {
+      return '**${def.name}**\n\n${def.description}';
+    }
+    return "I couldn't write a general answer right now. You can ask about "
+        'your own reports, for example "What was my last HbA1c?"';
+  }
+
   bool _generalForEmptyTool(QaToolResult r) =>
       general != null &&
       r.observations.isEmpty &&
@@ -401,6 +419,11 @@ class GroundedQaService {
           engineUsed: engine,
         );
       }
+    }
+
+    // General health questions never look at the records (D-033).
+    if (_isGeneral(query)) {
+      return _generalResponse(query, fallback: _generalFallback(query));
     }
 
     // Step 2: Deterministic Value Question Tool Calling (Layer A)
@@ -761,6 +784,12 @@ class GroundedQaService {
         );
         return;
       }
+    }
+
+    // General health questions never look at the records (D-033).
+    if (_isGeneral(query)) {
+      yield* _streamGeneral(query, fallback: _generalFallback(query));
+      return;
     }
 
     // Step 2: Deterministic Value Question Tool Calling

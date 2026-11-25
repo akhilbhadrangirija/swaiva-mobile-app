@@ -135,12 +135,43 @@ void main() {
       expect(r.educationalExplanation, isNot(contains(GeneralAnswerer.label)));
       expect(
         r.educationalExplanation,
-        "None of this profile's reports mention that.",
+        startsWith("I couldn't write a general answer right now."),
       );
       expect(r.engineUsed, AiInferenceEngine.deterministicEngine);
       expect(gemma.piecesSent, lessThan(total));
     });
   }
+
+  test('a general question is not answered from the records, even when '
+      'it names a test the records have (D-033)', () async {
+    db.insertDocument(
+      DocumentEntry(
+        id: 'g1',
+        title: 'Northwind panel',
+        docType: DocType.labReport,
+        encryptedFilePath: 'vault/g1.enc',
+        mimeType: 'application/pdf',
+        reportDate: DateTime(2026, 9, 1).millisecondsSinceEpoch,
+        importedAt: DateTime(2026, 9, 1).millisecondsSinceEpoch,
+        processingStatus: ProcessingStatus.verified,
+      ),
+      profileId: 1,
+    );
+    db.insertReportText(
+      reportId: 'g1',
+      body: 'Fasting blood sugar 88 mg/dL',
+      profileId: 1,
+    );
+    final events = await qa()
+        .streamQuestionResponse(
+          'Why do doctors ask for fasting before a sugar test?',
+        )
+        .toList();
+    expect(events.last.accumulatedText, startsWith(label));
+    expect(events.every((e) => e.sourceFacts.isEmpty), isTrue,
+        reason: 'no report is attached to a general answer');
+    expect(gemma.prompts.single, isNot(contains('Facts:')));
+  });
 
   test('allowed wording passes the sentence check', () {
     for (final ok in [
