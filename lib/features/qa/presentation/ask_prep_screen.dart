@@ -1191,7 +1191,7 @@ class _AskPrepScreenState extends ConsumerState<AskPrepScreen> {
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                '${obs.canonicalCode}: ${obs.valueText} ${obs.unit ?? ""}',
+                                '${obs.rawTestName}: ${obs.valueText} ${obs.unit ?? ""}',
                                 style: const TextStyle(
                                   fontFamily: AppTypography.fontSans,
                                   fontSize: 14,

@@ -93,7 +93,7 @@ class _BiomarkerTrendChartState extends State<BiomarkerTrendChart> {
                     ),
                     const SizedBox(height: 5),
                     Text(
-                      widget.summary.canonicalCode,
+                      widget.summary.testName,
                       style: const TextStyle(
                         fontFamily: AppTypography.fontSans,
                         fontSize: 14,

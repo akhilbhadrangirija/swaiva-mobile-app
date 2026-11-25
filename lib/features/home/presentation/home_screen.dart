@@ -714,7 +714,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    trend.canonicalCode,
+                    trend.testName,
                     style: const TextStyle(
                       fontFamily: AppTypography.fontSans,
                       fontSize: 12,
@@ -851,7 +851,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '${trend.canonicalCode} changed by ${trend.deltaFromPrevious?.abs().toStringAsFixed(1) ?? ""} ${trend.unit} vs previous test.',
+                          '${trend.testName} changed by ${trend.deltaFromPrevious?.abs().toStringAsFixed(1) ?? ""} ${trend.unit} vs previous test.',
                           style: const TextStyle(
                             fontFamily: AppTypography.fontSans,
                             fontSize: 12,

@@ -259,7 +259,7 @@ class TimelineDocumentCard extends StatelessWidget {
                                       : null,
                                   child: SwaivaBadge(
                                     text:
-                                        '${isHigh ? "▲" : "▼"} ${obs.canonicalCode} ${obs.valueText}',
+                                        '${isHigh ? "▲" : "▼"} ${obs.rawTestName} ${obs.valueText}',
                                     type: isHigh
                                         ? BadgeType.high
                                         : BadgeType.low,
