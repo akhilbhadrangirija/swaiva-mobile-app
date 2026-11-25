@@ -182,8 +182,11 @@ class _PrivacyVaultCenterScreenState
                   _buildSettingRow(
                     icon: Icons.fingerprint,
                     title: 'Biometric App Lock',
-                    subtitle:
-                        'Fingerprint or PIN on launch and after 60s background',
+                    subtitle: lockState.noScreenLock
+                        ? 'This phone has no screen lock, so Swaiva cannot '
+                              'lock. Set a PIN or fingerprint in Android '
+                              'Settings › Security to use it.'
+                        : 'Fingerprint or PIN on launch and after 60s background',
                     trailing: _buildCustomToggle(lockState.isEnabled, (val) async {
                       await lockNotifier.setAppLockEnabled(val);
                       if (context.mounted) {
@@ -220,7 +223,7 @@ class _PrivacyVaultCenterScreenState
                       }
                     },
                   ),
-                  if (lockState.isEnabled) ...[
+                  if (lockState.isEnabled && !lockState.noScreenLock) ...[
                     const Divider(color: Color(0x14CADDEF)),
                     _buildSettingRow(
                       icon: Icons.lock_outline,
