@@ -5,6 +5,7 @@ import '../../../../core/database/app_database.dart';
 import '../../../../core/database/models/chat_message_entry.dart';
 import '../../../../core/database/models/observation_entry.dart';
 import '../grounded_qa_service.dart';
+import '../../../../core/ai/grounding/general_answerer.dart';
 
 /// Clinical status of a biomarker observation
 enum LabStatus {
@@ -425,7 +426,35 @@ class StructuredHealthResponse {
   }
 
   /// Parses any ChatMessageEntry (JSON, Markdown, or legacy turn) with graceful fallback
+  /// Under a general answer (D-031): it is not a summary of the reports.
+  static const generalDisclaimer =
+      'General health information, not medical advice and not from your '
+      'reports. Ask your doctor what it means for you.';
+
   factory StructuredHealthResponse.fromMessage(
+    ChatMessageEntry msg, {
+    AppDatabase? db,
+    int? profileId,
+  }) {
+    final r = StructuredHealthResponse._fromMessage(
+      msg,
+      db: db,
+      profileId: profileId,
+    );
+    if (!msg.content.contains(GeneralAnswerer.label)) return r;
+    return StructuredHealthResponse(
+      summary: r.summary,
+      labSections: r.labSections,
+      sources: r.sources,
+      disclaimer: generalDisclaimer,
+      calculationDetails: r.calculationDetails,
+      isDeflected: r.isDeflected,
+      isConversational: r.isConversational,
+      rawText: r.rawText,
+    );
+  }
+
+  factory StructuredHealthResponse._fromMessage(
     ChatMessageEntry msg, {
     AppDatabase? db,
     int? profileId,
