@@ -8,6 +8,7 @@ import '../../../core/database/models/observation_entry.dart';
 import '../../../core/normalizer/biomarker_dictionary.dart';
 import '../../trends/domain/trend_calculator.dart';
 import 'qa_tool_dispatcher.dart';
+import '../../../core/ai/grounding/fact.dart';
 import '../../../core/ai/grounding/fact_builder.dart';
 import '../../../core/ai/grounding/fact_prompt_builder.dart';
 import '../../../core/ai/grounding/citation_swapper.dart';
@@ -141,9 +142,11 @@ class GroundedQaService {
       if (hits.isNotEmpty || general == null) return none;
       return _generalResponse(query, fallback: none.educationalExplanation);
     }
-    final g = await _groundedAnswer(query, observations);
+    final citations =
+        observations.map(_citedFact).whereType<CitedFact>().toList();
+    final g = await _groundedAnswer(query, observations, citations);
     return GroundedQaResponse(
-      sourceFacts: observations.map(_citedFact).whereType<CitedFact>().toList(),
+      sourceFacts: citations,
       educationalExplanation: g.text,
       engineUsed: g.engine,
     );
@@ -205,13 +208,16 @@ class GroundedQaService {
     BiomarkerTrendSummary? trend,
   }) async* {
     final facts = FactBuilder.fromObservations(db, profileId, observations);
-    await for (final u in answerer!.answerStream(WriterRequest(
-      purpose: ConsentPurpose.explain,
-      profileId: profileId,
-      task: WriterTask.answer,
-      question: query,
-      facts: facts,
-    ))) {
+    await for (final u in answerer!.answerStream(
+      WriterRequest(
+        purpose: ConsentPurpose.explain,
+        profileId: profileId,
+        task: WriterTask.answer,
+        question: query,
+        facts: facts,
+      ),
+      marker: _sourceMarker(citations),
+    )) {
       yield GroundedQaStreamEvent(
         sourceFacts: citations,
         calculatedTrend: trend,
@@ -303,8 +309,10 @@ class GroundedQaService {
         : ', printed range ${f.rangeText}';
     final cited = _citedFact(latest);
     return (
-      line: 'Your latest ${f.testName} was ${f.valueText}$unit$range '
-          '(${CitationSwapper.label(f)}).',
+      line: cited == null
+          ? 'Your latest ${f.testName} was ${f.valueText}$unit$range '
+                '(${CitationSwapper.label(f)}).'
+          : 'Your latest ${f.testName} was ${f.valueText}$unit$range [1].',
       citations: [?cited],
     );
   }
@@ -362,16 +370,31 @@ class GroundedQaService {
   Future<GroundedAnswer> _groundedAnswer(
     String query,
     List<ObservationEntry> observations,
+    List<CitedFact> citations,
   ) {
     final facts = FactBuilder.fromObservations(db, profileId, observations);
-    return answerer!.answer(WriterRequest(
-      purpose: ConsentPurpose.explain,
-      profileId: profileId,
-      task: WriterTask.answer,
-      question: query,
-      facts: facts,
-    ));
+    return answerer!.answer(
+      WriterRequest(
+        purpose: ConsentPurpose.explain,
+        profileId: profileId,
+        task: WriterTask.answer,
+        question: query,
+        facts: facts,
+      ),
+      marker: _sourceMarker(citations),
+    );
   }
+
+  /// "[n]" for a fact: n is the number of its entry in the sources list the
+  /// chat shows under the answer (the order of [citations]). The report's
+  /// name and date are in that list, so the text carries the link only.
+  static String? Function(Fact) _sourceMarker(List<CitedFact> citations) =>
+      (f) {
+        final i = citations.indexWhere(
+          (c) => c.observationId == f.observationId,
+        );
+        return i < 0 ? null : '[${i + 1}]';
+      };
 
   /// Executes Q&A on user query enforcing hybrid retrieval, citation verification, and safety filtering
   Future<GroundedQaResponse> answerQuestion(
@@ -506,7 +529,11 @@ class GroundedQaService {
           : null;
 
       if (answerer != null) {
-        final g = await _groundedAnswer(query, toolResult.observations);
+        final g = await _groundedAnswer(
+          query,
+          toolResult.observations,
+          toolResult.citations,
+        );
         return GroundedQaResponse(
           sourceFacts: toolResult.citations,
           calculatedTrend: toolResult.trend,

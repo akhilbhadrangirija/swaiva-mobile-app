@@ -162,6 +162,14 @@ class HealthChatMessage extends StatelessWidget {
             if (structured.summary != null && structured.summary!.isNotEmpty) ...[
               FormattedChatResponse(
                 text: isStreaming ? '${structured.summary!} ▍' : structured.summary!,
+                onSourceLinkTap: (n) {
+                  for (final source in structured.sources) {
+                    if (source.index == n) {
+                      onSourceTap?.call(source);
+                      return;
+                    }
+                  }
+                },
               ),
               const SizedBox(height: 6),
             ] else if (message.content.isNotEmpty) ...[

@@ -227,8 +227,7 @@ void main() {
     expect(
       r.educationalExplanation,
       startsWith('Your latest Total Cholesterol was 189 mg/dL, printed range '
-          '< 200 (Northwind Diagnostics · Lipid and vitamin check, 25 Oct 2026).'
-          '\n\n$label'),
+          '< 200 [1].\n\n$label'),
     );
     expect(r.educationalExplanation, contains('fibre'));
     expect(r.educationalExplanation, isNot(contains('212')));

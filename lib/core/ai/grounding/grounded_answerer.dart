@@ -79,7 +79,8 @@ class GroundedAnswerUpdate {
 class _SentenceGate {
   final List<Fact> facts;
   final DateTime now;
-  _SentenceGate(this.facts, this.now);
+  final String? Function(Fact)? marker;
+  _SentenceGate(this.facts, this.now, this.marker);
 
   final _shown = StringBuffer();
   final _held = <String>[];
@@ -97,7 +98,12 @@ class _SentenceGate {
     sawText = true;
     final SwappedAnswer swapped;
     try {
-      swapped = CitationSwapper.swap(body, facts, shownLabels: _labels);
+      swapped = CitationSwapper.swap(
+        body,
+        facts,
+        shownLabels: _labels,
+        marker: marker,
+      );
     } on CitationError {
       return TemplateReason.badCitation;
     }
@@ -135,7 +141,11 @@ class GroundedAnswerer {
   GroundedAnswerer(this.selector, {DateTime Function()? now})
     : _now = now ?? DateTime.now;
 
-  Future<GroundedAnswer> answer(WriterRequest request) async {
+  /// [marker]: see [CitationSwapper.swap].
+  Future<GroundedAnswer> answer(
+    WriterRequest request, {
+    String? Function(Fact fact)? marker,
+  }) async {
     if (request.facts.isEmpty) {
       return _template(request.facts, TemplateReason.noFacts);
     }
@@ -152,6 +162,7 @@ class GroundedAnswerer {
       reply,
       request.facts,
       shownLabels: <String>{},
+      marker: marker,
     );
     return GroundedAnswer(
       text: swapped.text,
@@ -165,14 +176,17 @@ class GroundedAnswerer {
   /// and then shown at once. If a sentence fails, the writer is stopped and
   /// the template answer replaces everything. The last update has
   /// `isDone`.
-  Stream<GroundedAnswerUpdate> answerStream(WriterRequest request) async* {
+  Stream<GroundedAnswerUpdate> answerStream(
+    WriterRequest request, {
+    String? Function(Fact fact)? marker,
+  }) async* {
     if (request.facts.isEmpty) {
       yield GroundedAnswerUpdate.done(
         _template(request.facts, TemplateReason.noFacts),
       );
       return;
     }
-    final gate = _SentenceGate(request.facts, _now());
+    final gate = _SentenceGate(request.facts, _now(), marker);
     var pending = '';
     AiInferenceEngine? engine;
     TemplateReason? failed;

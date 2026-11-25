@@ -118,8 +118,13 @@ void main() {
       expect(inCloud.engineUsed, AiInferenceEngine.cloudRelayGeminiFlash, reason: q);
       expect(onPhone.educationalExplanation, inCloud.educationalExplanation,
           reason: q);
-      expect(inCloud.educationalExplanation, contains('$latest ('), reason: 'cited');
-      expect(inCloud.educationalExplanation, contains('Riverside Clinical Lab'));
+      // Cited: the value links to its entry in the sources list (D-034),
+      // which names the report and date.
+      final link = RegExp('${RegExp.escape(latest)}[^\\[]*\\[(\\d+)\\]')
+          .firstMatch(inCloud.educationalExplanation);
+      expect(link, isNotNull, reason: 'cited: ${inCloud.educationalExplanation}');
+      final source = inCloud.sourceFacts[int.parse(link!.group(1)!) - 1];
+      expect(source.statement, contains('Riverside Clinical Lab'));
     }
   });
 

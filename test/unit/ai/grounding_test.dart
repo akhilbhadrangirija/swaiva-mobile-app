@@ -288,8 +288,12 @@ void main() {
         )),
       );
       final r = await qa.answerQuestion('show my last 3 fasting glucose values');
-      expect(r.educationalExplanation,
-          contains('110 mg/dL (Parent sugar panel 3, 10 Aug 2026)'));
+      // Link to the source entry; its report and date are in sourceFacts.
+      final link = RegExp(r'110 mg/dL \[(\d)\]')
+          .firstMatch(r.educationalExplanation);
+      expect(link, isNotNull, reason: r.educationalExplanation);
+      final source = r.sourceFacts[int.parse(link!.group(1)!) - 1];
+      expect(source.statement, contains('2026-08-10'), reason: 'panel 3');
       expect(r.educationalExplanation,
           contains('(calculated from your last 2 reports)'));
       expect(r.engineUsed, AiInferenceEngine.cloudRelayGeminiFlash);

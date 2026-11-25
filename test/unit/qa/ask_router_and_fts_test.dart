@@ -123,7 +123,9 @@ void main() {
         )),
       );
       final r = await qa.answerQuestion('Did any report mention fatty liver?');
-      expect(r.educationalExplanation, contains('ALT 52 U/L (Abdomen ultrasound, 1 Sep 2026)'));
+      // The text links to source 1; its name and date are in the sources list.
+      expect(r.educationalExplanation, contains('ALT 52 U/L [1]'));
+      expect(r.sourceFacts.single.statement, contains('Abdomen ultrasound'));
       expect(r.sourceFacts.single.observationId, 's-alt');
       expect(r.engineUsed, AiInferenceEngine.cloudRelayGeminiFlash);
       // The report text itself never goes to the cloud, only facts.
@@ -155,7 +157,7 @@ void main() {
       expect(events.first.accumulatedText, isEmpty);
       expect(events.first.sourceFacts.single.observationId, 's-alt');
       final partial = events.where((e) => !e.isDone && e.accumulatedText.isNotEmpty);
-      expect(partial.single.accumulatedText, contains('lists ALT (Abdomen ultrasound'));
+      expect(partial.single.accumulatedText, contains('lists ALT [1].'));
       expect(partial.single.accumulatedText, isNot(contains('52')));
       expect(events.last.isDone, isTrue);
       expect(events.last.accumulatedText, contains('52 U/L'));

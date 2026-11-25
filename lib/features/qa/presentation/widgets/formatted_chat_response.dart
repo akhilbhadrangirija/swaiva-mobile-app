@@ -8,15 +8,20 @@ import '../../../../app/theme/app_typography.dart';
 /// - Structured bullet points with hanging indents and custom bullet dots
 /// - Highlighting numbers with units (e.g. 98 mg/dL, 6.8%) in crisp mono styling
 /// - Pill badges for [HIGH], [LOW] flags and [Ref: ...] reference ranges
+/// - Source links [1], [2] as tappable pills (numbers of the sources list)
 /// - Comfortable paragraph and section rhythm
 class FormattedChatResponse extends StatelessWidget {
   final String text;
   final TextStyle? baseStyle;
 
+  /// Called with n when the source link "[n]" is tapped.
+  final ValueChanged<int>? onSourceLinkTap;
+
   const FormattedChatResponse({
     super.key,
     required this.text,
     this.baseStyle,
+    this.onSourceLinkTap,
   });
 
   @override
@@ -138,7 +143,9 @@ class FormattedChatResponse extends StatelessWidget {
       r'(\*[^*]+\*)|' // Group 2: Italic
       r'(\((?:HIGH|LOW|ABNORMAL)\)|\[(?:HIGH|LOW|ABNORMAL)\])|' // Group 3: Out-of-range flag
       r'(\[(?:Ref|Printed Range):[^\]]+\])|' // Group 4: Reference range
-      r'([+-]?\d+(?:\.\d+)?\s*(?:mg\/dL|mIU\/L|g\/dL|mmol\/L|mcg\/dL|pg\/mL|ng\/mL|cells\/mcL|%|fL|\/uL))', // Group 5: Numeric measurement
+      // Group 5: Numeric measurement, a whole range included ("70-100 mg/dL")
+      r'((?<![\w.])(?:\d+(?:\.\d+)?\s*[-–]\s*)?[+-]?\d+(?:\.\d+)?\s*(?:mg\/dL|mIU\/L|g\/dL|mmol\/L|mcg\/dL|pg\/mL|ng\/mL|cells\/mcL|%|fL|\/uL))|'
+      r'(\[\d{1,2}\](?:\[\d{1,2}\])*)', // Group 6: Source links [1][2]
       caseSensitive: false,
     );
 
@@ -236,6 +243,10 @@ class FormattedChatResponse extends StatelessWidget {
             ),
           ),
         );
+      } else if (match.group(6) != null) {
+        for (final m in RegExp(r'\d+').allMatches(matchedText)) {
+          spans.add(_sourceLink(int.parse(m.group(0)!)));
+        }
       } else if (match.group(5) != null) {
         // Numeric measurement: e.g. 98 mg/dL
         spans.add(
@@ -259,6 +270,37 @@ class FormattedChatResponse extends StatelessWidget {
 
     return spans;
   }
+
+  /// A small numbered pill, like the badges in the history card.
+  InlineSpan _sourceLink(int n) => WidgetSpan(
+    alignment: PlaceholderAlignment.middle,
+    child: Semantics(
+      button: onSourceLinkTap != null,
+      label: 'Source $n',
+      child: GestureDetector(
+        key: ValueKey('source-link-$n'),
+        behavior: HitTestBehavior.opaque,
+        onTap: onSourceLinkTap == null ? null : () => onSourceLinkTap!(n),
+        child: Container(
+          margin: const EdgeInsets.only(left: 2, right: 1),
+          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+          decoration: BoxDecoration(
+            color: const Color(0x1F155E9F),
+            borderRadius: BorderRadius.circular(4),
+          ),
+          child: Text(
+            '$n',
+            style: const TextStyle(
+              fontFamily: AppTypography.fontMono,
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              color: AppColors.accent,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 
   List<_ContentBlock> _parseBlocks(String input) {
     final blocks = <_ContentBlock>[];
