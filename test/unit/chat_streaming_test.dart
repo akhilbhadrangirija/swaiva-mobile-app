@@ -138,7 +138,7 @@ void main() {
       expect(saved.map((m) => m.role), containsAllInOrder(['user', 'assistant']));
     });
 
-    testWidgets('HealthChatMessage renders Streaming indicator and cursor when isStreaming is true', (tester) async {
+    testWidgets('HealthChatMessage renders the Writing indicator and cursor when isStreaming is true', (tester) async {
       final message = ChatMessageEntry(
         id: 'msg_stream_1',
         sessionId: 'default_session',
@@ -162,7 +162,7 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.text('Streaming…'), findsOneWidget);
+      expect(find.text('Writing…'), findsOneWidget);
       expect(find.textContaining('▍'), findsOneWidget);
     });
   });

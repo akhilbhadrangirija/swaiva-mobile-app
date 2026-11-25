@@ -100,7 +100,7 @@ class HealthChatMessage extends StatelessWidget {
                               ),
                               SizedBox(width: 4),
                               Text(
-                                'Streaming…',
+                                'Writing…',
                                 style: TextStyle(
                                   fontFamily: AppTypography.fontMono,
                                   fontSize: 8,
