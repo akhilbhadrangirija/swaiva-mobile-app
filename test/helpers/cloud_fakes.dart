@@ -37,7 +37,32 @@ class FakeGeminiClient implements GeminiClient {
     if (error != null) throw error!;
     return reply(prompt);
   }
+
+  /// The same reply as [generate], in small pieces (like Gemini streaming).
+  /// If [streamError] is set, it is thrown after the first piece.
+  Object? streamError;
+
+  @override
+  Stream<String> generateStream({
+    required String model,
+    required String prompt,
+  }) async* {
+    final text = await generate(model: model, prompt: prompt);
+    var first = true;
+    for (final piece in splitIntoPieces(text)) {
+      yield piece;
+      if (first && streamError != null) throw streamError!;
+      first = false;
+    }
+  }
 }
+
+/// Splits text into 5-character pieces, so sentences and numbers are cut
+/// mid-way, as real token streams do.
+List<String> splitIntoPieces(String text, {int size = 5}) => [
+  for (var i = 0; i < text.length; i += size)
+    text.substring(i, i + size > text.length ? text.length : i + size),
+];
 
 class FakeGemmaRuntime implements GemmaRuntime {
   final List<String> prompts = [];
@@ -66,6 +91,19 @@ class FakeGemmaRuntime implements GemmaRuntime {
     prompts.add(prompt);
     if (failGenerate) throw StateError('native generate failed');
     return reply;
+  }
+
+  /// Pieces handed out so far; a cancelled stream stops growing this.
+  int piecesSent = 0;
+
+  @override
+  Stream<String> generateStream(String prompt) async* {
+    prompts.add(prompt);
+    if (failGenerate) throw StateError('native generate failed');
+    for (final piece in splitIntoPieces(reply)) {
+      piecesSent++;
+      yield piece;
+    }
   }
 }
 

@@ -14,6 +14,10 @@ abstract class AnswerWriter {
   AiInferenceEngine get engine;
 
   Future<String> write(WriterRequest request);
+
+  /// The same reply as [write], as text pieces in order while it is
+  /// written. Callers check each finished sentence before showing it.
+  Stream<String> writeStream(WriterRequest request);
 }
 
 /// The on-device model could not be loaded or run; callers fall back to the

@@ -11,6 +11,10 @@ import 'gemma_model_file.dart';
 abstract class GemmaRuntime {
   Future<void> load(String modelPath);
   Future<String> generate(String prompt);
+
+  /// Text pieces as the model writes them. Cancelling the subscription
+  /// stops generation and closes the session.
+  Stream<String> generateStream(String prompt);
   bool get isLoaded;
 }
 
@@ -58,6 +62,34 @@ class LiteRtGemmaRuntime implements GemmaRuntime {
       await session.close();
     }
   }
+
+  @override
+  Stream<String> generateStream(String prompt) async* {
+    final model = _model;
+    if (model == null) throw StateError('Gemma not loaded');
+    final session = await model.openSession(
+      temperature: 0.2,
+      topK: 1,
+      maxOutputTokens: 400,
+    );
+    var finished = false;
+    try {
+      await session.addQueryChunk(Message.text(text: prompt, isUser: true));
+      await for (final piece in session.getResponseAsync()) {
+        yield piece;
+      }
+      finished = true;
+    } finally {
+      // A cancelled listener (e.g. a sentence failed the checks) must stop
+      // native decoding, not just drop the output.
+      if (!finished) {
+        try {
+          await session.stopGeneration();
+        } catch (_) {}
+      }
+      await session.close();
+    }
+  }
 }
 
 /// Writer on flagship phones: the prompt never leaves the phone, so no
@@ -96,6 +128,21 @@ class OnDeviceWriter implements AnswerWriter {
     await ensureLoaded();
     try {
       return await runtime.generate(FactPromptBuilder.build(request));
+    } catch (e) {
+      throw OnDeviceUnavailable('generate failed: ${e.runtimeType}');
+    }
+  }
+
+  @override
+  Stream<String> writeStream(WriterRequest request) async* {
+    await ensureLoaded();
+    final pieces = runtime.generateStream(FactPromptBuilder.build(request));
+    try {
+      // `await for`, not `yield*`: errors from a yield*'d stream bypass this
+      // catch and would reach the caller unconverted.
+      await for (final piece in pieces) {
+        yield piece;
+      }
     } catch (e) {
       throw OnDeviceUnavailable('generate failed: ${e.runtimeType}');
     }

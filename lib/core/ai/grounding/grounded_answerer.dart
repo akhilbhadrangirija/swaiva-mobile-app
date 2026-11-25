@@ -6,6 +6,7 @@ import 'citation_swapper.dart';
 import 'fact.dart';
 import 'fact_prompt_builder.dart';
 import 'number_check.dart';
+import 'sentence_splitter.dart';
 import 'template_answer.dart';
 
 /// Why the template answer was shown instead of a writer's reply.
@@ -38,6 +39,90 @@ class GroundedAnswer {
   });
 }
 
+/// A step of a streamed answer. [text] only ever holds checked sentences
+/// with citations already swapped; when [isDone] it is the whole answer
+/// (or the template answer, if [usedTemplate]).
+class GroundedAnswerUpdate {
+  final String text;
+  final AiInferenceEngine engine;
+  final List<Fact> cited;
+  final bool isDone;
+  final bool usedTemplate;
+  final TemplateReason? reason;
+  final Object? error;
+
+  const GroundedAnswerUpdate({
+    required this.text,
+    required this.engine,
+    required this.cited,
+    required this.isDone,
+    this.usedTemplate = false,
+    this.reason,
+    this.error,
+  });
+
+  factory GroundedAnswerUpdate.done(GroundedAnswer a) => GroundedAnswerUpdate(
+    text: a.text,
+    engine: a.engine,
+    cited: a.cited,
+    isDone: true,
+    usedTemplate: a.usedTemplate,
+    reason: a.reason,
+    error: a.error,
+  );
+}
+
+/// Checks a streamed reply sentence by sentence, with the same rules as
+/// [GroundedAnswerer.check]: every number must be in the facts and every
+/// cited id must be known. Sentences are held back until the first cited
+/// one arrives, so nothing is shown from a reply that never cites a fact.
+class _SentenceGate {
+  final List<Fact> facts;
+  final DateTime now;
+  _SentenceGate(this.facts, this.now);
+
+  final _shown = StringBuffer();
+  final _held = <String>[];
+  final cited = <Fact>[];
+  bool sawText = false;
+  bool anyCitation = false;
+
+  String get text => _shown.toString().trim();
+
+  /// Null when [sentence] passes (it is then shown or held).
+  TemplateReason? add(String sentence) {
+    final body = sentence.trim();
+    if (body.isEmpty) return null;
+    sawText = true;
+    final SwappedAnswer swapped;
+    try {
+      swapped = CitationSwapper.swap(body, facts);
+    } on CitationError {
+      return TemplateReason.badCitation;
+    }
+    if (!NumberCheck.passes(body, facts, now: now)) {
+      return TemplateReason.numberNotInFacts;
+    }
+    for (final f in swapped.cited) {
+      if (!cited.contains(f)) cited.add(f);
+    }
+    if (CitationSwapper.hasCitation(body)) anyCitation = true;
+    _held.add('${swapped.text}${SentenceSplitter.separatorOf(sentence)}');
+    if (anyCitation) {
+      _held.forEach(_shown.write);
+      _held.clear();
+    }
+    return null;
+  }
+
+  /// Null when the finished reply passes as a whole.
+  TemplateReason? finish() {
+    if (!sawText) return TemplateReason.emptyReply;
+    if (!anyCitation) return TemplateReason.noCitation;
+    return null;
+  }
+}
+
 /// The shared write-and-check step for BOTH writers (spec flow 3): the
 /// writer gets only facts and the question, must cite fact ids, every number
 /// must exist in the facts, and ids are swapped for report name and date.
@@ -68,6 +153,63 @@ class GroundedAnswerer {
       engine: out.writer.engine,
       cited: swapped.cited,
       usedTemplate: false,
+    );
+  }
+
+  /// [answer] while the writer works: each finished sentence is checked
+  /// and then shown at once. If a sentence fails, the writer is stopped and
+  /// the template answer replaces everything. The last update has
+  /// `isDone`.
+  Stream<GroundedAnswerUpdate> answerStream(WriterRequest request) async* {
+    if (request.facts.isEmpty) {
+      yield GroundedAnswerUpdate.done(
+        _template(request.facts, TemplateReason.noFacts),
+      );
+      return;
+    }
+    final gate = _SentenceGate(request.facts, _now());
+    var pending = '';
+    AiInferenceEngine? engine;
+    TemplateReason? failed;
+    try {
+      await for (final delta in selector.writeStream(request)) {
+        engine = delta.writer.engine;
+        final before = gate.text.length;
+        final (sentences, rest) = SentenceSplitter.take(pending + delta.text);
+        pending = rest;
+        for (final s in sentences) {
+          failed = gate.add(s);
+          if (failed != null) break;
+        }
+        // Leaving the loop cancels the writer's stream (stops generation).
+        if (failed != null) break;
+        if (gate.text.length != before) {
+          yield GroundedAnswerUpdate(
+            text: gate.text,
+            engine: engine,
+            cited: List.unmodifiable(gate.cited),
+            isDone: false,
+          );
+        }
+      }
+    } catch (e) {
+      yield GroundedAnswerUpdate.done(
+        _template(request.facts, TemplateReason.writerUnavailable, e),
+      );
+      return;
+    }
+    failed ??= gate.add(pending) ?? gate.finish();
+    if (failed != null || engine == null) {
+      yield GroundedAnswerUpdate.done(
+        _template(request.facts, failed ?? TemplateReason.emptyReply),
+      );
+      return;
+    }
+    yield GroundedAnswerUpdate(
+      text: gate.text,
+      engine: engine,
+      cited: gate.cited,
+      isDone: true,
     );
   }
 

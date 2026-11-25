@@ -131,5 +131,35 @@ void main() {
       expect(gemini.prompts.single, contains('[f1] ALT (SGPT): 52 U/L'));
     });
 
+    test('Ask streams the checked answer sentence by sentence', () async {
+      final consents = ConsentRepository(db)
+        ..grant(1, ConsentPurpose.explain);
+      final gemini = FakeGeminiClient(
+        reply: (_) => 'The ultrasound report also lists ALT [f1]. '
+            'Its value was 52 U/L [f1].',
+      );
+      final qa = GroundedQaService(
+        db: db,
+        dictionary: BiomarkerDictionary(const []),
+        profileId: 1,
+        answerer: GroundedAnswerer(WriterSelector(
+          device: FakeDeviceSpecSource(everydaySpec),
+          onDevice: OnDeviceWriter(runtime: FakeGemmaRuntime()),
+          cloud: CloudWriter(makeGateway(db, consents, gemini)),
+        )),
+      );
+      final events = await qa
+          .streamQuestionResponse('Did any report mention fatty liver?')
+          .toList();
+      // Citations first (no text yet), then sentence 1, then the whole answer.
+      expect(events.first.accumulatedText, isEmpty);
+      expect(events.first.sourceFacts.single.observationId, 's-alt');
+      final partial = events.where((e) => !e.isDone && e.accumulatedText.isNotEmpty);
+      expect(partial.single.accumulatedText, contains('lists ALT (Abdomen ultrasound'));
+      expect(partial.single.accumulatedText, isNot(contains('52')));
+      expect(events.last.isDone, isTrue);
+      expect(events.last.accumulatedText, contains('52 U/L'));
+      expect(events.last.engineUsed, AiInferenceEngine.cloudRelayGeminiFlash);
+    });
   });
 }

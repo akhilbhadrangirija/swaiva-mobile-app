@@ -25,6 +25,13 @@ class WriterOutput {
   const WriterOutput(this.text, this.writer, {this.fellBack = false});
 }
 
+/// One piece of a streamed reply and the writer that produced it.
+class WriterDelta {
+  final String text;
+  final AnswerWriter writer;
+  const WriterDelta(this.text, this.writer);
+}
+
 /// Picks the writer from the build override, then the Privacy Center choice
 /// ([WriterPreference]), then the device check: Gemma on flagships with a
 /// verified model file, otherwise Gemini.
@@ -124,6 +131,45 @@ class WriterSelector {
       if (kDebugMode) debugPrint('[WriterSelector] Gemma failed: $e');
       _onDeviceFailed = true;
       return WriterOutput(await cloud.write(request), cloud, fellBack: true);
+    }
+  }
+
+  /// [write] as a stream of pieces, tagged with the writer producing them.
+  /// Falls back the same way, but only before the first piece: once text
+  /// has been produced, an error ends the stream (the caller shows the
+  /// template answer).
+  Stream<WriterDelta> writeStream(WriterRequest request) async* {
+    final writer = await select();
+    _logChoice(writer);
+    var started = false;
+    if (writer.path == AiPath.cloud) {
+      try {
+        await for (final piece in cloud.writeStream(request)) {
+          started = true;
+          yield WriterDelta(piece, cloud);
+        }
+        return;
+      } on CloudCallBlocked catch (e) {
+        if (started || !await _gemmaInsteadOfBlockedCloud()) rethrow;
+        if (kDebugMode) debugPrint('[WriterSelector] Gemini blocked: $e');
+      }
+      await for (final piece in onDevice.writeStream(request)) {
+        yield WriterDelta(piece, onDevice);
+      }
+      return;
+    }
+    try {
+      await for (final piece in writer.writeStream(request)) {
+        started = true;
+        yield WriterDelta(piece, writer);
+      }
+    } on OnDeviceUnavailable catch (e) {
+      if (kDebugMode) debugPrint('[WriterSelector] Gemma failed: $e');
+      _onDeviceFailed = true;
+      if (started) rethrow;
+      await for (final piece in cloud.writeStream(request)) {
+        yield WriterDelta(piece, cloud);
+      }
     }
   }
 

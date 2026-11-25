@@ -125,26 +125,82 @@ class GroundedQaService {
       for (final h in hits)
         ...db.getObservationsForDocument(h.reportId, profileId: profileId),
     ];
-    if (observations.isEmpty) {
-      final titles = hits
-          .map((h) => db.getDocumentById(h.reportId, profileId: profileId)?.title)
-          .whereType<String>()
-          .toList();
-      return GroundedQaResponse(
-        sourceFacts: const [],
-        educationalExplanation: titles.isEmpty
-            ? "None of this profile's reports mention that."
-            : 'These reports mention it: ${titles.join(', ')}. They have no '
-                  'test results to explain.',
-        engineUsed: AiInferenceEngine.deterministicEngine,
-      );
-    }
+    if (observations.isEmpty) return _noResults(hits);
     final g = await _groundedAnswer(query, observations);
     return GroundedQaResponse(
       sourceFacts: observations.map(_citedFact).whereType<CitedFact>().toList(),
       educationalExplanation: g.text,
       engineUsed: g.engine,
     );
+  }
+
+  /// [_answerOpenQuestion] while the writer works: citations first, then
+  /// each checked sentence as soon as it passes.
+  Stream<GroundedQaStreamEvent> _streamOpenQuestion(
+    String query,
+    AiInferenceEngine engine,
+  ) async* {
+    final hits = db.searchReportText(query, profileId: profileId, limit: 3);
+    final observations = <ObservationEntry>[
+      for (final h in hits)
+        ...db.getObservationsForDocument(h.reportId, profileId: profileId),
+    ];
+    if (observations.isEmpty) {
+      yield _doneEvent(_noResults(hits));
+      return;
+    }
+    final citations =
+        observations.map(_citedFact).whereType<CitedFact>().toList();
+    yield GroundedQaStreamEvent(
+      sourceFacts: citations,
+      textChunk: '',
+      accumulatedText: '',
+      isDone: false,
+      engineUsed: engine,
+    );
+    yield* _streamGrounded(query, observations, citations: citations);
+  }
+
+  GroundedQaResponse _noResults(List<({String reportId, String body})> hits) {
+    final titles = hits
+        .map((h) => db.getDocumentById(h.reportId, profileId: profileId)?.title)
+        .whereType<String>()
+        .toList();
+    return GroundedQaResponse(
+      sourceFacts: const [],
+      educationalExplanation: titles.isEmpty
+          ? "None of this profile's reports mention that."
+          : 'These reports mention it: ${titles.join(', ')}. They have no '
+                'test results to explain.',
+      engineUsed: AiInferenceEngine.deterministicEngine,
+    );
+  }
+
+  /// Facts -> streamed writer -> each sentence checked -> shown; or the
+  /// template answer.
+  Stream<GroundedQaStreamEvent> _streamGrounded(
+    String query,
+    List<ObservationEntry> observations, {
+    required List<CitedFact> citations,
+    BiomarkerTrendSummary? trend,
+  }) async* {
+    final facts = FactBuilder.fromObservations(db, profileId, observations);
+    await for (final u in answerer!.answerStream(WriterRequest(
+      purpose: ConsentPurpose.explain,
+      profileId: profileId,
+      task: WriterTask.answer,
+      question: query,
+      facts: facts,
+    ))) {
+      yield GroundedQaStreamEvent(
+        sourceFacts: citations,
+        calculatedTrend: trend,
+        textChunk: '',
+        accumulatedText: u.text,
+        isDone: u.isDone,
+        engineUsed: u.engine,
+      );
+    }
   }
 
   CitedFact? _citedFact(ObservationEntry o) {
@@ -626,7 +682,7 @@ class GroundedQaService {
 
     // Step 2: Deterministic Value Question Tool Calling
     if (answerer != null && AskRouter(dictionary).route(query) == AskRoute.fts) {
-      yield _doneEvent(await _answerOpenQuestion(query));
+      yield* _streamOpenQuestion(query, engine);
       return;
     }
 
@@ -664,14 +720,11 @@ class GroundedQaService {
       );
 
       if (answerer != null) {
-        final g = await _groundedAnswer(query, toolResult.observations);
-        yield GroundedQaStreamEvent(
-          sourceFacts: toolResult.citations,
-          calculatedTrend: toolResult.trend,
-          textChunk: g.text,
-          accumulatedText: g.text,
-          isDone: true,
-          engineUsed: g.engine,
+        yield* _streamGrounded(
+          query,
+          toolResult.observations,
+          citations: toolResult.citations,
+          trend: toolResult.trend,
         );
         return;
       }
@@ -716,7 +769,7 @@ class GroundedQaService {
     }
 
     if (answerer != null) {
-      yield _doneEvent(await _answerOpenQuestion(query));
+      yield* _streamOpenQuestion(query, engine);
       return;
     }
 

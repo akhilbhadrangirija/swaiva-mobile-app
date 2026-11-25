@@ -17,4 +17,8 @@ class CloudWriter implements AnswerWriter {
 
   @override
   Future<String> write(WriterRequest request) => gateway.write(request);
+
+  @override
+  Stream<String> writeStream(WriterRequest request) =>
+      gateway.writeStream(request);
 }
