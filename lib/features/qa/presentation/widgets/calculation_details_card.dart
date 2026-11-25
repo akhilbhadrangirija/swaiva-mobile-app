@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_typography.dart';
+import '../../../../app/theme/swaiva_colors.dart';
 
 /// Optional expandable "How was this calculated?" section providing transparent
 /// on-device deterministic calculation details without cluttering default user UI.
@@ -23,6 +23,7 @@ class _CalculationDetailsCardState extends State<CalculationDetailsCard> {
   @override
   Widget build(BuildContext context) {
     if (widget.details.trim().isEmpty) return const SizedBox.shrink();
+    final c = context.sw;
 
     return Container(
       width: double.infinity,
@@ -30,63 +31,60 @@ class _CalculationDetailsCardState extends State<CalculationDetailsCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Expandable trigger button
+          // Expandable trigger
           InkWell(
-            onTap: () {
-              setState(() {
-                _isExpanded = !_isExpanded;
-              });
-            },
+            onTap: () => setState(() => _isExpanded = !_isExpanded),
             borderRadius: BorderRadius.circular(8),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    _isExpanded
-                        ? Icons.keyboard_arrow_down_rounded
-                        : Icons.keyboard_arrow_right_rounded,
-                    size: 14,
-                    color: const Color(0xFF334E68),
-                  ),
-                  const SizedBox(width: 4),
-                  const Text(
-                    'How was this calculated?',
-                    style: TextStyle(
-                      fontFamily: AppTypography.fontSans,
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.accent,
-                      decoration: TextDecoration.underline,
-                      decorationColor: Color(0x66155E9F),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 36),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      _isExpanded
+                          ? Icons.keyboard_arrow_down_rounded
+                          : Icons.keyboard_arrow_right_rounded,
+                      size: 16,
+                      color: c.link,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        'How was this calculated?',
+                        style: TextStyle(
+                          fontFamily: AppTypography.fontSans,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: c.link,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
 
-          // Expanded Content
+          // `.calc`: the working, shown on request.
           if (_isExpanded)
             Container(
+              width: double.infinity,
               margin: const EdgeInsets.only(top: 4, bottom: 4),
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
               decoration: BoxDecoration(
-                color: const Color(0x0A000000),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: const Color(0x1F000000),
-                  width: 0.8,
-                ),
+                color: c.surfaceSub,
+                borderRadius: BorderRadius.circular(c.isLight ? 16 : 12),
+                border: c.cardBorder,
               ),
               child: Text(
                 widget.details,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: AppTypography.fontMono,
-                  fontSize: 10,
-                  height: 1.45,
-                  color: AppColors.paperStrong,
+                  fontSize: 11.5,
+                  height: 1.5,
+                  color: c.textSoft,
                 ),
               ),
             ),

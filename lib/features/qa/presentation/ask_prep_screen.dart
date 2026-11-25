@@ -8,16 +8,16 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../app/config/app_constants.dart';
-import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_typography.dart';
+import '../../../app/theme/swaiva_colors.dart';
 import '../../../core/ai/ai_engine_types.dart';
 import '../../../core/ai/local_ai_model_manager.dart';
 import '../../../core/database/models/chat_message_entry.dart';
 import '../../../core/database/models/medication_entry.dart';
 import '../../../core/database/models/observation_entry.dart';
-import '../../../shared/widgets/paper_card.dart';
+import '../../../shared/widgets/sw_components.dart';
 import '../../../shared/widgets/swaiva_badge.dart';
-import '../../../shared/widgets/swaiva_logo.dart';
+import '../../../shared/widgets/swaiva_icon_button.dart';
 import '../../appointment_prep/domain/visit_brief_service.dart';
 import '../../vault/presentation/vault_providers.dart';
 import 'chat_providers.dart';
@@ -30,10 +30,12 @@ import '../../../core/ai/writer/writer_providers.dart';
 import '../../../core/firebase/firebase_providers.dart';
 import '../../visit_brief/domain/doctor_questions.dart';
 import '../domain/visit_prep_intent.dart';
+import 'visit_brief_request.dart';
 import '../../../core/ai/writer/writer_preference.dart';
 import '../../privacy_center/presentation/answer_writer_section.dart';
 
-/// Primary Destination: Cited Q&A & Doctor Visit Preparation matching HTML reference
+/// Ask: cited answers from the records, plus the visit brief (`renderAsk`
+/// and `openBrief` in the design).
 class AskPrepScreen extends ConsumerStatefulWidget {
   const AskPrepScreen({super.key});
 
@@ -57,6 +59,23 @@ class _AskPrepScreenState extends ConsumerState<AskPrepScreen> {
     'Which results were outside the range?',
     'Prepare me for my next visit',
   ];
+
+  /// Last Home "Visit brief" request this screen has opened.
+  int _briefRequestHandled = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _maybeOpenRequestedBrief(ref.read(visitBriefRequestProvider));
+    });
+  }
+
+  void _maybeOpenRequestedBrief(int request) {
+    if (request == 0 || request == _briefRequestHandled) return;
+    _briefRequestHandled = request;
+    _openDoctorVisitPrep();
+  }
 
   @override
   void dispose() {
@@ -111,48 +130,58 @@ class _AskPrepScreenState extends ConsumerState<AskPrepScreen> {
     });
   }
 
-  Future<void> _showCustomUrlDialog(BuildContext context, LocalAiModelManager modelNotifier) async {
+  Future<void> _showCustomUrlDialog(
+    BuildContext context,
+    LocalAiModelManager modelNotifier,
+  ) async {
     final controller = TextEditingController();
+    final c = context.sw;
     await showDialog<void>(
       context: context,
+      barrierColor: c.scrim,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF142436),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text(
-          'Custom Model Download URL',
-          style: TextStyle(
-            fontFamily: AppTypography.fontSans,
-            fontSize: 14,
-            fontWeight: FontWeight.bold,
-            color: AppColors.bright,
-          ),
+        backgroundColor: c.sheet,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(c.radiusTile),
+          side: c.cardSide,
+        ),
+        title: Text(
+          'Custom model download URL',
+          style: AppTypography.sheetTitle.copyWith(color: c.title),
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Enter a direct download URL to a .litertlm model file (e.g. self-hosted server, local LAN, or signed URL):',
-              style: TextStyle(
-                fontFamily: AppTypography.fontSans,
-                fontSize: 11,
-                color: Color(0xFFBFD3E3),
-              ),
+            Text(
+              'Enter a direct download URL to a .litertlm model file (e.g. '
+              'self-hosted server, local LAN, or signed URL):',
+              style: TextStyle(fontSize: 13, height: 1.5, color: c.textSoft),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: controller,
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: AppTypography.fontMono,
-                fontSize: 11,
-                color: AppColors.bright,
+                fontSize: 12,
+                color: c.text,
               ),
               decoration: InputDecoration(
                 hintText: 'https://...',
-                hintStyle: const TextStyle(color: Colors.white24, fontSize: 11),
+                hintStyle: TextStyle(color: c.textMuted, fontSize: 12),
                 filled: true,
-                fillColor: AppColors.soft,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                fillColor: c.field,
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: c.isLight
+                      ? BorderSide.none
+                      : BorderSide(color: c.line),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: c.focus),
+                ),
               ),
             ),
           ],
@@ -160,326 +189,296 @@ class _AskPrepScreenState extends ConsumerState<AskPrepScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel', style: TextStyle(color: AppColors.muted)),
+            child: Text('Cancel', style: TextStyle(color: c.textSoft)),
           ),
-          FilledButton(
+          SwButton(
+            'Start download',
+            small: true,
+            expand: false,
             onPressed: () {
               final url = controller.text.trim();
               if (url.isNotEmpty) {
                 Navigator.pop(ctx);
-                modelNotifier.startDownload(allowCellular: true, customUrl: url);
+                modelNotifier.startDownload(
+                  allowCellular: true,
+                  customUrl: url,
+                );
               }
             },
-            child: const Text('Start Download'),
           ),
         ],
       ),
     );
   }
 
+  /// "AI for Ask": who writes answers (same choice as Privacy Center) and
+  /// the Gemma model file.
   void _showAiModelSelector(BuildContext context) {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (ctx) {
-        return Consumer(
-          builder: (context, ref, _) {
-            final modelState = ref.watch(localAiModelManagerProvider);
-            final modelNotifier = ref.read(localAiModelManagerProvider.notifier);
-            final chatState = ref.watch(chatNotifierProvider);
+    showSwSheet<void>(
+      context,
+      (ctx) => Consumer(
+        builder: (context, ref, _) {
+          final c = context.sw;
+          final chatState = ref.watch(chatNotifierProvider);
+          final cloudChoice =
+              ref.watch(writerPreferenceProvider) == WriterPreference.cloud;
+          return SwSheet(
+            title: 'AI for Ask',
+            subtitle: cloudChoice
+                ? 'Google AI gets the de-identified question and test '
+                      'facts only. Your reports stay on this phone.'
+                : 'Gemma runs on this phone; nothing is sent. Without '
+                      'the model, Google AI is used if allowed.',
+            children: [
+              Align(
+                alignment: Alignment.centerLeft,
+                child: ModelAttributionBadge(engine: chatState.activeEngine),
+              ),
+              const SizedBox(height: 14),
+              // Same choice as Privacy Center › Answers written by.
+              const AnswerWriterSection(),
+              const GroupTitle('On-device model'),
+              _buildGemmaModelCard(context, ref, c, chatState),
+            ],
+          );
+        },
+      ),
+    );
+  }
 
-            return Container(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-              decoration: const BoxDecoration(
-                color: Color(0xFF142436),
-                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-                border: Border(top: BorderSide(color: Color(0x336FB1FF))),
+  Widget _buildGemmaModelCard(
+    BuildContext context,
+    WidgetRef ref,
+    SwaivaColors c,
+    ChatState chatState,
+  ) {
+    final modelState = ref.watch(localAiModelManagerProvider);
+    final modelNotifier = ref.read(localAiModelManagerProvider.notifier);
+    final active = chatState.activeEngine == AiInferenceEngine.gemma4LiteRt;
+    final installed = modelState.status == ModelDownloadStatus.installed;
+
+    return SwTile(
+      selected: active,
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const IconChip(
+                Icons.memory_rounded,
+                tone: IconChipTone.violet,
+                size: 38,
+                iconSize: 19,
               ),
-              constraints: BoxConstraints(
-                maxHeight: MediaQuery.of(context).size.height * 0.9,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'Gemma 4 (2B) on this phone',
+                  style: AppTypography.cardTitle.copyWith(
+                    color: active && c.isLight ? c.onHighlight : c.text,
+                  ),
+                ),
               ),
-              child: SingleChildScrollView(
-                child: Column(
-                mainAxisSize: MainAxisSize.min,
+              if (installed)
+                Icon(
+                  Icons.check_circle_rounded,
+                  size: 18,
+                  color: active && c.isLight ? c.onHighlight : c.textSoft,
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Writes answers on your phone with LiteRT. Works offline; '
+            'nothing is sent.',
+            style: AppTypography.cardSub.copyWith(
+              color: active && c.isLight ? c.onHighlight : c.textSoft,
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (modelState.status == ModelDownloadStatus.error &&
+              modelState.errorMessage != null) ...[
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+              decoration: BoxDecoration(
+                color: c.dangerBg,
+                borderRadius: BorderRadius.circular(c.isLight ? 16 : 12),
+                border: c.isLight ? null : Border.all(color: c.dangerBorder),
+              ),
+              child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: Colors.white24,
-                        borderRadius: BorderRadius.circular(2),
+                  Icon(Icons.error_outline, size: 16, color: c.dangerFg),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      modelState.errorMessage!,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        height: 1.45,
+                        color: c.dangerFg,
                       ),
                     ),
                   ),
-                  const SizedBox(height: 16),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text(
-                        'AI for Ask',
-                        style: TextStyle(
-                          fontFamily: AppTypography.fontSans,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.bright,
-                        ),
-                      ),
-                      ModelAttributionBadge(
-                        engine: chatState.activeEngine,
-                        isHeaderStyle: true,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    ref.watch(writerPreferenceProvider) == WriterPreference.cloud
-                        ? 'Google AI gets the de-identified question and test '
-                              'facts only. Your reports stay on this phone.'
-                        : 'Gemma runs on this phone; nothing is sent. Without '
-                              'the model, Google AI is used if allowed.',
-                    style: const TextStyle(
-                      fontFamily: AppTypography.fontSans,
-                      fontSize: 10,
-                      color: AppColors.muted,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  // Same choice as Privacy Center › Answers written by.
-                  const AnswerWriterSection(),
-                  const SizedBox(height: 14),
-                  const Text('ON-DEVICE MODEL', style: AppTypography.eyebrow),
-                  const SizedBox(height: 6),
-
-                  // Option 1: Gemma 4 LiteRT (Local 2B LLM)
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: AppColors.soft,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: chatState.activeEngine == AiInferenceEngine.gemma4LiteRt
-                            ? const Color(0xFF8B5CF6)
-                            : const Color(0x1F6FB1FF),
-                        width: chatState.activeEngine == AiInferenceEngine.gemma4LiteRt ? 1.5 : 1.0,
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            const Icon(Icons.memory_rounded, size: 20, color: Color(0xFFB6A2FF)),
-                            const SizedBox(width: 10),
-                            const Expanded(
-                              child: Text(
-                                'Gemma 4 (2B) On-Device LLM',
-                                style: TextStyle(
-                                  fontFamily: AppTypography.fontSans,
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.bright,
-                                ),
-                              ),
-                            ),
-                            if (modelState.status == ModelDownloadStatus.installed)
-                              const Icon(Icons.check_circle_rounded, size: 16, color: Color(0xFF10B981)),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        const Text(
-                          'Enables natural, conversational chat reasoning directly on your phone using LiteRT. Fully offline.',
-                          style: TextStyle(
-                            fontFamily: AppTypography.fontSans,
-                            fontSize: 10,
-                            color: Color(0xFFBFD3E3),
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        if (modelState.status == ModelDownloadStatus.error && modelState.errorMessage != null) ...[
-                          Container(
-                            margin: const EdgeInsets.only(bottom: 10),
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: const Color(0x26FF5C5C),
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: const Color(0x66FF5C5C)),
-                            ),
-                            child: Row(
-                              children: [
-                                const Icon(Icons.error_outline, size: 16, color: Color(0xFFFF8080)),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    modelState.errorMessage!,
-                                    style: const TextStyle(
-                                      fontFamily: AppTypography.fontSans,
-                                      fontSize: 10,
-                                      color: Color(0xFFFFB0A0),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                        if (modelState.status == ModelDownloadStatus.downloading) ...[
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(4),
-                            child: LinearProgressIndicator(
-                              value: modelState.progress,
-                              minHeight: 6,
-                              backgroundColor: const Color(0x1F6FB1FF),
-                              valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF8B5CF6)),
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                modelState.formattedProgress,
-                                style: const TextStyle(
-                                  fontFamily: AppTypography.fontMono,
-                                  fontSize: 8.5,
-                                  color: AppColors.muted,
-                                ),
-                              ),
-                              TextButton(
-                                onPressed: modelNotifier.cancelDownload,
-                                child: const Text('Cancel', style: TextStyle(color: Color(0xFFFFB0A0))),
-                              ),
-                            ],
-                          ),
-                        ] else if (modelState.status == ModelDownloadStatus.installed) ...[
-                          Row(
-                            children: [
-                              Icon(
-                                modelState.isSimulated ? Icons.smart_toy_outlined : Icons.check_circle_rounded,
-                                size: 14,
-                                color: const Color(0xFF10B981),
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                modelState.isSimulated
-                                    ? 'Installed (Simulated Demo Model)'
-                                    : 'Installed (2.58 GB Neural Weights)',
-                                style: const TextStyle(
-                                  fontFamily: AppTypography.fontMono,
-                                  fontSize: 9,
-                                  color: Color(0xFF10B981),
-                                ),
-                              ),
-                              const Spacer(),
-                              OutlinedButton.icon(
-                                onPressed: () async {
-                                  await modelNotifier.deleteModel();
-                                  await ref.read(chatNotifierProvider.notifier).refreshEngine();
-                                },
-                                icon: const Icon(Icons.delete_outline, size: 12),
-                                label: const Text('Delete'),
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: const Color(0xFFFFB0A0),
-                                  side: const BorderSide(color: Color(0x33FFB0A0)),
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ] else ...[
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              FilledButton.icon(
-                                onPressed: () async {
-                                  await modelNotifier.startDownload(allowCellular: true, simulate: false);
-                                  Future<void>.delayed(const Duration(milliseconds: 1500), () {
-                                    ref.read(chatNotifierProvider.notifier).refreshEngine();
-                                  });
-                                },
-                                icon: const Icon(Icons.download_rounded, size: 14),
-                                label: const Text('Download (2.58 GB)'),
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: const Color(0xFF8B5CF6),
-                                  foregroundColor: Colors.white,
-                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                  textStyle: const TextStyle(
-                                    fontFamily: AppTypography.fontSans,
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                              OutlinedButton.icon(
-                                onPressed: () async {
-                                  final result = await FilePicker.platform.pickFiles();
-                                  if (result != null && result.files.single.path != null) {
-                                    final picked = File(result.files.single.path!);
-                                    final ok = await modelNotifier.importLocalModelFile(picked);
-                                    if (ok) {
-                                      await ref.read(chatNotifierProvider.notifier).refreshEngine();
-                                    }
-                                  }
-                                },
-                                icon: const Icon(Icons.file_upload_outlined, size: 14),
-                                label: const Text('Import .litertlm File'),
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: const Color(0xFF6FB1FF),
-                                  side: const BorderSide(color: Color(0x336FB1FF)),
-                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                  textStyle: const TextStyle(
-                                    fontFamily: AppTypography.fontSans,
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                              TextButton.icon(
-                                onPressed: () async {
-                                  await modelNotifier.startDownload(allowCellular: true, simulate: true);
-                                  Future<void>.delayed(const Duration(milliseconds: 1500), () {
-                                    ref.read(chatNotifierProvider.notifier).refreshEngine();
-                                  });
-                                },
-                                icon: const Icon(Icons.speed, size: 13),
-                                label: const Text('Simulate Demo (0 MB)'),
-                                style: TextButton.styleFrom(
-                                  foregroundColor: AppColors.muted,
-                                  textStyle: const TextStyle(
-                                    fontFamily: AppTypography.fontSans,
-                                    fontSize: 9.5,
-                                  ),
-                                ),
-                              ),
-                              TextButton.icon(
-                                onPressed: () => _showCustomUrlDialog(context, modelNotifier),
-                                icon: const Icon(Icons.link, size: 13),
-                                label: const Text('Custom URL'),
-                                style: TextButton.styleFrom(
-                                  foregroundColor: const Color(0xFF6FB1FF),
-                                  textStyle: const TextStyle(
-                                    fontFamily: AppTypography.fontSans,
-                                    fontSize: 9.5,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-
                 ],
               ),
+            ),
+          ],
+          if (modelState.status == ModelDownloadStatus.downloading) ...[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: modelState.progress,
+                minHeight: 6,
+                backgroundColor: c.line,
+                valueColor: AlwaysStoppedAnimation<Color>(c.chartLine),
               ),
-            );
-          },
-        );
-      },
+            ),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    modelState.formattedProgress,
+                    style: AppTypography.chip.copyWith(color: c.textMuted),
+                  ),
+                ),
+                TextButton(
+                  onPressed: modelNotifier.cancelDownload,
+                  style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
+                  child: Text('Cancel', style: TextStyle(color: c.dangerFg)),
+                ),
+              ],
+            ),
+          ] else if (installed) ...[
+            Row(
+              children: [
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: SwaivaBadge(
+                      text: modelState.isSimulated
+                          ? 'Installed · simulated demo model'
+                          : 'Installed · 2.58 GB',
+                      type: BadgeType.ok,
+                      icon: Icon(
+                        modelState.isSimulated
+                            ? Icons.smart_toy_outlined
+                            : Icons.check_circle_rounded,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                SwButton.ghost(
+                  'Delete',
+                  icon: Icons.delete_outline,
+                  small: true,
+                  expand: false,
+                  onPressed: () async {
+                    await modelNotifier.deleteModel();
+                    await ref
+                        .read(chatNotifierProvider.notifier)
+                        .refreshEngine();
+                  },
+                ),
+              ],
+            ),
+          ] else ...[
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                SwButton(
+                  'Download (2.58 GB)',
+                  icon: Icons.download_rounded,
+                  small: true,
+                  expand: false,
+                  onPressed: () async {
+                    await modelNotifier.startDownload(
+                      allowCellular: true,
+                      simulate: false,
+                    );
+                    Future<void>.delayed(
+                      const Duration(milliseconds: 1500),
+                      () => ref
+                          .read(chatNotifierProvider.notifier)
+                          .refreshEngine(),
+                    );
+                  },
+                ),
+                SwButton.ghost(
+                  'Import .litertlm file',
+                  icon: Icons.file_upload_outlined,
+                  small: true,
+                  expand: false,
+                  onPressed: () async {
+                    final result = await FilePicker.platform.pickFiles();
+                    if (result != null && result.files.single.path != null) {
+                      final picked = File(result.files.single.path!);
+                      final ok =
+                          await modelNotifier.importLocalModelFile(picked);
+                      if (ok) {
+                        await ref
+                            .read(chatNotifierProvider.notifier)
+                            .refreshEngine();
+                      }
+                    }
+                  },
+                ),
+                _sheetLink(
+                  c,
+                  icon: Icons.speed,
+                  label: 'Simulate demo (0 MB)',
+                  onPressed: () async {
+                    await modelNotifier.startDownload(
+                      allowCellular: true,
+                      simulate: true,
+                    );
+                    Future<void>.delayed(
+                      const Duration(milliseconds: 1500),
+                      () => ref
+                          .read(chatNotifierProvider.notifier)
+                          .refreshEngine(),
+                    );
+                  },
+                ),
+                _sheetLink(
+                  c,
+                  icon: Icons.link,
+                  label: 'Custom URL',
+                  onPressed: () =>
+                      _showCustomUrlDialog(context, modelNotifier),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _sheetLink(
+    SwaivaColors c, {
+    required IconData icon,
+    required String label,
+    required VoidCallback onPressed,
+  }) {
+    return TextButton.icon(
+      onPressed: onPressed,
+      icon: Icon(icon, size: 15, color: c.link),
+      label: Text(
+        label,
+        style: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: c.link,
+        ),
+      ),
+      style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
     );
   }
 
@@ -497,6 +496,10 @@ class _AskPrepScreenState extends ConsumerState<AskPrepScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<int>(
+      visitBriefRequestProvider,
+      (_, next) => _maybeOpenRequestedBrief(next),
+    );
     ref.listen<ChatState>(chatNotifierProvider, (prev, next) {
       if (next.isStreaming ||
           (prev != null && next.messages.length != prev.messages.length)) {
@@ -511,188 +514,27 @@ class _AskPrepScreenState extends ConsumerState<AskPrepScreen> {
   }
 
   // ---------------------------------------------------------------------------
-  // CONVERSATIONAL CHAT VIEW (MULTI-TURN WITH HISTORY & MODEL ATTRIBUTION)
+  // ASK (`renderAsk`): header, path banner, stream, quick chips, ask bar
   // ---------------------------------------------------------------------------
   Widget _buildAskView(BuildContext context) {
+    final c = context.sw;
     final chatState = ref.watch(chatNotifierProvider);
 
+    // Full screen: the shell hides its header and nav here. The shell's
+    // Scaffold already lifts the body above the keyboard.
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: c.ground,
       body: SafeArea(
         bottom: false,
         child: Column(
           children: [
-            // Top App Bar / Header
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(12),
-                          gradient: const LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [Color(0xFF27578E), Color(0xFF55497E)],
-                          ),
-                        ),
-                        child: const Center(
-                          child: Icon(
-                            Icons.auto_awesome,
-                            color: Color(0xFFD8CCFF),
-                            size: 18,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                const Text(
-                                  'Health Q&A',
-                                  style: TextStyle(
-                                    fontFamily: AppTypography.fontSans,
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.bright,
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Flexible(
-                                  child: GestureDetector(
-                                    onTap: () => _showAiModelSelector(context),
-                                    child: ModelAttributionBadge(
-                                      engine: chatState.activeEngine,
-                                      isHeaderStyle: true,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 2),
-                            const Text(
-                              'Ask About Your Health Records',
-                              style: TextStyle(
-                                fontFamily: AppTypography.fontSans,
-                                fontSize: 12,
-                                color: AppColors.muted,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (chatState.messages.isNotEmpty)
-                        IconButton(
-                          icon: const Icon(Icons.delete_sweep_outlined, size: 20, color: AppColors.muted),
-                          tooltip: 'Clear history',
-                          onPressed: () {
-                            ref.read(chatNotifierProvider.notifier).clearHistory();
-                          },
-                        ),
-                      IconButton(
-                        icon: const Icon(Icons.close_rounded, size: 20, color: AppColors.muted),
-                        tooltip: 'Close',
-                        onPressed: () {
-                          if (context.canPop()) {
-                            context.pop();
-                          } else {
-                            context.go('/home');
-                          }
-                        },
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-
-                  // "Prepare for Doctor Visit" pill button
-                  GestureDetector(
-                    onTap: _openDoctorVisitPrep,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: const Color(0x12B6A2FF),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0x38B6A2FF)),
-                      ),
-                      child: const Row(
-                        children: [
-                          Icon(
-                            Icons.assignment_outlined,
-                            size: 15,
-                            color: Color(0xFFD8CCFF),
-                          ),
-                          SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              'Prepare for Doctor Visit',
-                              style: TextStyle(
-                                fontFamily: AppTypography.fontSans,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: Color(0xFFD8CCFF),
-                              ),
-                            ),
-                          ),
-                          Text(
-                            '→',
-                            style: TextStyle(fontSize: 13, color: Color(0xFFD8CCFF)),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  if (chatState.activeEngine == AiInferenceEngine.deterministicEngine) ...[
-                    const SizedBox(height: 6),
-                    GestureDetector(
-                      onTap: () => _showAiModelSelector(context),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                        decoration: BoxDecoration(
-                          color: const Color(0x1F8B5CF6),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: const Color(0x4D8B5CF6)),
-                        ),
-                        child: const Row(
-                          children: [
-                            Icon(Icons.download_for_offline_outlined, size: 14, color: Color(0xFFB6A2FF)),
-                            SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                'Running on Rule-Based AI · Tap to download Gemma 4 for local conversational chats',
-                                style: TextStyle(
-                                  fontFamily: AppTypography.fontSans,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w500,
-                                  color: Color(0xFFD8CCFF),
-                                ),
-                              ),
-                            ),
-                            Icon(Icons.arrow_forward_ios_rounded, size: 10, color: Color(0xFFB6A2FF)),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-
-            // Scrollable Chat Message List / Empty State
+            _buildAskHeader(context, chatState),
+            _buildPathBanner(context, chatState),
             Expanded(
               child: chatState.messages.isEmpty && !chatState.isThinking
                   ? _buildEmptyState()
                   : _buildMessageList(chatState),
             ),
-
-            // Bottom Input Bar with Suggested Chips
             _buildBottomInputBar(chatState),
           ],
         ),
@@ -700,84 +542,191 @@ class _AskPrepScreenState extends ConsumerState<AskPrepScreen> {
     );
   }
 
-  Widget _buildEmptyState() {
-    return SingleChildScrollView(
-      controller: _scrollController,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+  /// `.askhead`: close, title, clear history, visit brief.
+  Widget _buildAskHeader(BuildContext context, ChatState chatState) {
+    final c = context.sw;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
+      child: Row(
         children: [
-          const SizedBox(height: 15),
-          Center(
-            child: Container(
-              width: 140,
-              height: 140,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: const Color(0x266FB1FF)),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x246FB1FF),
-                    blurRadius: 60,
-                    spreadRadius: 2,
-                  ),
-                ],
-              ),
-              child: const Center(
-                child: SwaivaLogo(size: 46, color: AppColors.blue),
-              ),
-            ),
+          SwaivaIconButton(
+            icon: const Icon(Icons.close_rounded),
+            tooltip: 'Close',
+            onPressed: () {
+              if (context.canPop()) {
+                context.pop();
+              } else {
+                context.go('/home');
+              }
+            },
           ),
-          const SizedBox(height: 24),
-          const Text('TRY ASKING', style: AppTypography.eyebrow),
-          const SizedBox(height: 8),
-          ..._suggestedQuestions.map((q) {
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: InkWell(
-                onTap: () => _handleAsk(q),
-                borderRadius: BorderRadius.circular(14),
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 12,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.surfaceGlass,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: AppColors.borderLight),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.chat_bubble_outline_rounded, size: 14, color: AppColors.blue),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          q,
-                          style: const TextStyle(
-                            fontFamily: AppTypography.fontSans,
-                            fontSize: 14,
-                            color: Color(0xFFBFD3E3),
-                          ),
-                        ),
-                      ),
-                      const Icon(Icons.arrow_forward_ios_rounded, size: 10, color: AppColors.muted),
-                    ],
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Ask your records',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: AppTypography.fontSans,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: c.title,
                   ),
                 ),
-              ),
-            );
-          }),
+                const SizedBox(height: 2),
+                Text(
+                  'Answers cite the report they came from',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12, color: c.textMuted),
+                ),
+              ],
+            ),
+          ),
+          if (chatState.messages.isNotEmpty) ...[
+            const SizedBox(width: 4),
+            SwaivaIconButton(
+              icon: const Icon(Icons.delete_sweep_outlined),
+              tooltip: 'Clear history',
+              onPressed: () =>
+                  ref.read(chatNotifierProvider.notifier).clearHistory(),
+            ),
+          ],
+          const SizedBox(width: 4),
+          SwaivaIconButton(
+            icon: const Icon(Icons.assignment_outlined),
+            tooltip: 'Visit brief',
+            onPressed: _openDoctorVisitPrep,
+          ),
         ],
       ),
     );
   }
 
+  /// `.path`: where the next answer is written. The engine badge on the
+  /// right opens "AI for Ask"; so does the rest of the banner.
+  Widget _buildPathBanner(BuildContext context, ChatState chatState) {
+    final engine = chatState.activeEngine;
+    final (tone, icon, text) = switch (engine) {
+      AiInferenceEngine.gemma4LiteRt || AiInferenceEngine.builtInGeminiNano => (
+        PathTone.local,
+        Icons.memory_rounded,
+        '${engine == AiInferenceEngine.gemma4LiteRt ? 'Gemma' : 'Gemini Nano'}'
+            ' writes answers on this phone. Nothing is sent.',
+      ),
+      AiInferenceEngine.cloudRelayGeminiFlash => (
+        PathTone.cloud,
+        Icons.cloud_outlined,
+        'Gemini words answers from de-identified facts. Each call is logged.',
+      ),
+      AiInferenceEngine.deterministicEngine => (
+        PathTone.neutral,
+        Icons.lock_outline_rounded,
+        'Answers use templates built from your records, on this phone. '
+            'Tap to add Gemma.',
+      ),
+    };
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 4, 14, 0),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _showAiModelSelector(context),
+        child: PathBanner(
+          tone: tone,
+          icon: icon,
+          text: text,
+          trailing: Padding(
+            padding: const EdgeInsets.only(left: 8),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 150),
+              child: ModelAttributionBadge(
+                engine: engine,
+                isHeaderStyle: true,
+                onTap: () => _showAiModelSelector(context),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// `.welcome` with `.sugg` buttons.
+  Widget _buildEmptyState() {
+    final c = context.sw;
+    return SingleChildScrollView(
+      controller: _scrollController,
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: 26),
+          const Center(
+            child: IconChip(
+              Icons.auto_awesome,
+              tone: IconChipTone.violet,
+              size: 50,
+              iconSize: 24,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'Ask your health memory',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontFamily: AppTypography.fontSans,
+              fontSize: 20,
+              fontWeight: FontWeight.w600,
+              letterSpacing: -0.6,
+              color: c.title,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 290),
+              child: Text(
+                'Questions about your labs, prescriptions and timeline. '
+                'Only your records are searched.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 13,
+                  height: 1.55,
+                  color: c.textSoft,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          for (final q in _suggestedQuestions)
+            Padding(
+              padding: const EdgeInsets.only(top: 7),
+              child: SwTile(
+                onTap: () => _handleAsk(q),
+                radius: c.isLight ? 18 : 14,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 13,
+                ),
+                child: Text(
+                  q,
+                  style: TextStyle(fontSize: 13.5, height: 1.4, color: c.text),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// `.stream`
   Widget _buildMessageList(ChatState chatState) {
     return ListView.builder(
       controller: _scrollController,
-      padding: const EdgeInsets.fromLTRB(14, 4, 14, 12),
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
       itemCount: chatState.messages.length + (chatState.isThinking ? 1 : 0),
       itemBuilder: (context, index) {
         if (index < chatState.messages.length) {
@@ -788,54 +737,46 @@ class _AskPrepScreenState extends ConsumerState<AskPrepScreen> {
             return _buildAssistantBubble(msg, chatState);
           }
         }
-        return _buildThinkingBubble(chatState);
+        return const _ThinkingRow();
       },
     );
   }
 
+  /// `.msg-u`: right-aligned, at most 82% wide.
   Widget _buildUserBubble(ChatMessageEntry msg) {
-    final timeStr = DateFormat('hh:mm a').format(DateTime.fromMillisecondsSinceEpoch(msg.createdAt));
-
+    final c = context.sw;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.end,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Text(
-            timeStr,
-            style: const TextStyle(
-              fontFamily: AppTypography.fontMono,
-              fontSize: 8.5,
-              color: AppColors.muted,
-            ),
-          ),
-          const SizedBox(width: 6),
-          Flexible(
+      padding: const EdgeInsets.only(top: 12, bottom: 4),
+      child: Align(
+        alignment: Alignment.centerRight,
+        child: FractionallySizedBox(
+          widthFactor: 0.82,
+          alignment: Alignment.centerRight,
+          child: Align(
+            alignment: Alignment.centerRight,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
               decoration: BoxDecoration(
-                color: const Color(0xFF1E3A5F),
+                color: c.userBubble,
                 borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(16),
-                  topRight: Radius.circular(16),
-                  bottomLeft: Radius.circular(16),
+                  topLeft: Radius.circular(18),
+                  topRight: Radius.circular(18),
+                  bottomLeft: Radius.circular(18),
                   bottomRight: Radius.circular(4),
                 ),
-                border: Border.all(color: const Color(0x3D6FB1FF)),
               ),
               child: Text(
                 msg.content,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: AppTypography.fontSans,
                   fontSize: 14,
                   height: 1.45,
-                  color: AppColors.bright,
+                  color: c.onUserBubble,
                 ),
               ),
             ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -864,90 +805,44 @@ class _AskPrepScreenState extends ConsumerState<AskPrepScreen> {
     );
   }
 
-  Widget _buildThinkingBubble(ChatState chatState) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: PaperCard(
-        padding: const EdgeInsets.all(14),
-        borderRadius: 18,
-        child: Row(
-          children: [
-            const SizedBox(
-              width: 14,
-              height: 14,
-              child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.blue),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                'Analyzing health records with ${chatState.activeEngine.displayName}…',
-                style: const TextStyle(
-                  fontFamily: AppTypography.fontSans,
-                  fontSize: 12,
-                  fontStyle: FontStyle.italic,
-                  color: AppColors.paperBody,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
+  /// `.quickchips`, `.askbar` with `.send`, and `.local-note`.
   Widget _buildBottomInputBar(ChatState chatState) {
-    final quickChips = [
+    final c = context.sw;
+    const quickChips = [
       'Sugar across last 3 reports',
       'Any abnormal tests?',
       'When was my last lipid profile?',
       'Atorvastatin details',
     ];
+    final cloud =
+        chatState.activeEngine == AiInferenceEngine.cloudRelayGeminiFlash;
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
-      decoration: const BoxDecoration(
-        color: Color(0x1A000000),
-        border: Border(top: BorderSide(color: Color(0x1AFFFFFF))),
-      ),
+    return SafeArea(
+      top: false,
       child: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Quick Chips
           if (chatState.messages.isNotEmpty)
             SizedBox(
-              height: 28,
+              height: 44,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
                 itemCount: quickChips.length,
                 separatorBuilder: (_, _) => const SizedBox(width: 6),
-                itemBuilder: (context, i) {
-                  return ActionChip(
-                    padding: EdgeInsets.zero,
-                    labelPadding: const EdgeInsets.symmetric(horizontal: 8),
-                    backgroundColor: const Color(0x1A6FB1FF),
-                    side: const BorderSide(color: Color(0x2E6FB1FF)),
-                    label: Text(
-                      quickChips[i],
-                      style: const TextStyle(
-                        fontFamily: AppTypography.fontSans,
-                        fontSize: 12,
-                        color: Color(0xFFBFD3E3),
-                      ),
-                    ),
-                    onPressed: () => _handleAsk(quickChips[i]),
-                  );
-                },
+                itemBuilder: (context, i) => _quickChip(c, quickChips[i]),
               ),
             ),
-          if (chatState.messages.isNotEmpty) const SizedBox(height: 6),
+          if (chatState.messages.isNotEmpty) const SizedBox(height: 4),
 
-          // Input field and send button
           Container(
-            padding: const EdgeInsets.all(6),
+            margin: const EdgeInsets.symmetric(horizontal: 14),
+            padding: const EdgeInsets.all(5),
             decoration: BoxDecoration(
-              color: const Color(0x0DFFFFFF),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: const Color(0x26CADDEF)),
+              color: c.isLight ? c.surface : c.field,
+              borderRadius: BorderRadius.circular(c.isLight ? 26 : 18),
+              border: c.isLight ? null : Border.all(color: c.line),
             ),
             child: Row(
               children: [
@@ -955,60 +850,45 @@ class _AskPrepScreenState extends ConsumerState<AskPrepScreen> {
                   child: TextField(
                     controller: _promptController,
                     textInputAction: TextInputAction.send,
-                    style: const TextStyle(
+                    cursorColor: c.focus,
+                    style: TextStyle(
                       fontFamily: AppTypography.fontSans,
                       fontSize: 14,
-                      color: AppColors.bright,
+                      color: c.text,
                     ),
-                    decoration: const InputDecoration(
-                      hintText: 'Ask about your health records…',
+                    decoration: InputDecoration(
+                      hintText: 'Ask about your records…',
+                      hintStyle: TextStyle(fontSize: 14, color: c.textMuted),
+                      filled: false,
                       border: InputBorder.none,
                       enabledBorder: InputBorder.none,
                       focusedBorder: InputBorder.none,
-                      contentPadding: EdgeInsets.symmetric(horizontal: 10),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 12,
+                      ),
                     ),
                     onSubmitted: (_) => _handleAsk(),
                   ),
                 ),
-                InkWell(
-                  onTap: chatState.isThinking ? null : () => _handleAsk(),
-                  borderRadius: BorderRadius.circular(13),
-                  child: Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: chatState.isThinking ? AppColors.muted : AppColors.blue,
-                      borderRadius: BorderRadius.circular(13),
-                    ),
-                    child: Center(
-                      child: chatState.isThinking
-                          ? const SizedBox(
-                              width: 14,
-                              height: 14,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.ink),
-                            )
-                          : const Icon(
-                              Icons.send_rounded,
-                              size: 15,
-                              color: AppColors.ink,
-                            ),
-                    ),
-                  ),
-                ),
+                _sendButton(c, chatState.isThinking),
               ],
             ),
           ),
-          const SizedBox(height: 5),
 
-          const Center(
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
             child: Text(
-              'PRIVATE · 100% PROCESSED ON YOUR DEVICE',
+              cloud
+                  ? 'RECORDS STAY HERE · ONLY DE-IDENTIFIED FACTS ARE SENT'
+                  : 'PRIVATE · PROCESSED ON THIS PHONE',
+              textAlign: TextAlign.center,
               style: TextStyle(
                 fontFamily: AppTypography.fontMono,
-                fontSize: 7.5,
+                fontSize: 11,
                 fontWeight: FontWeight.w500,
-                letterSpacing: 0.8,
-                color: AppColors.paperBody,
+                letterSpacing: 0.6,
+                color: c.textMuted,
               ),
             ),
           ),
@@ -1017,326 +897,117 @@ class _AskPrepScreenState extends ConsumerState<AskPrepScreen> {
     );
   }
 
+  Widget _quickChip(SwaivaColors c, String label) {
+    final r = BorderRadius.circular(c.isLight ? 18 : 14);
+    return Center(
+      child: Material(
+        color: c.isLight ? c.surface : c.tile,
+        shape: RoundedRectangleBorder(borderRadius: r, side: c.cardSide),
+        child: InkWell(
+          borderRadius: r,
+          onTap: () => _handleAsk(label),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 40),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Text(
+                label,
+                style: TextStyle(fontSize: 12, color: c.textSoft),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// `.send`: 40px rounded square on dark, a circle on light; 44px target.
+  Widget _sendButton(SwaivaColors c, bool busy) {
+    final shape = c.isLight
+        ? const CircleBorder() as ShapeBorder
+        : RoundedRectangleBorder(borderRadius: BorderRadius.circular(13));
+    return Semantics(
+      button: true,
+      label: 'Send',
+      child: Material(
+        color: busy ? c.neutralBg : c.primary,
+        shape: shape,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: busy ? null : () => _handleAsk(),
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Center(
+              child: busy
+                  ? SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: c.neutralFg,
+                      ),
+                    )
+                  : Icon(Icons.send_rounded, size: 18, color: c.onPrimary),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   // ---------------------------------------------------------------------------
-  // DOCTOR VISIT PREP SCREEN VIEW
+  // VISIT BRIEF (`openBrief`): range tabs, paper preview, suggest, share
   // ---------------------------------------------------------------------------
   Widget _buildPrepScreenView(BuildContext context) {
     final brief = _currentBrief;
     if (brief == null) return const SizedBox.shrink();
+    final c = context.sw;
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(14, 8, 14, 110),
+      backgroundColor: c.ground,
+      body: SafeArea(
+        bottom: false,
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Top App Bar row
-            Row(
-              children: [
-                IconButton(
-                  icon: const Icon(
-                    Icons.arrow_back_rounded,
-                    color: AppColors.bright,
-                  ),
-                  onPressed: () => setState(() => _showingPrepScreen = false),
-                ),
-                const SizedBox(width: 4),
-                const Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Prepare for doctor visit',
-                      style: TextStyle(
-                        fontFamily: AppTypography.fontSans,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.bright,
-                      ),
-                    ),
-                    Text(
-                      'Built on-device from your records',
-                      style: TextStyle(
-                        fontFamily: AppTypography.fontSans,
-                        fontSize: 8.5,
-                        color: AppColors.muted,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+            ScreenBar(
+              title: 'Visit brief',
+              subtitle: 'Your one-page summary for the doctor',
+              onBack: () => setState(() => _showingPrepScreen = false),
             ),
-            const SizedBox(height: 12),
-
-            // Timeframe tabs
-            Row(
-              children: [
-                _buildPrepTab(BriefTimeframe.last3Months, 'Last 3 months'),
-                const SizedBox(width: 6),
-                _buildPrepTab(BriefTimeframe.last6Months, 'Last 6 months'),
-                const SizedBox(width: 6),
-                _buildPrepTab(BriefTimeframe.last1Year, 'Last 1 year'),
-              ],
-            ),
-            const SizedBox(height: 14),
-
-            // Section 1: Out of range values
-            PaperCard(
-              borderRadius: 22,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'DETERMINISTIC SUMMARY',
-                    style: AppTypography.eyebrowDark,
-                  ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Values outside the report range',
-                    style: AppTypography.h2,
-                  ),
-                  const SizedBox(height: 8),
-                  if (brief.abnormalObservations.isEmpty &&
-                      brief.abnormalTrends.isEmpty)
-                    const Text(
-                      'No out-of-range values found in this timeframe.',
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: AppColors.paperBody,
-                      ),
-                    )
-                  else ...[
-                    ...brief.abnormalObservations.map(
-                      (ObservationEntry obs) => Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Row(
-                          children: [
-                            SwaivaBadge(
-                              text: obs.abnormalFlag.name.toUpperCase(),
-                              type: obs.abnormalFlag == AbnormalFlag.high
-                                  ? BadgeType.high
-                                  : BadgeType.low,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                '${obs.rawTestName}: ${obs.valueText} ${obs.unit ?? ""}',
-                                style: const TextStyle(
-                                  fontFamily: AppTypography.fontSans,
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.paperStrong,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-
-            // Section 2: Active medications
-            PaperCard(
-              borderRadius: 22,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Active & recent medications',
-                    style: AppTypography.h2,
-                  ),
-                  const SizedBox(height: 8),
-                  if (brief.medications.isEmpty)
-                    const Text(
-                      'No documented medication records found.',
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: AppColors.paperBody,
-                      ),
-                    )
-                  else ...[
-                    ...brief.medications.map(
-                      (MedicationEntry m) => Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              Icons.medication_outlined,
-                              size: 16,
-                              color: Color(0xFF6F59A0),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                '${m.drugNameRaw} (${m.dosage ?? "dosage unstated"}, ${m.frequency ?? ""})',
-                                style: const TextStyle(
-                                  fontFamily: AppTypography.fontSans,
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.paperStrong,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-
-            // Section 3: Questions to ask your doctor
-            PaperCard(
-              borderRadius: 22,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Questions to ask your doctor',
-                    style: AppTypography.h2,
-                  ),
-                  const SizedBox(height: 8),
-                  ...brief.clarifyingQuestions.asMap().entries.map((
-                    MapEntry<int, String> e,
-                  ) {
-                    final idx = e.key + 1;
-                    final q = e.value;
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(
-                            width: 20,
-                            height: 20,
-                            decoration: BoxDecoration(
-                              color: const Color(0x336FB1FF),
-                              borderRadius: BorderRadius.circular(7),
-                            ),
-                            child: Center(
-                              child: Text(
-                                '$idx',
-                                style: const TextStyle(
-                                  fontFamily: AppTypography.fontMono,
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.accent,
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              q,
-                              style: const TextStyle(
-                                fontFamily: AppTypography.fontSans,
-                                fontSize: 14,
-                                height: 1.45,
-                                color: AppColors.paperStrong,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  }),
-                  const SizedBox(height: 8),
-                  const Text(
-                    AppConstants.generalSafetyDisclaimer,
-                    style: TextStyle(
-                      fontFamily: AppTypography.fontSans,
-                      fontSize: 12,
-                      color: AppColors.paperBody,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            // AI doctor questions (only with visit_brief consent on
-            // everyday phones; on-device on flagships), checked and cited.
-            if (brief.aiQuestions.isNotEmpty)
-              PaperCard(
-                key: const ValueKey('ai-doctor-questions'),
-                borderRadius: 22,
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Text(
-                      'SUGGESTED BY AI · FROM THESE RESULTS',
-                      style: AppTypography.eyebrowDark,
+                    _buildPrepTabs(c),
+                    const SizedBox(height: 12),
+                    _BriefPreview(brief: brief),
+                    const SizedBox(height: 12),
+                    SwButton.ghost(
+                      _suggestingQuestions
+                          ? 'Writing questions…'
+                          : 'Suggest doctor questions with AI',
+                      key: const ValueKey('suggest-doctor-questions'),
+                      icon: Icons.auto_awesome_outlined,
+                      onPressed: _suggestingQuestions
+                          ? null
+                          : () => _suggestDoctorQuestions(brief),
                     ),
-                    const SizedBox(height: 4),
-                    const Text('Questions for your doctor', style: AppTypography.h2),
-                    const SizedBox(height: 8),
-                    for (final q in brief.aiQuestions)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 6),
-                        child: Text(
-                          '• $q',
-                          style: const TextStyle(
-                            fontFamily: AppTypography.fontSans,
-                            fontSize: 14,
-                            height: 1.5,
-                            color: AppColors.paperStrong,
-                          ),
-                        ),
-                      ),
                   ],
                 ),
               ),
-            const SizedBox(height: 14),
-
-            // Actions: Export one-page PDF & Cloud AI
-            ElevatedButton.icon(
-              key: const ValueKey('share-brief'),
-              onPressed: () => _shareBriefPdf(brief),
-              icon: const Icon(Icons.ios_share_rounded, size: 16),
-              label: const Text('Share visit brief PDF'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.blue,
-                foregroundColor: AppColors.ink,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                textStyle: const TextStyle(
-                  fontFamily: AppTypography.fontSans,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
             ),
-            const SizedBox(height: 8),
-
-            OutlinedButton.icon(
-              key: const ValueKey('suggest-doctor-questions'),
-              onPressed: _suggestingQuestions
-                  ? null
-                  : () => _suggestDoctorQuestions(brief),
-              icon: const Icon(Icons.auto_awesome_outlined, size: 16),
-              label: Text(_suggestingQuestions
-                  ? 'Writing questions…'
-                  : 'Suggest doctor questions with AI'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFFD8CCFF),
-                backgroundColor: const Color(0x1F27578E),
-                side: const BorderSide(color: Color(0x4DB6A2FF)),
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
+            SwDock(
+              children: [
+                SwButton(
+                  'Share PDF',
+                  key: const ValueKey('share-brief'),
+                  icon: Icons.ios_share_rounded,
+                  onPressed: () => _shareBriefPdf(brief),
                 ),
-                textStyle: const TextStyle(
-                  fontFamily: AppTypography.fontSans,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+              ],
             ),
           ],
         ),
@@ -1344,33 +1015,57 @@ class _AskPrepScreenState extends ConsumerState<AskPrepScreen> {
     );
   }
 
-  Widget _buildPrepTab(BriefTimeframe tf, String label) {
+  /// `.tabs`: the brief's time range.
+  Widget _buildPrepTabs(SwaivaColors c) {
+    const tabs = [
+      (BriefTimeframe.last3Months, '3 months'),
+      (BriefTimeframe.last6Months, '6 months'),
+      (BriefTimeframe.last1Year, '1 year'),
+      (BriefTimeframe.allTime, 'All time'),
+    ];
+    return Row(
+      children: [
+        for (var i = 0; i < tabs.length; i++) ...[
+          if (i > 0) const SizedBox(width: 6),
+          Expanded(child: _buildPrepTab(c, tabs[i].$1, tabs[i].$2)),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildPrepTab(SwaivaColors c, BriefTimeframe tf, String label) {
     final isSelected = _prepTimeframe == tf;
-    return Expanded(
-      child: GestureDetector(
+    final r = BorderRadius.circular(c.isLight ? 22 : 12);
+    return Material(
+      color: isSelected
+          ? c.primary
+          : (c.isLight ? c.surface : Colors.transparent),
+      shape: RoundedRectangleBorder(
+        borderRadius: r,
+        side: c.isLight
+            ? BorderSide.none
+            : BorderSide(color: isSelected ? c.primary : c.line),
+      ),
+      child: InkWell(
+        borderRadius: r,
         onTap: () {
-          setState(() {
-            _prepTimeframe = tf;
-          });
+          setState(() => _prepTimeframe = tf);
           _openDoctorVisitPrep();
         },
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          decoration: BoxDecoration(
-            color: isSelected ? AppColors.blue : const Color(0x0AFFFFFF),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: isSelected ? AppColors.blue : const Color(0x1FCADDEF),
-            ),
-          ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
           child: Center(
-            child: Text(
-              label,
-              style: TextStyle(
-                fontFamily: AppTypography.fontSans,
-                fontSize: 9.5,
-                fontWeight: FontWeight.w600,
-                color: isSelected ? AppColors.ink : const Color(0xFF869AA9),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 9),
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                  color: isSelected ? c.onPrimary : c.textSoft,
+                ),
               ),
             ),
           ),
@@ -1447,5 +1142,329 @@ class _AskPrepScreenState extends ConsumerState<AskPrepScreen> {
       if (mounted) setState(() => _suggestingQuestions = false);
     }
   }
+}
 
+/// `.thinking`: three pulsing dots and a short line.
+class _ThinkingRow extends StatefulWidget {
+  const _ThinkingRow();
+
+  @override
+  State<_ThinkingRow> createState() => _ThinkingRowState();
+}
+
+class _ThinkingRowState extends State<_ThinkingRow>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1000),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sw;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Row(
+        children: [
+          for (var i = 0; i < 3; i++) ...[
+            AnimatedBuilder(
+              animation: _pulse,
+              builder: (context, _) {
+                // Each dot dims at mid-cycle, 150 ms after the previous one.
+                final t = (_pulse.value - i * 0.15) % 1.0;
+                final opacity = 1 - 0.75 * (1 - (2 * t - 1).abs());
+                return Opacity(
+                  opacity: opacity,
+                  child: Container(
+                    width: 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: c.primary,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                );
+              },
+            ),
+            const SizedBox(width: 8),
+          ],
+          Expanded(
+            child: Text(
+              'Finding facts in your records…',
+              style: TextStyle(fontSize: 12.5, color: c.textMuted),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// Fixed "printed page" colours for the visit brief preview. The preview is
+// the PDF the doctor gets, so it stays white paper with dark ink in both
+// themes (theme exception, see RESTYLE brief rule 2).
+const _pdfPaper = Color(0xFFFFFFFF);
+const _pdfInk = Color(0xFF1F3447);
+const _pdfMuted = Color(0xFF60798D);
+const _pdfFaint = Color(0xFF6B7F90);
+const _pdfRule = Color(0xFFE6EDF2);
+const _pdfAi = Color(0xFF6F59A0);
+const _pdfHigh = Color(0xFF93451B);
+const _pdfLow = Color(0xFF5B4BC4);
+
+/// `.pdf`: an on-screen preview of the one-page brief.
+class _BriefPreview extends StatelessWidget {
+  final VisitBriefData brief;
+  const _BriefPreview({required this.brief});
+
+  static final _date = DateFormat('d MMM yyyy');
+
+  static String _rangeLabel(BriefTimeframe tf) => switch (tf) {
+    BriefTimeframe.last3Months => 'Last 3 months',
+    BriefTimeframe.last6Months => 'Last 6 months',
+    BriefTimeframe.last1Year => 'Last year',
+    BriefTimeframe.allTime => 'All time',
+  };
+
+  String _fmt(int ms) => _date.format(DateTime.fromMillisecondsSinceEpoch(ms));
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sw;
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: _pdfPaper,
+        borderRadius: BorderRadius.circular(c.isLight ? 14 : 10),
+        boxShadow: [
+          BoxShadow(color: c.shadow, blurRadius: 30, offset: const Offset(0, 10)),
+        ],
+      ),
+      child: DefaultTextStyle.merge(
+        style: const TextStyle(
+          fontFamily: AppTypography.fontSans,
+          fontSize: 12.5,
+          height: 1.45,
+          color: _pdfInk,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _header(),
+            _h4('Results outside the printed range'),
+            if (brief.abnormalObservations.isEmpty)
+              _none(
+                brief.abnormalTrends.isEmpty
+                    ? 'None in this period.'
+                    : 'No single result outside the range in this period.',
+              )
+            else
+              for (final obs in brief.abnormalObservations) _resultRow(obs),
+            _h4('Medicines on prescriptions'),
+            if (brief.medications.isEmpty)
+              _none('No prescriptions added.')
+            else
+              for (final m in brief.medications) _medRow(m),
+            _h4('Questions for the doctor'),
+            for (var i = 0; i < brief.clarifyingQuestions.length; i++)
+              _numbered(i + 1, brief.clarifyingQuestions[i]),
+            // AI questions (visit_brief consent on everyday phones; on the
+            // phone on flagships), checked and cited.
+            if (brief.aiQuestions.isNotEmpty)
+              Column(
+                key: const ValueKey('ai-doctor-questions'),
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var i = 0; i < brief.aiQuestions.length; i++)
+                    _numbered(
+                      brief.clarifyingQuestions.length + i + 1,
+                      brief.aiQuestions[i],
+                    ),
+                  const Padding(
+                    padding: EdgeInsets.only(top: 6),
+                    child: Text(
+                      'Suggested by AI from these results · check with your '
+                      'own questions',
+                      style: TextStyle(
+                        fontFamily: AppTypography.fontMono,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                        color: _pdfAi,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            Container(
+              margin: const EdgeInsets.only(top: 14),
+              padding: const EdgeInsets.only(top: 8),
+              decoration: const BoxDecoration(
+                border: Border(top: BorderSide(color: _pdfRule)),
+              ),
+              child: const Text(
+                AppConstants.generalSafetyDisclaimer,
+                style: TextStyle(fontSize: 11, color: _pdfFaint),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _header() {
+    return Container(
+      padding: const EdgeInsets.only(bottom: 10),
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: _pdfInk, width: 2)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  brief.profileName ?? 'Visit brief',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Text(
+                  'Visit brief · prepared ${_fmt(brief.generatedAt)}',
+                  style: const TextStyle(fontSize: 11, color: _pdfMuted),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            _rangeLabel(brief.timeframe),
+            textAlign: TextAlign.right,
+            style: const TextStyle(fontSize: 11, color: _pdfMuted),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _h4(String text) => Padding(
+    padding: const EdgeInsets.only(top: 14, bottom: 6),
+    child: Text(
+      text.toUpperCase(),
+      style: const TextStyle(
+        fontFamily: AppTypography.fontMono,
+        fontSize: 11,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 1,
+        color: _pdfMuted,
+      ),
+    ),
+  );
+
+  Widget _none(String text) =>
+      Text(text, style: const TextStyle(color: _pdfFaint));
+
+  Widget _row({required Widget left, required Widget right}) => Container(
+    padding: const EdgeInsets.symmetric(vertical: 6),
+    decoration: const BoxDecoration(
+      border: Border(bottom: BorderSide(color: _pdfRule)),
+    ),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: left),
+        const SizedBox(width: 10),
+        right,
+      ],
+    ),
+  );
+
+  Widget _resultRow(ObservationEntry obs) {
+    final high = obs.abnormalFlag == AbnormalFlag.high;
+    final range = obs.refRangeRaw;
+    return _row(
+      left: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            obs.rawTestName,
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+          if (range != null && range.isNotEmpty)
+            Text(
+              'Range $range ${obs.unit ?? ''}'.trim(),
+              style: const TextStyle(fontSize: 11, color: _pdfMuted),
+            ),
+        ],
+      ),
+      right: Column(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Text(
+            '${obs.valueText} ${obs.unit ?? ''}'.trim(),
+            style: const TextStyle(
+              fontFamily: AppTypography.fontMono,
+              fontSize: 11.5,
+            ),
+          ),
+          Text(
+            '${obs.abnormalFlag.name.toUpperCase()} · ${_fmt(obs.observedAt)}',
+            style: TextStyle(
+              fontFamily: AppTypography.fontMono,
+              fontSize: 11,
+              color: high ? _pdfHigh : _pdfLow,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _medRow(MedicationEntry m) {
+    return _row(
+      left: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${m.drugNameRaw} ${m.dosage ?? 'dosage unstated'}',
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+          if (m.frequency != null && m.frequency!.isNotEmpty)
+            Text(
+              m.frequency!,
+              style: const TextStyle(fontSize: 11, color: _pdfMuted),
+            ),
+        ],
+      ),
+      right: Text(
+        'from ${_fmt(m.prescribedAt)}',
+        style: const TextStyle(
+          fontFamily: AppTypography.fontMono,
+          fontSize: 11.5,
+        ),
+      ),
+    );
+  }
+
+  Widget _numbered(int n, String text) => Padding(
+    padding: const EdgeInsets.only(bottom: 4),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(width: 18, child: Text('$n.')),
+        Expanded(child: Text(text)),
+      ],
+    ),
+  );
 }

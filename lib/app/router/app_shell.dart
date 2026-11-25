@@ -8,7 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 
-import '../../app/theme/app_colors.dart';
+import '../../app/theme/swaiva_colors.dart';
 import '../../app/theme/app_typography.dart';
 import '../../core/ai/local_document_extractor.dart';
 import '../../features/vault/presentation/document_ingestion_service.dart';
@@ -46,15 +46,19 @@ class _AppShellState extends ConsumerState<AppShell> {
   void _initShareIntent() {
     if (Platform.isAndroid || Platform.isIOS) {
       try {
-        ReceiveSharingIntent.instance.getInitialMedia().then((files) {
-          if (files.isNotEmpty) {
-            _handleIncomingSharedFiles(files);
-            ReceiveSharingIntent.instance.reset();
-          }
-        }).catchError((_) {});
+        ReceiveSharingIntent.instance
+            .getInitialMedia()
+            .then((files) {
+              if (files.isNotEmpty) {
+                _handleIncomingSharedFiles(files);
+                ReceiveSharingIntent.instance.reset();
+              }
+            })
+            .catchError((_) {});
 
-        _intentSub =
-            ReceiveSharingIntent.instance.getMediaStream().listen((files) {
+        _intentSub = ReceiveSharingIntent.instance.getMediaStream().listen((
+          files,
+        ) {
           if (files.isNotEmpty) {
             _handleIncomingSharedFiles(files);
             ReceiveSharingIntent.instance.reset();
@@ -111,8 +115,9 @@ class _AppShellState extends ConsumerState<AppShell> {
       ref.read(documentListProvider.notifier).refresh();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('$totalIngested shared record(s) encrypted into vault!'),
-          backgroundColor: AppColors.soft,
+          content: Text(
+            '$totalIngested shared record(s) encrypted into vault!',
+          ),
         ),
       );
     }
@@ -120,49 +125,35 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.sw;
     final currentIndex = widget.navigationShell.currentIndex;
     final now = DateTime.now();
-    final dayOfWeek = DateFormat('EEEE').format(now).toUpperCase();
-    final dayMonth = DateFormat('d MMMM').format(now).toUpperCase();
-    final dateStr = '$dayOfWeek · $dayMonth';
+    final dateStr =
+        '${DateFormat('EEEE').format(now)} · ${DateFormat('d MMMM').format(now)}'
+            .toUpperCase();
 
-    // Show FAB on Home (0) and Timeline/Memory (1) tabs
-    final showFab = currentIndex == 0 || currentIndex == 1;
-
-    // Hide navbar while on Ask & Prep (3) because navbar overlays the input box
-    final showBottomNav = currentIndex != 3;
-
-    // Hide top header and greeting bar while on Ask & Prep (3)
-    final showHeader = currentIndex != 3;
+    // Ask (3) is full screen: no header, nav or add button over its input.
+    final onAsk = currentIndex == 3;
+    // Both themes: the add button sits left of the pill nav on every tab
+    // but Ask. Only the colours differ by theme.
+    final showFab = !onAsk;
 
     return Scaffold(
-      backgroundColor: AppColors.ink,
+      backgroundColor: c.ground,
       body: SafeArea(
         child: Stack(
           children: [
             Column(
               children: [
-                if (showHeader) ...[
-                  // 1. Top Header: Brand on left, Shield and Bell on right
-                  _buildHeader(context),
-
-                  // 2. Greeting Bar: "Good morning, Alex" + "TUESDAY · 24 MARCH"
-                  _buildGreeting(dateStr),
-                ],
-
-                // 3. Main Navigation Shell Content
+                if (!onAsk) ...[_buildHeader(context), _buildGreeting(dateStr)],
                 Expanded(child: widget.navigationShell),
               ],
             ),
-
-            // 4. Floating Action Button (FAB)
             if (showFab)
-              Positioned(right: 22, bottom: 96, child: _buildFab(context)),
-
-            // 5. Floating Bottom Navigation Bar
-            if (showBottomNav)
+              Positioned(left: 14, bottom: 12, child: _buildFab(context)),
+            if (!onAsk)
               Positioned(
-                left: 14,
+                left: 82,
                 right: 14,
                 bottom: 12,
                 child: _buildBottomNav(currentIndex),
@@ -173,79 +164,70 @@ class _AppShellState extends ConsumerState<AppShell> {
     );
   }
 
+  /// `.header`: brand on the left, Privacy Center and alerts on the right.
   Widget _buildHeader(BuildContext context) {
+    final c = context.sw;
     return Container(
-      height: 64,
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+      height: 70,
+      padding: const EdgeInsets.fromLTRB(18, 16, 16, 8),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          // Brand button -> navigates to Home
-          InkWell(
-            onTap: () => widget.navigationShell.goBranch(0),
-            splashColor: Colors.transparent,
-            highlightColor: Colors.transparent,
-            child: const Row(
-              children: [
-                SwaivaLogo(size: 32, color: Color(0xFFEEF7FF)),
-                SizedBox(width: 9),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      'Swaiva',
-                      style: TextStyle(
-                        fontFamily: AppTypography.fontSans,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.8,
-                        height: 1.0,
-                        color: Color(0xFFEEF7FF),
+          Semantics(
+            button: true,
+            label: 'Swaiva home',
+            child: InkWell(
+              onTap: () => widget.navigationShell.goBranch(0),
+              borderRadius: BorderRadius.circular(12),
+              child: Row(
+                children: [
+                  SwaivaLogo(size: 30, color: c.title),
+                  const SizedBox(width: 9),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        'swaiva',
+                        style: TextStyle(
+                          fontFamily: AppTypography.fontSans,
+                          fontSize: 19,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: -0.76,
+                          height: 0.85,
+                          color: c.title,
+                        ),
                       ),
-                    ),
-                    SizedBox(height: 5),
-                    Text(
-                      'PRIVATE HEALTH MEMORY',
-                      style: TextStyle(
-                        fontFamily: AppTypography.fontMono,
-                        fontSize: 7,
-                        fontWeight: FontWeight.w500,
-                        letterSpacing: 0.9,
-                        color: AppColors.muted,
+                      const SizedBox(height: 5),
+                      Text(
+                        'PRIVATE HEALTH MEMORY',
+                        style: TextStyle(
+                          fontFamily: AppTypography.fontMono,
+                          fontSize: 7,
+                          fontWeight: FontWeight.w500,
+                          letterSpacing: 0.91,
+                          height: 1,
+                          color: c.textMuted,
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-              ],
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
-
-          // Header Actions: Privacy Shield & Notifications
           Row(
             children: [
               SwaivaIconButton(
-                icon: const Icon(Icons.shield_outlined, size: 18),
-                tooltip: 'Privacy & Vault Center',
-                onPressed: () {
-                  widget.navigationShell.goBranch(4);
-                },
+                icon: const Icon(Icons.notifications_none_rounded),
+                tooltip: 'Family alerts',
+                onPressed: () => context.push('/family'),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 4),
               SwaivaIconButton(
-                icon: const Icon(Icons.notifications_none_rounded, size: 18),
-                tooltip: 'Notifications',
-                onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        'All data is private and encrypted on-device.',
-                      ),
-                      duration: Duration(seconds: 2),
-                      backgroundColor: AppColors.soft,
-                    ),
-                  );
-                },
+                icon: const Icon(Icons.shield_outlined),
+                tooltip: 'Privacy Center',
+                onPressed: () => widget.navigationShell.goBranch(4),
               ),
             ],
           ),
@@ -254,34 +236,38 @@ class _AppShellState extends ConsumerState<AppShell> {
     );
   }
 
+  /// `.greeting`: time-of-day greeting and the date.
   Widget _buildGreeting(String dateStr) {
+    final c = context.sw;
     final db = ref.watch(databaseProvider);
-    final userName = db.getSetting('user_profile_name') ?? 'Alex';
-    final greeting = 'Good morning, $userName';
+    final name = db.getSetting('user_profile_name') ?? 'Alex';
+    final hour = DateTime.now().hour;
+    final part = hour < 12
+        ? 'morning'
+        : hour < 17
+        ? 'afternoon'
+        : 'evening';
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(21, 2, 21, 10),
+      padding: const EdgeInsets.fromLTRB(19, 4, 19, 12),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         crossAxisAlignment: CrossAxisAlignment.baseline,
         textBaseline: TextBaseline.alphabetic,
         children: [
-          Text(
-            greeting,
-            style: const TextStyle(
-              fontFamily: AppTypography.fontSans,
-              fontSize: 14,
-              color: AppColors.softText,
+          Expanded(
+            child: Text(
+              'Good $part, $name',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 13, color: c.textSoft),
             ),
           ),
+          const SizedBox(width: 12),
           Text(
             dateStr,
-            style: const TextStyle(
-              fontFamily: AppTypography.fontMono,
-              fontSize: 9,
-              fontWeight: FontWeight.w500,
-              letterSpacing: 1.08,
-              color: AppColors.muted,
+            style: AppTypography.eyebrow.copyWith(
+              letterSpacing: 1.0,
+              color: c.isLight ? c.textSoft : c.textMuted,
             ),
           ),
         ],
@@ -289,158 +275,135 @@ class _AppShellState extends ConsumerState<AppShell> {
     );
   }
 
+  /// `.fab`: the 58x66 add button left of the pill nav (blue on dark, ink
+  /// on light).
   Widget _buildFab(BuildContext context) {
-    return Container(
-      width: 54,
-      height: 54,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(19),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [AppColors.blue, Color(0xFF8FB9F5)],
-        ),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x73000000),
-            blurRadius: 30,
-            offset: Offset(0, 12),
+    final c = context.sw;
+    const w = 58.0;
+    const h = 66.0;
+    final r = BorderRadius.circular(22);
+    return Semantics(
+      button: true,
+      label: 'Add a record',
+      child: Container(
+        width: w,
+        height: h,
+        decoration: BoxDecoration(
+          borderRadius: r,
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: c.fabGradient,
           ),
-          BoxShadow(color: Color(0x4D6FB1FF), blurRadius: 24, spreadRadius: 1),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(19),
-          onTap: () => _openAddRecordSheet(context),
-          child: const Center(
-            child: Icon(Icons.add, color: AppColors.ink, size: 26),
+          boxShadow: [
+            BoxShadow(
+              color: c.shadow,
+              blurRadius: 30,
+              offset: const Offset(0, 12),
+            ),
+            if (!c.isLight)
+              const BoxShadow(color: Color(0x4D6FB1FF), blurRadius: 24),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: r,
+            onTap: () => _openAddRecordSheet(context),
+            child: Center(child: Icon(Icons.add, color: c.fabFg, size: 24)),
           ),
         ),
       ),
     );
   }
 
+  /// `.bottom-nav`: the pill nav with a filled pill behind the active item.
+  /// Same shape in both themes; dark's bar is translucent, so it blurs what
+  /// scrolls under it.
   Widget _buildBottomNav(int currentIndex) {
-    final navItems = [
-      _NavItem(
-        icon: Icons.home_outlined,
-        selectedIcon: Icons.home_rounded,
-        label: 'Home',
-      ),
-      _NavItem(
-        icon: Icons.history_edu_outlined,
-        selectedIcon: Icons.history_edu_rounded,
-        label: 'Timeline',
-      ),
-      _NavItem(
-        icon: Icons.auto_graph_outlined,
-        selectedIcon: Icons.auto_graph_rounded,
-        label: 'Trends',
-      ),
-      _NavItem(
-        icon: Icons.auto_awesome_outlined,
-        selectedIcon: Icons.auto_awesome_rounded,
-        label: 'Ask & Prep',
-      ),
-      _NavItem(
-        icon: Icons.person_outline_rounded,
-        selectedIcon: Icons.person_rounded,
-        label: 'You',
-      ),
+    final c = context.sw;
+    const items = [
+      _NavItem(Icons.home_outlined, Icons.home_rounded, 'Home'),
+      _NavItem(Icons.adjust_rounded, Icons.adjust_rounded, 'Timeline'),
+      _NavItem(Icons.trending_up_rounded, Icons.trending_up_rounded, 'Trends'),
+      _NavItem(Icons.auto_awesome_outlined, Icons.auto_awesome, 'Ask'),
+      _NavItem(Icons.person_outline_rounded, Icons.person_rounded, 'You'),
     ];
+    final radius = BorderRadius.circular(26);
+
+    final bar = Container(
+      height: 66,
+      padding: const EdgeInsets.all(6),
+      decoration: BoxDecoration(
+        color: c.navBg,
+        borderRadius: radius,
+        border: Border.all(color: c.navBorder),
+        boxShadow: [
+          BoxShadow(
+            color: c.shadow,
+            blurRadius: 30,
+            offset: const Offset(0, 12),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          for (var i = 0; i < items.length; i++)
+            Expanded(child: _navButton(items[i], i, currentIndex == i)),
+        ],
+      ),
+    );
 
     return ClipRRect(
-      borderRadius: BorderRadius.circular(24),
+      borderRadius: radius,
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-        child: Container(
-          height: 70,
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-          decoration: BoxDecoration(
-            color: const Color(0xE60F1821), // rgba(15, 24, 33, 0.9)
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: const Color(0x2BCADDEF), width: 1),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x66000000),
-                blurRadius: 30,
-                offset: Offset(0, 12),
-              ),
-            ],
-          ),
-          child: Row(
-            children: List.generate(navItems.length, (index) {
-              final isSelected = currentIndex == index;
-              final item = navItems[index];
+        child: bar,
+      ),
+    );
+  }
 
-              return Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 2),
-                  child: InkWell(
-                    onTap: () {
-                      widget.navigationShell.goBranch(
-                        index,
-                        initialLocation: index == currentIndex,
-                      );
-                    },
-                    borderRadius: BorderRadius.circular(14),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 5,
-                        horizontal: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: isSelected
-                            ? const Color(
-                                0x266FB1FF,
-                              ) // rgba(111, 177, 255, 0.15)
-                            : Colors.transparent,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: isSelected
-                              ? const Color(0x216FB1FF)
-                              : Colors.transparent,
-                          width: 1,
-                        ),
-                      ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            isSelected ? item.selectedIcon : item.icon,
-                            size: 19,
-                            color: isSelected
-                                ? AppColors.blue
-                                : const Color(0xFF6F8190),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            item.label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontFamily: AppTypography.fontSans,
-                              fontSize: 10,
-                              fontWeight: isSelected
-                                  ? FontWeight.w600
-                                  : FontWeight.w500,
-                              color: isSelected
-                                  ? AppColors.blue
-                                  : const Color(0xFF6F8190),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            }),
+  Widget _navButton(_NavItem item, int index, bool selected) {
+    final c = context.sw;
+    final fg = selected ? c.navActiveFg : c.navFg;
+    final icon = Icon(
+      selected ? item.selectedIcon : item.icon,
+      size: 20,
+      color: fg,
+    );
+    final label = Text(
+      item.label,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        fontFamily: AppTypography.fontSans,
+        fontSize: 11,
+        fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+        color: fg,
+      ),
+    );
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: item.label,
+      excludeSemantics: true,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: () => widget.navigationShell.goBranch(
+          index,
+          initialLocation: index == widget.navigationShell.currentIndex,
+        ),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          margin: const EdgeInsets.symmetric(horizontal: 1),
+          decoration: BoxDecoration(
+            color: selected ? c.navActiveBg : Colors.transparent,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [icon, const SizedBox(height: 3), label],
           ),
         ),
       ),
@@ -465,9 +428,5 @@ class _NavItem {
   final IconData selectedIcon;
   final String label;
 
-  _NavItem({
-    required this.icon,
-    required this.selectedIcon,
-    required this.label,
-  });
+  const _NavItem(this.icon, this.selectedIcon, this.label);
 }

@@ -1,16 +1,17 @@
 import 'package:flutter/material.dart';
 
-import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_typography.dart';
+import '../../../../app/theme/swaiva_colors.dart';
 import '../../../../core/ai/ai_engine_types.dart';
 
-/// Visual badge displaying the active or generating AI engine.
-/// Provides transparency on whether inference ran on-device or via cloud relay.
+/// `.eng`: says who wrote an answer. Local tone for models on this phone,
+/// cloud tone for Gemini, neutral for the rule-based template engine.
+///
+/// [isHeaderStyle] is the pill in the Ask header that opens "AI for Ask".
 class ModelAttributionBadge extends StatelessWidget {
   final AiInferenceEngine engine;
   final int? latencyMs;
   final bool isHeaderStyle;
-  final bool onPaper;
   final VoidCallback? onTap;
 
   const ModelAttributionBadge({
@@ -18,131 +19,111 @@ class ModelAttributionBadge extends StatelessWidget {
     required this.engine,
     this.latencyMs,
     this.isHeaderStyle = false,
-    this.onPaper = false,
     this.onTap,
   });
 
+  static (Color fg, Color bg, Color border) tonesOf(
+    SwaivaColors c,
+    AiInferenceEngine engine,
+  ) {
+    switch (engine) {
+      case AiInferenceEngine.gemma4LiteRt:
+      case AiInferenceEngine.builtInGeminiNano:
+        return (c.localFg, c.localBg, c.localBorder);
+      case AiInferenceEngine.cloudRelayGeminiFlash:
+        return (c.cloudFg, c.cloudBg, c.cloudBorder);
+      case AiInferenceEngine.deterministicEngine:
+        return (c.neutralFg, c.neutralBg, c.line);
+    }
+  }
+
+  static IconData iconOf(AiInferenceEngine engine) {
+    switch (engine) {
+      case AiInferenceEngine.gemma4LiteRt:
+      case AiInferenceEngine.builtInGeminiNano:
+        return Icons.memory_rounded;
+      case AiInferenceEngine.cloudRelayGeminiFlash:
+        return Icons.cloud_outlined;
+      case AiInferenceEngine.deterministicEngine:
+        return Icons.list_alt_rounded;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final Color effectiveColor;
-    if (onPaper) {
-      switch (engine) {
-        case AiInferenceEngine.deterministicEngine:
-          effectiveColor = const Color(0xFF0C5D8F);
-          break;
-        case AiInferenceEngine.builtInGeminiNano:
-          effectiveColor = const Color(0xFF0F7652);
-          break;
-        case AiInferenceEngine.gemma4LiteRt:
-          effectiveColor = const Color(0xFF6D28D9);
-          break;
-        case AiInferenceEngine.cloudRelayGeminiFlash:
-          effectiveColor = const Color(0xFFB45309);
-          break;
-      }
-    } else {
-      effectiveColor = Color(engine.colorHex);
-    }
+    final c = context.sw;
+    final (fg, bg, border) = tonesOf(c, engine);
 
     if (isHeaderStyle) {
-      return GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-          decoration: BoxDecoration(
-            color: effectiveColor.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: effectiveColor.withValues(alpha: 0.35)),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 7,
-                height: 7,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: effectiveColor,
-                  boxShadow: [
-                    BoxShadow(
-                      color: effectiveColor.withValues(alpha: 0.6),
-                      blurRadius: 4,
-                      spreadRadius: 1,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                '${engine.displayName} · ${engine.isLocal ? "Offline" : "Cloud"}',
+      // Like `.pswitch`: a 39px pill; the tap target is padded to 44.
+      final pill = Container(
+        constraints: const BoxConstraints(minHeight: 36),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(20),
+          border: c.isLight ? null : Border.all(color: border),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(iconOf(engine), size: 14, color: fg),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                '${engine.displayName} · '
+                '${engine.isLocal ? "Offline" : "Cloud"}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontFamily: AppTypography.fontSans,
-                  fontSize: 10,
-                  fontWeight: FontWeight.w600,
-                  color: effectiveColor,
-                ),
+                style: AppTypography.chip.copyWith(
+                  color: fg,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
-            ],
-          ),
+            ),
+            const SizedBox(width: 2),
+            Icon(Icons.keyboard_arrow_down_rounded, size: 14, color: fg),
+          ],
+        ),
+      );
+      return GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Align(widthFactor: 1, child: pill),
         ),
       );
     }
 
-    // In-message bubble badge
+    // In an answer: `.eng`, 4x8 padding, radius 9, 10px DM Mono.
+    final latency = (latencyMs != null && latencyMs! > 0)
+        ? ' · ${latencyMs}ms'
+        : '';
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: effectiveColor.withValues(alpha: onPaper ? 0.08 : 0.10),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: effectiveColor.withValues(alpha: onPaper ? 0.20 : 0.25)),
+        color: bg,
+        borderRadius: BorderRadius.circular(9),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            engine.isLocal ? Icons.offline_bolt_rounded : Icons.cloud_done_rounded,
-            size: 11,
-            color: effectiveColor,
-          ),
-          const SizedBox(width: 5),
+          Icon(iconOf(engine), size: 13, color: fg),
+          const SizedBox(width: 6),
           Flexible(
             child: Text(
-              engine.displayName,
-              style: TextStyle(
-                fontFamily: AppTypography.fontSans,
-                fontSize: 9.5,
-                fontWeight: FontWeight.w700,
-                color: effectiveColor,
-              ),
+              '${engine.displayName} · ${engine.badgeText}$latency',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          const SizedBox(width: 4),
-          Text(
-            '• ${engine.badgeText}',
-            style: TextStyle(
-              fontFamily: AppTypography.fontSans,
-              fontSize: 9,
-              fontWeight: onPaper ? FontWeight.w600 : FontWeight.normal,
-              color: onPaper ? const Color(0xFF334E68) : effectiveColor.withValues(alpha: 0.85),
-            ),
-          ),
-          if (latencyMs != null && latencyMs! > 0) ...[
-            const SizedBox(width: 4),
-            Text(
-              '• ${latencyMs}ms',
               style: TextStyle(
                 fontFamily: AppTypography.fontMono,
-                fontSize: 8.5,
-                color: onPaper ? const Color(0xFF334E68) : AppColors.muted,
+                fontSize: 11,
+                fontWeight: FontWeight.w500,
+                color: fg,
               ),
             ),
-          ],
+          ),
         ],
       ),
     );

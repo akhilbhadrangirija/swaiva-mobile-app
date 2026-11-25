@@ -3,11 +3,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_typography.dart';
+import '../../../app/theme/swaiva_colors.dart';
 import '../../../core/database/models/consent_record.dart';
 import '../../../core/database/models/profile_entry.dart';
 import '../../../core/firebase/firebase_providers.dart';
+import '../../../shared/widgets/sw_components.dart';
 import '../../consent/domain/purpose_copy.dart';
 import '../../consent/presentation/consent_notice_sheet.dart';
 import '../../consent/presentation/consent_providers.dart';
@@ -116,9 +117,9 @@ class _FamilyScreenState extends ConsumerState<FamilyScreen> {
               decoration: const InputDecoration(hintText: 'For example, Amma'),
             ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'Only saved on this phone. Never sent to Firebase.',
-              style: TextStyle(fontSize: 12),
+              style: TextStyle(fontSize: 12, color: ctx.sw.textMuted),
             ),
           ],
         ),
@@ -243,6 +244,7 @@ class _FamilyScreenState extends ConsumerState<FamilyScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.sw;
     final ready = ref.watch(cloudAvailabilityProvider).isReady;
     final config = ref.watch(cloudConfigSourceProvider).current;
     final pair = ref.watch(familyPairProvider);
@@ -252,185 +254,195 @@ class _FamilyScreenState extends ConsumerState<FamilyScreen> {
         .isGranted(ProfileIds.self, ConsentPurpose.shareAlerts);
 
     return Scaffold(
-      backgroundColor: AppColors.ink,
-      appBar: AppBar(
-        backgroundColor: AppColors.ink,
-        foregroundColor: AppColors.bright,
-        title: const Text('Family'),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-        children: [
-          const _Note(PurposeCopy.alertsLine),
-          const SizedBox(height: 12),
-          if (!ready || !config.pairingEnabled)
-            _Card(
-              child: Text(
-                !ready
-                    ? 'Family pairing needs Firebase, which is not set up in '
-                          'this build.'
-                    : 'Family pairing is switched off for this build.',
-                key: const ValueKey('family-unavailable'),
-                style: _body,
-              ),
-            )
-          else if (pair == null)
-            _Card(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+      backgroundColor: c.ground,
+      body: SafeArea(
+        child: Column(
+          children: [
+            const ScreenBar(title: 'Family'),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
                 children: [
-                  const Text('Pair with one family member', style: _title),
-                  const SizedBox(height: 6),
-                  const Text(
-                    'One of you shows a code, the other scans it. The code '
-                    'works once and expires after 10 minutes.',
-                    style: _body,
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(6, 8, 6, 18),
+                    child: SubviewHeader(
+                      eyebrow: 'Pairing',
+                      title: 'Family alerts',
+                      lede: PurposeCopy.alertsLine,
+                    ),
                   ),
-                  const SizedBox(height: 14),
-                  FilledButton.icon(
-                    key: const ValueKey('family-invite'),
-                    onPressed: _busy ? null : _invite,
-                    icon: const Icon(Icons.qr_code_2),
-                    label: const Text('Show my code'),
-                  ),
-                  const SizedBox(height: 8),
-                  OutlinedButton.icon(
-                    key: const ValueKey('family-scan'),
-                    onPressed: _busy ? null : _scan,
-                    icon: const Icon(Icons.qr_code_scanner),
-                    label: const Text('Scan a code'),
+                  if (!ready || !config.pairingEnabled)
+                    SwTile(
+                      padding: const EdgeInsets.all(15),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const IconChip(Icons.cloud_off_outlined),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              !ready
+                                  ? 'Family pairing needs Firebase, which is '
+                                        'not set up in this build.'
+                                  : 'Family pairing is switched off for this '
+                                        'build.',
+                              key: const ValueKey('family-unavailable'),
+                              style: _body(c),
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  else if (pair == null)
+                    ..._pairChoices(c)
+                  else
+                    ..._pairedSection(c, pair, sharing, config.alertsEnabled),
+                  const GroupTitle('Inbox'),
+                  if (inbox.isEmpty)
+                    const EmptyState(
+                      title: 'No alerts yet',
+                      body: 'Alerts from your family member appear here.',
+                    )
+                  else
+                    SettingsGroup(
+                      children: [
+                        for (final e in inbox) _InboxRow(entry: e, peer: pair),
+                      ],
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 20, 4, 0),
+                    child: Text(
+                      FamilyScreen.notEmergency,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        height: 1.5,
+                        color: c.textMuted,
+                      ),
+                    ),
                   ),
                 ],
               ),
-            )
-          else
-            _pairedCard(pair, sharing, config.alertsEnabled),
-          const SizedBox(height: 16),
-          const Text('INBOX', style: AppTypography.eyebrow),
-          const SizedBox(height: 6),
-          if (inbox.isEmpty)
-            const _Card(
-              child: Text(
-                'Alerts from your family member appear here.',
-                style: _body,
-              ),
-            )
-          else
-            for (final e in inbox) _InboxCard(entry: e, peer: pair),
-          const SizedBox(height: 16),
-          const _Note(FamilyScreen.notEmergency),
-        ],
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _pairedCard(LocalPair pair, bool sharing, bool alertsEnabled) {
-    return _Card(
+  /// Not paired yet: the explanation, then the two ways to pair (`.opt`).
+  List<Widget> _pairChoices(SwaivaColors c) => [
+    SwTile(
+      padding: const EdgeInsets.all(15),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              const Icon(Icons.link, color: AppColors.ok),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'Paired with ${pair.displayName}',
-                  key: const ValueKey('family-paired'),
-                  style: _title,
-                ),
-              ),
-              TextButton(onPressed: _askName, child: const Text('Rename')),
-            ],
-          ),
-          const Divider(height: 24),
-          SwitchListTile(
-            key: const ValueKey('share-alerts-switch'),
-            contentPadding: EdgeInsets.zero,
-            value: sharing,
-            onChanged: alertsEnabled && !_busy ? _setSharing : null,
-            title: const Text('Share alerts', style: _title),
-            subtitle: Text(
-              alertsEnabled
-                  ? 'When you save a report with a result outside its printed '
-                        'range, ${pair.displayName} gets an alert.'
-                  : 'Alerts are switched off for this build.',
-              style: _body,
+          Text(
+            'Pair with one family member',
+            style: AppTypography.cardTitle.copyWith(
+              fontSize: 15,
+              color: c.text,
             ),
           ),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            key: const ValueKey('family-demo-report'),
-            onPressed: _busy ? null : _saveDemoReport,
-            icon: const Icon(Icons.science_outlined),
-            label: const Text('Save the demo report (110 mg/dL)'),
-          ),
-          const SizedBox(height: 8),
-          TextButton(
-            key: const ValueKey('family-unpair'),
-            onPressed: _busy ? null : _unpair,
-            child: const Text('Unpair'),
+          const SizedBox(height: 4),
+          Text(
+            'One of you shows a code, the other scans it. The code works '
+            'once and expires after 10 minutes.',
+            style: _body(c),
           ),
         ],
       ),
-    );
-  }
-}
-
-const TextStyle _title = TextStyle(
-  fontFamily: AppTypography.fontSans,
-  fontSize: 16,
-  fontWeight: FontWeight.w700,
-  color: AppColors.bright,
-);
-
-const TextStyle _body = TextStyle(
-  fontFamily: AppTypography.fontSans,
-  fontSize: 14,
-  height: 1.4,
-  color: AppColors.softText,
-);
-
-class _Card extends StatelessWidget {
-  final Widget child;
-  const _Card({required this.child});
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 10),
-    child: Material(
-      color: AppColors.deep,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: AppColors.borderCard),
-      ),
-      child: Padding(padding: const EdgeInsets.all(16), child: child),
     ),
-  );
-}
-
-class _Note extends StatelessWidget {
-  final String text;
-  const _Note(this.text);
-
-  @override
-  Widget build(BuildContext context) => Text(
-    text,
-    style: const TextStyle(
-      fontFamily: AppTypography.fontSans,
-      fontSize: 13,
-      color: AppColors.muted,
+    const SizedBox(height: 2),
+    SwOption(
+      key: const ValueKey('family-invite'),
+      icon: Icons.qr_code_2,
+      title: 'Show my code',
+      onTap: _busy ? null : _invite,
+      trailing: Icon(Icons.chevron_right_rounded, color: c.textMuted),
     ),
-  );
+    SwOption(
+      key: const ValueKey('family-scan'),
+      icon: Icons.qr_code_scanner,
+      tone: IconChipTone.violet,
+      title: 'Scan a code',
+      onTap: _busy ? null : _scan,
+      trailing: Icon(Icons.chevron_right_rounded, color: c.textMuted),
+    ),
+  ];
+
+  /// Paired: who, the "Share alerts" switch, the demo report and Unpair.
+  List<Widget> _pairedSection(
+    SwaivaColors c,
+    LocalPair pair,
+    bool sharing,
+    bool alertsEnabled,
+  ) => [
+    SettingsGroup(
+      children: [
+        SettingRow(
+          key: const ValueKey('family-paired'),
+          icon: Icons.link,
+          title: 'Paired with ${pair.displayName}',
+          trailing: TextButton(
+            onPressed: _askName,
+            style: TextButton.styleFrom(
+              foregroundColor: c.link,
+              minimumSize: const Size(44, 44),
+            ),
+            child: const Text('Rename'),
+          ),
+        ),
+        SettingRow(
+          icon: Icons.notifications_outlined,
+          title: 'Share alerts',
+          subtitle: alertsEnabled
+              ? 'When you save a report with a result outside its printed '
+                    'range, ${pair.displayName} gets an alert.'
+              : 'Alerts are switched off for this build.',
+          trailing: SwToggle(
+            key: const ValueKey('share-alerts-switch'),
+            value: sharing,
+            semanticLabel: 'Share alerts',
+            onChanged: alertsEnabled && !_busy ? _setSharing : null,
+          ),
+        ),
+      ],
+    ),
+    const SizedBox(height: 10),
+    SwButton.ghost(
+      'Save the demo report (110 mg/dL)',
+      key: const ValueKey('family-demo-report'),
+      icon: Icons.science_outlined,
+      onPressed: _busy ? null : _saveDemoReport,
+    ),
+    const SizedBox(height: 10),
+    SettingsGroup(
+      children: [
+        SettingRow(
+          key: const ValueKey('family-unpair'),
+          icon: Icons.link_off,
+          title: 'Unpair',
+          danger: true,
+          onTap: _busy ? null : _unpair,
+        ),
+      ],
+    ),
+  ];
 }
 
-class _InboxCard extends StatelessWidget {
+TextStyle _body(SwaivaColors c) =>
+    TextStyle(fontSize: 13, height: 1.5, color: c.textSoft);
+
+/// `.logrow`: icon chip, the alert lines, where it came from, and the time.
+/// Unread alerts get a dot.
+class _InboxRow extends StatelessWidget {
   final InboxEntry entry;
   final LocalPair? peer;
-  const _InboxCard({required this.entry, required this.peer});
+  const _InboxRow({required this.entry, required this.peer});
 
   @override
   Widget build(BuildContext context) {
+    final c = context.sw;
     final name = peer?.displayName ?? 'Your family member';
     final lines = entry.items.length == 1
         ? [AlertService.headline(name, entry.items.single)]
@@ -440,15 +452,69 @@ class _InboxCard extends StatelessWidget {
               '• ${AlertService.testPhrase(i.test)} ${i.direction.name} the '
                   "lab's printed range",
           ];
-    return _Card(
-      child: Column(
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (final l in lines) Text(l, style: _title.copyWith(fontSize: 15)),
-          const SizedBox(height: 6),
-          Text(
-            'From a ${entry.reportLabel} · ${entry.relativeDate}',
-            style: _body.copyWith(fontSize: 12),
+          const IconChip(
+            Icons.notifications_active_outlined,
+            tone: IconChipTone.violet,
+            size: 32,
+            iconSize: 16,
+          ),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final l in lines)
+                  Text(
+                    l,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      height: 1.35,
+                      fontWeight: FontWeight.w600,
+                      color: c.text,
+                    ),
+                  ),
+                const SizedBox(height: 3),
+                Text(
+                  'From a ${entry.reportLabel}',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    height: 1.4,
+                    color: c.textMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                entry.relativeDate,
+                style: TextStyle(
+                  fontFamily: AppTypography.fontMono,
+                  fontSize: 11,
+                  color: c.textMuted,
+                ),
+              ),
+              if (!entry.isRead) ...[
+                const SizedBox(height: 6),
+                Container(
+                  key: const ValueKey('family-unread-dot'),
+                  width: 7,
+                  height: 7,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: c.highFg,
+                  ),
+                ),
+              ],
+            ],
           ),
         ],
       ),

@@ -7,17 +7,24 @@ import 'package:go_router/go_router.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../../app/config/app_constants.dart';
-import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_typography.dart';
+import '../../../app/theme/appearance.dart';
+import '../../../app/theme/swaiva_colors.dart';
 import '../../../core/ai/local_ai_model_manager.dart';
+import '../../../core/ai/writer/writer_preference.dart';
+import '../../../core/ai/writer/writer_providers.dart';
+import '../../../core/ai/writer/writer_selector.dart';
 import '../../../core/database/models/cloud_consent_entry.dart';
 import '../../../core/security/app_lock_provider.dart';
+import '../../../shared/widgets/sw_components.dart';
+import '../../../shared/widgets/swaiva_badge.dart';
 import '../../vault/presentation/vault_providers.dart';
 import '../../privacy_center/presentation/answer_writer_section.dart';
 import '../../privacy_center/presentation/cloud_privacy_section.dart';
 import '../../profiles/presentation/active_profile_provider.dart';
 
-/// Privacy & Vault Center ("You") matching the Swaiva HTML reference design.
+/// Privacy Center ("You"), following the design's `renderYou`: heading,
+/// privacy visual, this phone's AI path, then the settings groups.
 class PrivacyVaultCenterScreen extends ConsumerStatefulWidget {
   const PrivacyVaultCenterScreen({super.key});
 
@@ -28,8 +35,15 @@ class PrivacyVaultCenterScreen extends ConsumerStatefulWidget {
 
 class _PrivacyVaultCenterScreenState
     extends ConsumerState<PrivacyVaultCenterScreen> {
+  void _toast(String text) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
   @override
   Widget build(BuildContext context) {
+    final c = context.sw;
     final lockState = ref.watch(appLockProvider);
     final lockNotifier = ref.read(appLockProvider.notifier);
     final documents = ref.watch(documentListProvider);
@@ -45,330 +59,182 @@ class _PrivacyVaultCenterScreenState
         .toSet()
         .length;
 
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      appBar: AppBar(
-        title: const Text(
-          'Privacy & Vault Center',
-          style: TextStyle(
-            fontFamily: AppTypography.fontSans,
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            color: AppColors.bright,
-          ),
-        ),
-        iconTheme: const IconThemeData(color: AppColors.bright),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(14, 0, 14, 110),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'YOUR SPACE · PRIVACY & VAULT',
-              style: AppTypography.eyebrow,
-            ),
-            const SizedBox(height: 6),
-            RichText(
-              text: const TextSpan(
-                style: TextStyle(
-                  fontFamily: AppTypography.fontSans,
-                  fontSize: 35,
-                  fontWeight: FontWeight.w500,
-                  height: 1.06,
-                  letterSpacing: -1.8,
-                  color: Color(0xFFEEF7FF),
-                ),
-                children: [
-                  TextSpan(text: 'Private by\n'),
-                  TextSpan(
-                    text: 'design.',
-                    style: TextStyle(
-                      color: Color(0xFF89C6FF),
-                      fontStyle: FontStyle.italic,
-                      fontWeight: FontWeight.w400,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
+    // Pushed from elsewhere (/privacy-vault): show a back bar. As the You
+    // tab, the shell's header is already above.
+    final pushed = ModalRoute.of(context)?.canPop ?? false;
 
-            // Privacy Core Visual: glowing radial container
-            Container(
-              height: 200,
-              width: double.infinity,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(28),
-                border: Border.all(color: const Color(0x266FB1FF)),
-                gradient: const RadialGradient(
-                  colors: [Color(0x266FB1FF), Colors.transparent],
-                  radius: 0.55,
-                ),
+    Future<void> setLock(bool on) async {
+      await lockNotifier.setAppLockEnabled(on);
+      if (mounted) {
+        _toast(on ? 'Biometric App Lock enabled' : 'Biometric App Lock disabled');
+      }
+    }
+
+    final chevron = Icon(
+      Icons.chevron_right_rounded,
+      size: 20,
+      color: c.textMuted,
+    );
+
+    return Scaffold(
+      backgroundColor: pushed ? c.ground : Colors.transparent,
+      body: SafeArea(
+        top: pushed,
+        bottom: false,
+        child: Column(
+          children: [
+            if (pushed)
+              const ScreenBar(
+                title: 'Privacy Center',
+                subtitle: 'Records stay on this phone',
               ),
-              child: Center(
-                child: Container(
-                  width: 140,
-                  height: 140,
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: const Color(0x33B6A2FF)),
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(
-                        Icons.lock_outline_rounded,
-                        size: 24,
-                        color: AppColors.blue,
-                      ),
-                      const SizedBox(height: 6),
-                      const Text(
-                        '100% On-Device Encrypted Vault',
+            Expanded(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(14, pushed ? 4 : 6, 14, 110),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const SubviewHeader(
+                      eyebrow: 'Your space · Privacy Center',
+                      title: 'Private by design.',
+                    ),
+                    _PrivacyVisual(recordCount: documents.length),
+
+                    const GroupTitle('This phone'),
+                    const _PhoneCard(),
+
+                    const GroupTitle('Appearance'),
+                    const AppearanceSetting(),
+
+                    // Who writes Ask answers: automatic, Gemma or Gemini.
+                    const AnswerWriterSection(),
+
+                    // Cloud AI consent switches + send log (spec: Privacy Center)
+                    const CloudPrivacySection(),
+
+                    const GroupTitle('On-device AI engine · opt-in download'),
+                    _buildAiModelCard(context),
+
+                    const GroupTitle('Security & data'),
+                    SettingsGroup(
+                      children: [
+                        SettingRow(
+                          icon: Icons.lock_outline,
+                          title: 'On-device processing',
+                          subtitle: 'Your health data stays local by default',
+                          trailing: const SwToggle(
+                            value: true,
+                            semanticLabel: 'On-device processing',
+                          ),
+                          onTap: () => _toast(
+                            'On-device processing is always active. Zero data '
+                            'egress without approval.',
+                          ),
+                        ),
+                        SettingRow(
+                          icon: Icons.fingerprint,
+                          title: 'Biometric App Lock',
+                          subtitle: lockState.noScreenLock
+                              ? 'This phone has no screen lock, so Swaiva cannot '
+                                    'lock. Set a PIN or fingerprint in Android '
+                                    'Settings › Security to use it.'
+                              : 'Fingerprint or PIN on launch and after 60s background',
+                          trailing: SwToggle(
+                            value: lockState.isEnabled,
+                            semanticLabel: 'Biometric App Lock',
+                            onChanged: setLock,
+                          ),
+                          onTap: () => setLock(!lockState.isEnabled),
+                        ),
+                        if (lockState.isEnabled && !lockState.noScreenLock)
+                          SettingRow(
+                            icon: Icons.lock_clock_outlined,
+                            title: 'Lock vault now',
+                            subtitle:
+                                'Shield health records and require biometric unlock',
+                            trailing: chevron,
+                            onTap: lockNotifier.lock,
+                          ),
+                        SettingRow(
+                          icon: Icons.shield_outlined,
+                          title: 'Privacy & audit history',
+                          subtitle: consentLogs.isEmpty
+                              ? 'No cloud requests yet · 100% local'
+                              : '$approvedCount sent · '
+                                    '${consentLogs.length - approvedCount} cancelled',
+                          trailing: chevron,
+                          onTap: () => context.push('/audit-history'),
+                        ),
+                        SettingRow(
+                          icon: Icons.ios_share_rounded,
+                          title: 'Export all data',
+                          subtitle:
+                              'swaiva_export.json + decrypted original documents',
+                          trailing: chevron,
+                          onTap: () => _handleExportData(context),
+                        ),
+                        SettingRow(
+                          icon: Icons.delete_outline,
+                          title: 'Wipe vault',
+                          subtitle:
+                              'Permanently delete all records and encryption keys',
+                          danger: true,
+                          trailing: Icon(
+                            Icons.chevron_right_rounded,
+                            size: 20,
+                            color: c.dangerFg,
+                          ),
+                          onTap: () => _confirmWipeVault(context),
+                        ),
+                      ],
+                    ),
+
+                    const GroupTitle('Profile & records'),
+                    SettingsGroup(
+                      children: [
+                        SettingRow(
+                          icon: Icons.person_outline,
+                          title: 'Your profile',
+                          subtitle:
+                              '${db.getSetting("user_profile_name") ?? "Alex"} · '
+                              '${db.getSetting("user_profile_age") ?? "34"} Y / '
+                              '${db.getSetting("user_profile_sex") ?? "Male"}',
+                          trailing: chevron,
+                          onTap: () => _showProfileSheet(context),
+                        ),
+                        SettingRow(
+                          icon: Icons.description_outlined,
+                          title: 'Connected sources',
+                          subtitle:
+                              '$providerCount health record source(s) · '
+                              '${documents.length} files',
+                          trailing: chevron,
+                          onTap: () => context.go('/timeline'),
+                        ),
+                        SettingRow(
+                          icon: Icons.explore_outlined,
+                          title: 'App tour & onboarding',
+                          subtitle: 'Review Swaiva privacy, trends, and features',
+                          trailing: chevron,
+                          onTap: () => context.push('/onboarding'),
+                        ),
+                      ],
+                    ),
+
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
+                      child: Text(
+                        AppConstants.generalSafetyDisclaimer,
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontFamily: AppTypography.fontSans,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.bright,
+                          fontSize: 12,
+                          height: 1.45,
+                          color: c.textMuted,
                         ),
                       ),
-                      const SizedBox(height: 3),
-                      Text(
-                        '${documents.length} Records · AES-256',
-                        style: const TextStyle(
-                          fontFamily: AppTypography.fontMono,
-                          fontSize: 8,
-                          color: AppColors.muted,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // Settings Group 1: Security Controls
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              decoration: BoxDecoration(
-                color: AppColors.soft,
-                borderRadius: BorderRadius.circular(24),
-              ),
-              child: Column(
-                children: [
-                  // 1. On-device processing
-                  _buildSettingRow(
-                    icon: Icons.lock_outline,
-                    title: 'On-device processing',
-                    subtitle: 'Your health data stays local by default',
-                    trailing: _buildCustomToggle(true, null),
-                    onTap: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            'On-device processing is always active. Zero data egress without approval.',
-                          ),
-                          backgroundColor: AppColors.soft,
-                        ),
-                      );
-                    },
-                  ),
-                  const Divider(color: Color(0x14CADDEF)),
-
-                  // 2. Biometric App Lock
-                  _buildSettingRow(
-                    icon: Icons.fingerprint,
-                    title: 'Biometric App Lock',
-                    subtitle: lockState.noScreenLock
-                        ? 'This phone has no screen lock, so Swaiva cannot '
-                              'lock. Set a PIN or fingerprint in Android '
-                              'Settings › Security to use it.'
-                        : 'Fingerprint or PIN on launch and after 60s background',
-                    trailing: _buildCustomToggle(lockState.isEnabled, (val) async {
-                      await lockNotifier.setAppLockEnabled(val);
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context)
-                          ..hideCurrentSnackBar()
-                          ..showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                val
-                                    ? 'Biometric App Lock enabled'
-                                    : 'Biometric App Lock disabled',
-                              ),
-                              backgroundColor: AppColors.soft,
-                            ),
-                          );
-                      }
-                    }),
-                    onTap: () async {
-                      final newValue = !lockState.isEnabled;
-                      await lockNotifier.setAppLockEnabled(newValue);
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context)
-                          ..hideCurrentSnackBar()
-                          ..showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                newValue
-                                    ? 'Biometric App Lock enabled'
-                                    : 'Biometric App Lock disabled',
-                              ),
-                              backgroundColor: AppColors.soft,
-                            ),
-                          );
-                      }
-                    },
-                  ),
-                  if (lockState.isEnabled && !lockState.noScreenLock) ...[
-                    const Divider(color: Color(0x14CADDEF)),
-                    _buildSettingRow(
-                      icon: Icons.lock_outline,
-                      title: 'Lock vault now',
-                      subtitle: 'Shield health records and require biometric unlock',
-                      trailing: const Text(
-                        '›',
-                        style: TextStyle(fontSize: 18, color: AppColors.muted),
-                      ),
-                      onTap: () {
-                        lockNotifier.lock();
-                      },
                     ),
                   ],
-                  const Divider(color: Color(0x14CADDEF)),
-
-                  // 3. Connected sources
-                  _buildSettingRow(
-                    icon: Icons.description_outlined,
-                    title: 'Connected sources',
-                    subtitle:
-                        '$providerCount health record source(s) · ${documents.length} files',
-                    trailing: const Text(
-                      '›',
-                      style: TextStyle(fontSize: 18, color: AppColors.muted),
-                    ),
-                    onTap: () => context.go('/timeline'),
-                  ),
-                  const Divider(color: Color(0x14CADDEF)),
-
-                  // 4. Your profile
-                  _buildSettingRow(
-                    icon: Icons.person_outline,
-                    title: 'Your profile',
-                    subtitle:
-                        '${db.getSetting("user_profile_name") ?? "Alex"} · ${db.getSetting("user_profile_age") ?? "34"} Y / ${db.getSetting("user_profile_sex") ?? "Male"}',
-                    trailing: const Text(
-                      '›',
-                      style: TextStyle(fontSize: 18, color: AppColors.muted),
-                    ),
-                    onTap: () => _showProfileSheet(context),
-                  ),
-                  const Divider(color: Color(0x14CADDEF)),
-
-                  // 5. App tour & onboarding
-                  _buildSettingRow(
-                    icon: Icons.explore_outlined,
-                    title: 'App tour & onboarding',
-                    subtitle: 'Review Swaiva privacy, trends, and features',
-                    trailing: const Text(
-                      '›',
-                      style: TextStyle(fontSize: 18, color: AppColors.muted),
-                    ),
-                    onTap: () => context.push('/onboarding'),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            // Who writes Ask answers: automatic, Gemma or Gemini.
-            const AnswerWriterSection(),
-            const SizedBox(height: 12),
-
-            // Cloud AI consent switches + send log (spec: Privacy Center)
-            const CloudPrivacySection(),
-            const SizedBox(height: 12),
-
-            // Settings Group: On-Device AI Models (Gemma 4 LiteRT & Built-In OS AI)
-            const Text(
-              'ON-DEVICE AI ENGINE · OPT-IN DOWNLOAD',
-              style: AppTypography.eyebrow,
-            ),
-            const SizedBox(height: 6),
-            _buildAiModelCard(context),
-            const SizedBox(height: 12),
-
-            // Settings Group 2: Audit, Export & Wipe
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              decoration: BoxDecoration(
-                color: AppColors.soft,
-                borderRadius: BorderRadius.circular(24),
-              ),
-              child: Column(
-                children: [
-                  // 1. Privacy & audit history
-                  _buildSettingRow(
-                    icon: Icons.shield_outlined,
-                    title: 'Privacy & audit history',
-                    subtitle: consentLogs.isEmpty
-                        ? 'No cloud requests yet · 100% local'
-                        : '$approvedCount sent · ${consentLogs.length - approvedCount} cancelled',
-                    trailing: const Text(
-                      '›',
-                      style: TextStyle(fontSize: 18, color: AppColors.muted),
-                    ),
-                    onTap: () => context.push('/audit-history'),
-                  ),
-                  const Divider(color: Color(0x14CADDEF)),
-
-                  // 2. Export all data
-                  _buildSettingRow(
-                    icon: Icons.download_outlined,
-                    title: 'Export all data',
-                    subtitle:
-                        'swaiva_export.json + decrypted original documents',
-                    trailing: const Text(
-                      '›',
-                      style: TextStyle(fontSize: 18, color: AppColors.muted),
-                    ),
-                    onTap: () => _handleExportData(context),
-                  ),
-                  const Divider(color: Color(0x14CADDEF)),
-
-                  // 3. Wipe vault (danger)
-                  _buildSettingRow(
-                    icon: Icons.delete_outline,
-                    title: 'Wipe vault',
-                    subtitle:
-                        'Permanently delete all records and encryption keys',
-                    isDanger: true,
-                    trailing: const Text(
-                      '›',
-                      style: TextStyle(fontSize: 18, color: Color(0xFFFFB0A0)),
-                    ),
-                    onTap: () => _confirmWipeVault(context),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 14),
-
-            const Center(
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16),
-                child: Text(
-                  AppConstants.generalSafetyDisclaimer,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontFamily: AppTypography.fontSans,
-                    fontSize: 12,
-                    height: 1.45,
-                    color: Color(0xFF5D7080),
-                  ),
                 ),
               ),
             ),
@@ -379,98 +245,64 @@ class _PrivacyVaultCenterScreenState
   }
 
   Widget _buildAiModelCard(BuildContext context) {
+    final c = context.sw;
     final modelState = ref.watch(localAiModelManagerProvider);
     final modelNotifier = ref.read(localAiModelManagerProvider.notifier);
+    final installed = modelState.status == ModelDownloadStatus.installed;
 
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.soft,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: const Color(0x1F6FB1FF)),
+        color: c.surface,
+        borderRadius: BorderRadius.circular(c.isLight ? 26 : 22),
+        border: c.isLight ? null : Border.all(color: c.line),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  color: const Color(0x268B5CF6),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Center(
-                  child: Icon(Icons.memory_rounded, size: 18, color: Color(0xFFB6A2FF)),
-                ),
+              const IconChip(
+                Icons.memory_rounded,
+                tone: IconChipTone.violet,
+                size: 40,
+                iconSize: 20,
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Gemma 4 (2B) On-Device Model',
-                      style: TextStyle(
-                        fontFamily: AppTypography.fontSans,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.bright,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
                     Text(
-                      modelState.status == ModelDownloadStatus.installed
+                      'Gemma 4 (2B) On-Device Model',
+                      style: AppTypography.cardTitle.copyWith(color: c.text),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      installed
                           ? 'Installed · LiteRT Runtime Ready'
                           : 'Optional 2.58 GB · Wi-Fi Recommended',
                       style: TextStyle(
                         fontFamily: AppTypography.fontMono,
-                        fontSize: 12,
-                        color: modelState.status == ModelDownloadStatus.installed
-                            ? const Color(0xFF10B981)
-                            : AppColors.muted,
+                        fontSize: 11.5,
+                        color: c.textMuted,
                       ),
                     ),
                   ],
                 ),
               ),
-              if (modelState.status == ModelDownloadStatus.installed)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: const Color(0x1A10B981),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0x4D10B981)),
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.check_circle_outline, size: 11, color: Color(0xFF10B981)),
-                      SizedBox(width: 4),
-                      Text(
-                        'Active',
-                        style: TextStyle(
-                          fontFamily: AppTypography.fontMono,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF10B981),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+              if (installed) ...[
+                const SizedBox(width: 8),
+                const SwaivaBadge(text: 'Active', type: BadgeType.ok),
+              ],
             ],
           ),
           const SizedBox(height: 10),
-          const Text(
-            'Enables rich on-device conversational reasoning and vision extraction offline. Swaiva continues to work completely offline with the zero-byte deterministic engine even if not downloaded.',
-            style: TextStyle(
-              fontFamily: AppTypography.fontSans,
-              fontSize: 13,
-              height: 1.45,
-              color: Color(0xFFBFD3E3),
-            ),
+          Text(
+            'Enables rich on-device conversational reasoning and vision '
+            'extraction offline. Swaiva continues to work completely offline '
+            'with the zero-byte deterministic engine even if not downloaded.',
+            style: TextStyle(fontSize: 12.5, height: 1.5, color: c.textSoft),
           ),
           const SizedBox(height: 12),
 
@@ -481,69 +313,65 @@ class _PrivacyVaultCenterScreenState
               child: LinearProgressIndicator(
                 value: modelState.progress,
                 minHeight: 6,
-                backgroundColor: const Color(0x1F6FB1FF),
-                valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF8B5CF6)),
+                backgroundColor: c.line,
+                valueColor: AlwaysStoppedAnimation<Color>(c.primary),
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 4),
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  modelState.formattedProgress,
-                  style: const TextStyle(
-                    fontFamily: AppTypography.fontMono,
-                    fontSize: 8.5,
-                    color: AppColors.muted,
+                Expanded(
+                  child: Text(
+                    modelState.formattedProgress,
+                    style: TextStyle(
+                      fontFamily: AppTypography.fontMono,
+                      fontSize: 11,
+                      color: c.textMuted,
+                    ),
                   ),
                 ),
                 TextButton(
                   onPressed: modelNotifier.cancelDownload,
                   style: TextButton.styleFrom(
-                    padding: EdgeInsets.zero,
-                    minimumSize: const Size(50, 24),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    foregroundColor: c.dangerFg,
+                    minimumSize: const Size(64, 44),
                   ),
-                  child: const Text(
-                    'Cancel',
-                    style: TextStyle(fontSize: 10, color: Color(0xFFFFB0A0)),
-                  ),
+                  child: const Text('Cancel'),
                 ),
               ],
             ),
-          ] else if (modelState.status == ModelDownloadStatus.installed) ...[
+          ] else if (installed) ...[
             Row(
               children: [
-                const Icon(Icons.storage_outlined, size: 14, color: AppColors.muted),
+                Icon(Icons.storage_outlined, size: 14, color: c.textMuted),
                 const SizedBox(width: 6),
-                const Text(
-                  'Storage: 2.58 GB occupied',
-                  style: TextStyle(
-                    fontFamily: AppTypography.fontMono,
-                    fontSize: 8.5,
-                    color: AppColors.muted,
+                Expanded(
+                  child: Text(
+                    'Storage: 2.58 GB occupied',
+                    style: TextStyle(
+                      fontFamily: AppTypography.fontMono,
+                      fontSize: 11,
+                      color: c.textMuted,
+                    ),
                   ),
                 ),
-                const Spacer(),
-                OutlinedButton.icon(
+                TextButton.icon(
                   onPressed: () async {
                     await modelNotifier.deleteModel();
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Gemma 4 model deleted. 2.58 GB storage reclaimed.'),
-                          backgroundColor: AppColors.soft,
-                        ),
-                      );
+                    if (mounted) {
+                      _toast('Gemma 4 model deleted. 2.58 GB storage reclaimed.');
                     }
                   },
-                  icon: const Icon(Icons.delete_outline, size: 12, color: Color(0xFFFFB0A0)),
+                  icon: const Icon(Icons.delete_outline, size: 16),
                   label: const Text('Delete Model'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFFFFB0A0),
-                    side: const BorderSide(color: Color(0x33FFB0A0)),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    textStyle: const TextStyle(fontFamily: AppTypography.fontSans, fontSize: 9.5),
+                  style: TextButton.styleFrom(
+                    foregroundColor: c.dangerFg,
+                    minimumSize: const Size(64, 44),
+                    textStyle: const TextStyle(
+                      fontFamily: AppTypography.fontSans,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ],
@@ -552,134 +380,33 @@ class _PrivacyVaultCenterScreenState
             if (modelState.errorMessage != null) ...[
               Text(
                 modelState.errorMessage!,
-                style: const TextStyle(
-                  fontFamily: AppTypography.fontSans,
-                  fontSize: 9,
-                  color: Color(0xFFFFB0A0),
-                ),
+                style: TextStyle(fontSize: 12, height: 1.4, color: c.dangerFg),
               ),
               const SizedBox(height: 8),
             ],
-            Row(
-              children: [
-                FilledButton.icon(
-                  onPressed: () {
-                    // Real download; checked against the pinned SHA-256.
-                    modelNotifier.startDownload(allowCellular: false);
-                  },
-                  icon: const Icon(Icons.download_rounded, size: 14),
-                  label: const Text('Download Gemma 4 (2.58 GB)'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF8B5CF6),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                    textStyle: const TextStyle(
-                      fontFamily: AppTypography.fontSans,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                TextButton(
-                  onPressed: () async {
-                    final picked = await FilePicker.platform.pickFiles(
-                      type: FileType.any,
-                    );
-                    final path = picked?.files.single.path;
-                    if (path != null) {
-                      await modelNotifier.importLocalModelFile(File(path));
-                    }
-                  },
-                  child: const Text(
-                    'Import .litertlm file',
-                    style: TextStyle(
-                      fontFamily: AppTypography.fontSans,
-                      fontSize: 10,
-                      color: AppColors.blue,
-                    ),
-                  ),
-                ),
-              ],
+            SwButton(
+              'Download Gemma 4 (2.58 GB)',
+              icon: Icons.download_rounded,
+              small: true,
+              // Real download; checked against the pinned SHA-256.
+              onPressed: () => modelNotifier.startDownload(allowCellular: false),
+            ),
+            const SizedBox(height: 8),
+            SwButton.ghost(
+              'Import .litertlm file',
+              small: true,
+              onPressed: () async {
+                final picked = await FilePicker.platform.pickFiles(
+                  type: FileType.any,
+                );
+                final path = picked?.files.single.path;
+                if (path != null) {
+                  await modelNotifier.importLocalModelFile(File(path));
+                }
+              },
             ),
           ],
         ],
-      ),
-    );
-  }
-
-  Widget _buildSettingRow({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required Widget trailing,
-    required VoidCallback onTap,
-    bool isDanger = false,
-  }) {
-    final titleColor = isDanger ? const Color(0xFFFFB0A0) : AppColors.bright;
-    final iconColor = isDanger ? AppColors.high : AppColors.blue;
-
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        child: Row(
-          children: [
-            Icon(icon, size: 20, color: iconColor),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      fontFamily: AppTypography.fontSans,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: titleColor,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    style: const TextStyle(
-                      fontFamily: AppTypography.fontSans,
-                      fontSize: 12,
-                      color: AppColors.muted,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            trailing,
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCustomToggle(bool value, ValueChanged<bool>? onChanged) {
-    return GestureDetector(
-      onTap: onChanged != null ? () => onChanged(!value) : null,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        width: 34,
-        height: 20,
-        padding: const EdgeInsets.all(2),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-          color: value ? const Color(0xFF3479B9) : const Color(0xFF2A3946),
-        ),
-        alignment: value ? Alignment.centerRight : Alignment.centerLeft,
-        child: Container(
-          width: 16,
-          height: 16,
-          decoration: const BoxDecoration(
-            shape: BoxShape.circle,
-            color: Colors.white,
-          ),
-        ),
       ),
     );
   }
@@ -692,132 +419,37 @@ class _PrivacyVaultCenterScreenState
       final exportFile = await ref
           .read(documentVaultRepositoryProvider)
           .exportAllData(targetDirectory: Directory(destinationDir));
-
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Export complete: written to ${exportFile.path}'),
-            backgroundColor: AppColors.soft,
-          ),
-        );
-      }
+      if (mounted) _toast('Export complete: written to ${exportFile.path}');
     } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Export error: $e'),
-            backgroundColor: AppColors.high,
-          ),
-        );
-      }
+      if (mounted) _toast('Export error: $e');
     }
   }
 
   void _confirmWipeVault(BuildContext context) {
-    showModalBottomSheet<void>(
-      context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        return SafeArea(
-          top: false,
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
-            decoration: const BoxDecoration(
-              color: Color(0xFF10171F),
-              borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-              border: Border(top: BorderSide(color: Color(0x24CADDEF), width: 1)),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: Container(
-                    width: 38,
-                    height: 4,
-                    margin: const EdgeInsets.only(bottom: 14),
-                    decoration: BoxDecoration(
-                      color: const Color(0x33CADDEF),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                  ),
-                ),
-                const Text(
-                  'Wipe the entire vault?',
-                  style: TextStyle(
-                    fontFamily: AppTypography.fontSans,
-                    fontSize: 19,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.bright,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'This permanently deletes all documents, every extracted value, and the audit history from this phone. There is no cloud backup — export first if you want a copy.',
-                  style: TextStyle(
-                    fontFamily: AppTypography.fontSans,
-                    fontSize: 14,
-                    height: 1.5,
-                    color: Color(0xFF8CA0B1),
-                  ),
-                ),
-                const SizedBox(height: 18),
-                ElevatedButton.icon(
-                  onPressed: () async {
-                    Navigator.pop(ctx);
-                    await ref.read(documentVaultRepositoryProvider).wipeVault();
-                    ref.read(documentListProvider.notifier).refresh();
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            'Vault wiped · All encrypted files deleted.',
-                          ),
-                          backgroundColor: AppColors.soft,
-                        ),
-                      );
-                    }
-                  },
-                  icon: const Icon(Icons.delete_forever, size: 16),
-                  label: const Text('Wipe vault'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0x33D9773F),
-                    foregroundColor: const Color(0xFFFFB0A0),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      side: const BorderSide(color: Color(0x4DD9773F)),
-                    ),
-                    textStyle: const TextStyle(
-                      fontFamily: AppTypography.fontSans,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  style: TextButton.styleFrom(
-                    foregroundColor: AppColors.softText,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                  ),
-                  child: const Text(
-                    'Cancel',
-                    style: TextStyle(
-                      fontFamily: AppTypography.fontSans,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+    _showRootSheet<void>(
+      context,
+      (ctx) => SwSheet(
+        title: 'Wipe the entire vault?',
+        subtitle:
+            'This permanently deletes all documents, every extracted value, '
+            'and the audit history from this phone. There is no cloud backup '
+            '— export first if you want a copy.',
+        children: [
+          const SizedBox(height: 4),
+          SwButton.danger(
+            'Wipe vault',
+            icon: Icons.delete_forever,
+            onPressed: () async {
+              Navigator.pop(ctx);
+              await ref.read(documentVaultRepositoryProvider).wipeVault();
+              ref.read(documentListProvider.notifier).refresh();
+              if (mounted) _toast('Vault wiped · All encrypted files deleted.');
+            },
           ),
-        );
-      },
+          const SizedBox(height: 8),
+          SwButton.ghost('Cancel', onPressed: () => Navigator.pop(ctx)),
+        ],
+      ),
     );
   }
 
@@ -831,154 +463,363 @@ class _PrivacyVaultCenterScreenState
     );
     String selectedSex = db.getSetting('user_profile_sex') ?? 'Male';
 
-    showModalBottomSheet<void>(
-      context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (context, setSheetState) {
-            return Padding(
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.of(context).viewInsets.bottom,
+    _showRootSheet<void>(
+      context,
+      (ctx) => StatefulBuilder(
+        builder: (context, setSheetState) {
+          final c = context.sw;
+          InputDecoration field(String label) => InputDecoration(
+            labelText: label,
+            labelStyle: TextStyle(color: c.textMuted),
+            filled: true,
+            fillColor: c.field,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: BorderSide(color: c.line),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: BorderSide(color: c.line),
+            ),
+          );
+          final inputStyle = TextStyle(color: c.text, fontSize: 14);
+          return SwSheet(
+            title: 'Your Local Profile',
+            subtitle:
+                'Stored 100% on-device. Used to customize greetings and '
+                'contextualize clinical report references.',
+            children: [
+              TextField(
+                controller: nameController,
+                style: inputStyle,
+                decoration: field('Display Name'),
               ),
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
-                decoration: const BoxDecoration(
-                  color: Color(0xFF10171F),
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-                  border: Border(top: BorderSide(color: Color(0x24CADDEF))),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: ageController,
+                      keyboardType: TextInputType.number,
+                      style: inputStyle,
+                      decoration: field('Age'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: InputDecorator(
+                      decoration: field('Sex').copyWith(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                        ),
+                      ),
+                      child: DropdownButtonHideUnderline(
+                        child: DropdownButton<String>(
+                          value: selectedSex,
+                          isExpanded: true,
+                          dropdownColor: c.sheet,
+                          style: inputStyle,
+                          items: const [
+                            DropdownMenuItem(value: 'Male', child: Text('Male')),
+                            DropdownMenuItem(
+                              value: 'Female',
+                              child: Text('Female'),
+                            ),
+                            DropdownMenuItem(
+                              value: 'Other',
+                              child: Text('Other'),
+                            ),
+                          ],
+                          onChanged: (val) {
+                            if (val != null) {
+                              setSheetState(() => selectedSex = val);
+                            }
+                          },
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              SwButton(
+                'Save Profile',
+                onPressed: () {
+                  final name = nameController.text.trim();
+                  final age = ageController.text.trim();
+                  if (name.isNotEmpty) {
+                    // Writes profiles.display_name and the legacy setting.
+                    ref.read(profilesProvider.notifier).renameSelf(name);
+                  }
+                  if (age.isNotEmpty) {
+                    db.setSetting('user_profile_age', age);
+                  }
+                  db.setSetting('user_profile_sex', selectedSex);
+                  Navigator.pop(ctx);
+                  setState(() {});
+                  _toast('Profile saved locally to vault.');
+                },
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// [showSwSheet] on the root navigator, so the sheet covers the tab bar.
+Future<T?> _showRootSheet<T>(BuildContext context, WidgetBuilder builder) =>
+    showSwSheet<T>(context, builder, useRootNavigator: true);
+
+
+/// `.privacy-visual` with `.privacy-core`: the lock in a ring.
+class _PrivacyVisual extends StatelessWidget {
+  final int recordCount;
+  const _PrivacyVisual({required this.recordCount});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sw;
+    return Container(
+      height: 170,
+      margin: const EdgeInsets.only(top: 18),
+      decoration: BoxDecoration(
+        color: c.isLight ? c.surface : null,
+        borderRadius: BorderRadius.circular(c.isLight ? 30 : 28),
+        border: c.isLight ? null : Border.all(color: c.heroBorder),
+        gradient: RadialGradient(
+          radius: c.isLight ? 0.5 : 0.55,
+          colors: [c.heroGlow, c.heroGlow.withValues(alpha: 0)],
+        ),
+      ),
+      child: Center(
+        child: Container(
+          width: 128,
+          height: 128,
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: c.line),
+          ),
+          // Scales down rather than clipping at large text sizes.
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.lock_outline_rounded, size: 26, color: c.heroEm),
+                const SizedBox(height: 7),
+                Text(
+                  'Records stay\non this phone',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    height: 1.25,
+                    fontWeight: FontWeight.w600,
+                    color: c.title,
+                  ),
                 ),
+                const SizedBox(height: 3),
+                Text(
+                  '$recordCount RECORDS · AES-256',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: AppTypography.fontMono,
+                    fontSize: 11,
+                    color: c.textMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// `.phone-card`: where this phone's answers are written.
+class _PhoneCard extends ConsumerWidget {
+  const _PhoneCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.sw;
+    final choice = ref.watch(writerPreferenceProvider);
+    final flagship = ref.watch(isFlagshipProvider).valueOrNull;
+    final modelInstalled =
+        ref.watch(localAiModelManagerProvider).status ==
+        ModelDownloadStatus.installed;
+
+    final pref = switch (kAiPathOverride) {
+      'cloud' => WriterPreference.cloud,
+      'ondevice' => WriterPreference.onDevice,
+      _ => choice,
+    };
+    final local = switch (pref) {
+      WriterPreference.onDevice => true,
+      WriterPreference.cloud => false,
+      WriterPreference.auto => flagship ?? true,
+    };
+
+    final title = local
+        ? 'Answers by Gemma, on this phone'
+        : 'Answers by Gemini, through Firebase';
+    final small = switch ((pref, flagship)) {
+      (WriterPreference.auto, null) => 'Checking what this phone can run…',
+      (WriterPreference.auto, true) => 'This phone can run Gemma',
+      (WriterPreference.auto, false) =>
+        'Gemma needs Android 11+, arm64 and 7 GB RAM',
+      _ => modelInstalled ? 'Gemma model installed' : 'Gemma model not installed',
+    };
+    final body = local
+        ? 'Ask answers are written on this phone. Records, files and the '
+              'search index stay here too.'
+        : 'Records, files and the search index stay on this phone. When a '
+              'switch below is on, the app sends only de-identified facts to '
+              'Google’s Gemini, and logs each call.';
+
+    return Container(
+      key: const ValueKey('phone-card'),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(c.isLight ? 26 : 22),
+        border: c.isLight ? null : Border.all(color: c.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              IconChip(
+                local ? Icons.memory_rounded : Icons.cloud_outlined,
+                tone: local ? IconChipTone.green : IconChipTone.violet,
+                size: 40,
+                iconSize: 20,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
                 child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Center(
-                      child: Container(
-                        width: 38,
-                        height: 4,
-                        margin: const EdgeInsets.only(bottom: 16),
-                        decoration: BoxDecoration(
-                          color: const Color(0x33CADDEF),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                      ),
+                    Text(
+                      title,
+                      style: AppTypography.cardTitle.copyWith(color: c.text),
                     ),
-                    const Text(
-                      'Your Local Profile',
-                      style: TextStyle(
-                        fontFamily: AppTypography.fontSans,
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.bright,
+                    const SizedBox(height: 3),
+                    Text(
+                      small,
+                      style: AppTypography.cardSub.copyWith(
+                        color: c.textMuted,
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    const Text(
-                      'Stored 100% on-device. Used to customize greetings and contextualize clinical report references.',
-                      style: TextStyle(
-                        fontFamily: AppTypography.fontSans,
-                        fontSize: 12,
-                        color: Color(0xFF8CA0B1),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    TextField(
-                      controller: nameController,
-                      style: const TextStyle(color: AppColors.bright, fontSize: 14),
-                      decoration: InputDecoration(
-                        labelText: 'Display Name',
-                        labelStyle: const TextStyle(color: AppColors.muted),
-                        filled: true,
-                        fillColor: AppColors.surfaceGlass,
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: ageController,
-                            keyboardType: TextInputType.number,
-                            style: const TextStyle(color: AppColors.bright, fontSize: 14),
-                            decoration: InputDecoration(
-                              labelText: 'Age',
-                              labelStyle: const TextStyle(color: AppColors.muted),
-                              filled: true,
-                              fillColor: AppColors.surfaceGlass,
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            decoration: BoxDecoration(
-                              color: AppColors.surfaceGlass,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: const Color(0x24CADDEF)),
-                            ),
-                            child: DropdownButtonHideUnderline(
-                              child: DropdownButton<String>(
-                                value: selectedSex,
-                                dropdownColor: const Color(0xFF142436),
-                                style: const TextStyle(color: AppColors.bright, fontSize: 14),
-                                items: const [
-                                  DropdownMenuItem(value: 'Male', child: Text('Male')),
-                                  DropdownMenuItem(value: 'Female', child: Text('Female')),
-                                  DropdownMenuItem(value: 'Other', child: Text('Other')),
-                                ],
-                                onChanged: (val) {
-                                  if (val != null) {
-                                    setSheetState(() => selectedSex = val);
-                                  }
-                                },
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
-                    FilledButton(
-                      onPressed: () {
-                        final name = nameController.text.trim();
-                        final age = ageController.text.trim();
-                        if (name.isNotEmpty) {
-                          // Writes profiles.display_name and the legacy setting.
-                          ref.read(profilesProvider.notifier).renameSelf(name);
-                        }
-                        if (age.isNotEmpty) {
-                          db.setSetting('user_profile_age', age);
-                        }
-                        db.setSetting('user_profile_sex', selectedSex);
-                        Navigator.pop(ctx);
-                        setState(() {});
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Profile saved locally to vault.'),
-                            backgroundColor: AppColors.soft,
-                          ),
-                        );
-                      },
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.blue,
-                        foregroundColor: AppColors.ink,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                      ),
-                      child: const Text('Save Profile'),
                     ),
                   ],
                 ),
               ),
-            );
-          },
-        );
-      },
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            body,
+            style: TextStyle(fontSize: 12.5, height: 1.5, color: c.textSoft),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Appearance: System, Light or Dark (`.seg`-style pills, 44px tall).
+class AppearanceSetting extends ConsumerWidget {
+  const AppearanceSetting({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.sw;
+    final current = ref.watch(appearanceProvider);
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(c.isLight ? 26 : 18),
+        border: c.isLight ? null : Border.all(color: c.line),
+      ),
+      child: Row(
+        children: [
+          for (final a in Appearance.values) ...[
+            if (a != Appearance.values.first) const SizedBox(width: 4),
+            Expanded(
+              child: _AppearancePill(
+                key: ValueKey('appearance-${a.value}'),
+                appearance: a,
+                selected: a == current,
+                onTap: () => ref.read(appearanceProvider.notifier).set(a),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _AppearancePill extends StatelessWidget {
+  final Appearance appearance;
+  final bool selected;
+  final VoidCallback onTap;
+  const _AppearancePill({
+    super.key,
+    required this.appearance,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sw;
+    final icon = switch (appearance) {
+      Appearance.system => Icons.brightness_auto_outlined,
+      Appearance.light => Icons.light_mode_outlined,
+      Appearance.dark => Icons.dark_mode_outlined,
+    };
+    final fg = selected ? c.onPrimary : c.textSoft;
+    final r = BorderRadius.circular(c.isLight ? 22 : 14);
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected ? c.primary : Colors.transparent,
+        borderRadius: r,
+        child: InkWell(
+          borderRadius: r,
+          onTap: onTap,
+          child: SizedBox(
+            height: 44,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 16, color: fg),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    appearance.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                      color: fg,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -5,9 +5,10 @@ import 'package:swaiva_app/core/database/app_database.dart';
 import 'package:swaiva_app/features/home/presentation/home_screen.dart';
 import 'package:swaiva_app/features/vault/presentation/vault_providers.dart';
 import 'package:swaiva_app/shared/widgets/dashed_rrect_painter.dart';
+import 'package:swaiva_app/shared/widgets/sw_components.dart';
 
 void main() {
-  group('HomeScreen Add a Report Card Widget Tests', () {
+  group('HomeScreen "Add a report" tile', () {
     late AppDatabase testDb;
 
     setUp(() {
@@ -26,137 +27,101 @@ void main() {
         overrides: [databaseProvider.overrideWithValue(testDb)],
         child: MaterialApp(
           home: Scaffold(
-            body: HomeScreen(
-              onScanTap: onScanTap,
-              onUploadTap: onUploadTap,
-            ),
+            body: HomeScreen(onScanTap: onScanTap, onUploadTap: onUploadTap),
           ),
         ),
       );
     }
 
-    testWidgets(
-      'renders Add a report card with active buttons and correct copy',
-      (WidgetTester tester) async {
-        await tester.pumpWidget(createHomeScreenWrapper());
-        await tester.pumpAndSettle();
+    Future<void> openSheet(WidgetTester tester) async {
+      final tile = find.byKey(const ValueKey('home-add-report'));
+      await tester.ensureVisible(tile);
+      await tester.tap(tile);
+      await tester.pumpAndSettle();
+    }
 
-        // 1. Verify Card Header & Subtitle
-        expect(find.text('Add a report'), findsOneWidget);
-        expect(
-          find.text(
-            'Lab PDFs, prescriptions, discharge notes · encrypted on arrival',
-          ),
-          findsOneWidget,
-        );
+    testWidgets('shows the tile titled "Add a report"', (tester) async {
+      await tester.pumpWidget(createHomeScreenWrapper());
+      await tester.pumpAndSettle();
 
-        // 2. Verify Buttons Exist
-        final scanBtnFinder = find.widgetWithText(ElevatedButton, 'Scan report');
-        final uploadBtnFinder = find.widgetWithText(
-          OutlinedButton,
-          'Upload PDF/image',
-        );
+      final tile = find.byKey(const ValueKey('home-add-report'));
+      expect(tile, findsOneWidget);
+      expect(
+        find.descendant(of: tile, matching: find.text('Add a report')),
+        findsOneWidget,
+      );
+      // No inline scan/upload buttons on Home any more: the sheet has them.
+      expect(find.text('Scan a report'), findsNothing);
+      expect(find.text('Upload PDF or image'), findsNothing);
+    });
 
-        expect(scanBtnFinder, findsOneWidget);
-        expect(uploadBtnFinder, findsOneWidget);
+    testWidgets('tapping the tile opens the sheet with scan and upload', (
+      tester,
+    ) async {
+      await tester.pumpWidget(createHomeScreenWrapper());
+      await tester.pumpAndSettle();
 
-        // 3. Verify Buttons are enabled (onPressed is not null even without callbacks passed)
-        final ElevatedButton scanBtn = tester.widget<ElevatedButton>(scanBtnFinder);
-        final OutlinedButton uploadBtn =
-            tester.widget<OutlinedButton>(uploadBtnFinder);
+      await openSheet(tester);
 
-        expect(scanBtn.onPressed, isNotNull);
-        expect(uploadBtn.onPressed, isNotNull);
+      expect(find.byType(SwSheet), findsOneWidget);
+      expect(find.text('Add a record'), findsOneWidget);
+      expect(
+        find.widgetWithText(SwOption, 'Scan a report'),
+        findsOneWidget,
+      );
+      expect(
+        find.widgetWithText(SwOption, 'Upload PDF or image'),
+        findsOneWidget,
+      );
+      expect(find.widgetWithText(SwOption, 'Use sample reports'), findsOneWidget);
 
-        // 4. Verify DashedRRectPainter is used with primary gradient matching floating button
-        expect(find.byType(CustomPaint), findsWidgets);
-        final customPaintFinder = find.ancestor(
-          of: find.text('Add a report'),
-          matching: find.byType(CustomPaint),
-        );
-        expect(customPaintFinder, findsWidgets);
-        final CustomPaint customPaint =
-            tester.widget<CustomPaint>(customPaintFinder.first);
-        final DashedRRectPainter painter =
-            customPaint.painter as DashedRRectPainter;
-        expect(painter.gradient, isNotNull);
+      // Dismiss the sheet.
+      await tester.tapAt(const Offset(20, 20));
+      await tester.pumpAndSettle();
+      expect(find.text('Add a record'), findsNothing);
+    });
 
-        // 5. Verify Scan report button uses primary gradient matching floating button
-        final inkFinder = find.descendant(
-          of: scanBtnFinder,
-          matching: find.byType(Ink),
-        );
-        expect(inkFinder, findsOneWidget);
-        final Ink ink = tester.widget<Ink>(inkFinder);
-        final BoxDecoration dec = ink.decoration as BoxDecoration;
-        expect(dec.gradient, isNotNull);
-      },
-    );
+    testWidgets('choosing scan in the sheet calls onScanTap', (tester) async {
+      var scanTapped = false;
+      var uploadTapped = false;
+      await tester.pumpWidget(
+        createHomeScreenWrapper(
+          onScanTap: () => scanTapped = true,
+          onUploadTap: () => uploadTapped = true,
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    testWidgets(
-      'invokes onScanTap and onUploadTap callbacks when provided',
-      (WidgetTester tester) async {
-        bool scanTapped = false;
-        bool uploadTapped = false;
+      await openSheet(tester);
+      await tester.tap(find.text('Scan a report'));
+      await tester.pumpAndSettle();
 
-        await tester.pumpWidget(
-          createHomeScreenWrapper(
-            onScanTap: () => scanTapped = true,
-            onUploadTap: () => uploadTapped = true,
-          ),
-        );
-        await tester.pumpAndSettle();
+      expect(scanTapped, isTrue);
+      expect(uploadTapped, isFalse);
+      expect(find.text('Add a record'), findsNothing); // sheet closed
+    });
 
-        // Tap Scan report
-        await tester.tap(find.widgetWithText(ElevatedButton, 'Scan report'));
-        await tester.pumpAndSettle();
-        expect(scanTapped, isTrue);
+    testWidgets('choosing upload in the sheet calls onUploadTap', (
+      tester,
+    ) async {
+      var scanTapped = false;
+      var uploadTapped = false;
+      await tester.pumpWidget(
+        createHomeScreenWrapper(
+          onScanTap: () => scanTapped = true,
+          onUploadTap: () => uploadTapped = true,
+        ),
+      );
+      await tester.pumpAndSettle();
 
-        // Tap Upload PDF/image
-        await tester.tap(
-          find.widgetWithText(OutlinedButton, 'Upload PDF/image'),
-        );
-        await tester.pumpAndSettle();
-        expect(uploadTapped, isTrue);
-      },
-    );
+      await openSheet(tester);
+      await tester.tap(find.text('Upload PDF or image'));
+      await tester.pumpAndSettle();
 
-    testWidgets(
-      'tapping header row opens Add a Record bottom sheet with all options and dismisses cleanly',
-      (WidgetTester tester) async {
-        await tester.pumpWidget(createHomeScreenWrapper());
-        await tester.pumpAndSettle();
-
-        // Tap on "Add a report" text/row
-        await tester.tap(find.text('Add a report'));
-        await tester.pumpAndSettle();
-
-        // Verify Modal Bottom Sheet appears with title and description
-        expect(find.text('Add a record'), findsOneWidget);
-        expect(
-          find.text(
-            'Files are encrypted on this phone the moment they arrive, then read on-device. Nothing is uploaded.',
-          ),
-          findsOneWidget,
-        );
-
-        // Verify all 3 options exist
-        expect(find.text('Scan document'), findsOneWidget);
-        expect(find.text('Import PDF or image'), findsOneWidget);
-        expect(find.text('Load Sample Lab Reports (Demo)'), findsOneWidget);
-        expect(
-          find.text('AES-256-GCM VAULT · WORKS OFFLINE'),
-          findsOneWidget,
-        );
-
-        // Dismiss sheet
-        await tester.tapAt(const Offset(20, 20));
-        await tester.pumpAndSettle();
-
-        // Verify sheet is dismissed
-        expect(find.text('Add a record'), findsNothing);
-      },
-    );
+      expect(uploadTapped, isTrue);
+      expect(scanTapped, isFalse);
+      expect(find.text('Add a record'), findsNothing); // sheet closed
+    });
 
     test('DashedRRectPainter executes painting and shouldRepaint correctly', () {
       const painter = DashedRRectPainter(

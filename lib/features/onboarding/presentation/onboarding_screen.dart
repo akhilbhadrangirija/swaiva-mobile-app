@@ -1,10 +1,13 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_typography.dart';
+import '../../../app/theme/swaiva_colors.dart';
 import '../../../shared/widgets/paper_card.dart';
+import '../../../shared/widgets/sw_components.dart';
 import '../../../shared/widgets/swaiva_badge.dart';
 import '../../../shared/widgets/swaiva_logo.dart';
 import '../../vault/presentation/vault_providers.dart';
@@ -71,46 +74,56 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     }
   }
 
+
   @override
   Widget build(BuildContext context) {
+    final c = context.sw;
+    final isLastPage = _currentPage == _totalPages - 1;
     return Scaffold(
-      backgroundColor: AppColors.ink,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        automaticallyImplyLeading: false,
-        actions: [
-          if (_currentPage < _totalPages - 1)
-            TextButton(
-              onPressed: () => _completeOnboarding(),
-              child: const Text(
-                'Skip',
-                style: TextStyle(
-                  fontFamily: AppTypography.fontSans,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.muted,
+      backgroundColor: c.ground,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            SizedBox(
+              height: 56,
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: isLastPage
+                      ? null
+                      : TextButton(
+                          onPressed: () => _completeOnboarding(),
+                          style: TextButton.styleFrom(
+                            foregroundColor: c.textMuted,
+                            minimumSize: const Size(44, 44),
+                          ),
+                          child: const Text(
+                            'Skip',
+                            style: TextStyle(
+                              fontFamily: AppTypography.fontSans,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
                 ),
               ),
             ),
-        ],
-      ),
-      body: SafeArea(
-        child: Column(
-          children: [
             Expanded(
               child: PageView(
                 controller: _pageController,
                 onPageChanged: (page) => setState(() => _currentPage = page),
                 children: [
-                  _buildVaultSlide(),
-                  _buildProvenanceSlide(),
-                  _buildTrendsSlide(),
-                  _buildQaAndPrepSlide(),
+                  _buildVaultSlide(c),
+                  _buildProvenanceSlide(c),
+                  _buildTrendsSlide(c),
+                  _buildQaAndPrepSlide(c),
                 ],
               ),
             ),
-            _buildBottomControls(),
+            _buildBottomControls(c),
           ],
         ),
       ),
@@ -118,72 +131,83 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   }
 
   // ---------------------------------------------------------------------------
-  // Slide 1: On-Device Encrypted Vault
+  // Slide 1: On-Device Encrypted Vault (the `.hero` card)
   // ---------------------------------------------------------------------------
-  Widget _buildVaultSlide() {
-    return _buildSlideLayout(
-      eyebrow: '100% ON-DEVICE PRIVACY',
-      title: 'Your health\nhas a memory.',
-      titleHighlight: 'has a memory.',
-      subtitle:
-          'Swaiva stores your lab reports, prescriptions, and health records exclusively in an encrypted vault on this device. Zero cloud storage, zero tracking.',
-      visual: Container(
-        height: 220,
-        width: double.infinity,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(28),
-          border: Border.all(color: const Color(0x266FB1FF)),
-          gradient: const RadialGradient(
-            colors: [Color(0x266FB1FF), Colors.transparent],
-            radius: 0.65,
+  Widget _buildVaultSlide(SwaivaColors c) {
+    return _scroll(
+      children: [
+        Container(
+          constraints: const BoxConstraints(minHeight: 200),
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(c.radiusHero),
+            border: c.isLight ? null : Border.all(color: c.heroBorder),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: c.heroGradient,
+              stops: const [0.0, 0.56, 1.0],
+            ),
           ),
-        ),
-        child: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+          child: Stack(
             children: [
-              Container(
-                width: 96,
-                height: 96,
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: const Color(0x1A6FB1FF),
-                  border: Border.all(color: const Color(0x4D6FB1FF), width: 1.5),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x336FB1FF),
-                      blurRadius: 24,
-                      spreadRadius: 2,
+              Positioned(
+                right: c.isLight ? -30 : -40,
+                top: c.isLight ? -30 : -40,
+                child: IgnorePointer(
+                  child: Container(
+                    width: c.isLight ? 180 : 220,
+                    height: c.isLight ? 180 : 220,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: RadialGradient(
+                        colors: [
+                          c.heroGlow,
+                          c.heroGlow.withValues(alpha: 0.04),
+                          Colors.transparent,
+                        ],
+                        stops: const [0.0, 0.5, 0.7],
+                      ),
                     ),
-                  ],
-                ),
-                child: const Center(
-                  child: SwaivaLogo(size: 48, color: AppColors.blue),
+                  ),
                 ),
               ),
-              const SizedBox(height: 14),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: const Color(0x1F3D9A7A),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: const Color(0x4D3D9A7A)),
-                ),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
+              Positioned(right: -18, bottom: -14, child: _orbit(c)),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 22, 20, 22),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(Icons.shield_rounded, size: 12, color: AppColors.ok),
-                    SizedBox(width: 5),
-                    Text(
-                      'AES-256-GCM VAULT · ZERO EGRESS',
-                      style: TextStyle(
-                        fontFamily: AppTypography.fontMono,
-                        fontSize: 9,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.8,
-                        color: AppColors.ok,
+                    Eyebrow(
+                      '100% ON-DEVICE PRIVACY',
+                      color: c.isLight ? c.textSoft : null,
+                    ),
+                    const SizedBox(height: 10),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 260),
+                      child: _title(
+                        c,
+                        'Your health\nhas a memory.',
+                        'has a memory.',
+                        hero: true,
                       ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Swaiva stores your lab reports, prescriptions, and '
+                      'health records exclusively in an encrypted vault on '
+                      'this device. Zero cloud storage, zero tracking.',
+                      style: TextStyle(
+                        fontSize: 13,
+                        height: 1.55,
+                        color: c.textSoft,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    const SwChip(
+                      'AES-256-GCM VAULT · ZERO EGRESS',
+                      icon: Icons.shield_outlined,
+                      tone: PathTone.local,
                     ),
                   ],
                 ),
@@ -191,135 +215,160 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             ],
           ),
         ),
-      ),
-      features: const [
-        'Hardware Keystore-derived master key',
-        'Biometric authentication on launch',
-        'Works completely in Airplane Mode',
+        const SizedBox(height: 16),
+        ..._features(c, const [
+          'Hardware Keystore-derived master key',
+          'Biometric authentication on launch',
+          'Works completely in Airplane Mode',
+        ]),
       ],
+    );
+  }
+
+  /// `.orbit`: three rings around the logo mark (as on Home).
+  Widget _orbit(SwaivaColors c) {
+    // Fixed decoration from the design (orbit rings), as on Home.
+    final ring = c.isLight ? const Color(0x240B0E12) : null;
+    return IgnorePointer(
+      child: SizedBox(
+        width: 140,
+        height: 140,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Container(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: ring ?? const Color(0x336FB1FF)),
+              ),
+            ),
+            Transform.rotate(
+              angle: math.pi / 4,
+              child: Transform.scale(
+                scaleY: 0.8,
+                child: Container(
+                  width: 108,
+                  height: 108,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: ring ?? const Color(0x3DB6A2FF)),
+                  ),
+                ),
+              ),
+            ),
+            Transform.rotate(
+              angle: -35 * math.pi / 180,
+              child: Transform.scale(
+                scaleX: 0.7,
+                child: Container(
+                  width: 76,
+                  height: 76,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: ring ?? const Color(0x526FB1FF)),
+                  ),
+                ),
+              ),
+            ),
+            Container(
+              width: 50,
+              height: 50,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: c.isLight ? c.highlight : const Color(0x246FB1FF),
+                boxShadow: c.isLight
+                    ? null
+                    : const [
+                        BoxShadow(color: Color(0x406FB1FF), blurRadius: 30),
+                      ],
+              ),
+              child: Center(
+                child: SwaivaLogo(
+                  size: 28,
+                  color: c.isLight ? c.onHighlight : c.primary,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
   // ---------------------------------------------------------------------------
   // Slide 2: Provenance & Document Verification
   // ---------------------------------------------------------------------------
-  Widget _buildProvenanceSlide() {
-    return _buildSlideLayout(
+  Widget _buildProvenanceSlide(SwaivaColors c) {
+    return _slide(
+      c,
       eyebrow: 'PROVENANCE & INTEGRITY',
       title: 'Every number linked\nto its source.',
       titleHighlight: 'to its source.',
       subtitle:
           'Never wonder if an AI is hallucinating your medical numbers. Tap any extracted value to jump directly to the exact page and highlighted box on the original report.',
-      visual: Container(
-        height: 220,
-        width: double.infinity,
+      visual: SwTile(
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: const Color(0xFF0F1722),
-          borderRadius: BorderRadius.circular(28),
-          border: Border.all(color: const Color(0x266FB1FF)),
-        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Row(
-                  children: [
-                    Icon(Icons.description_outlined, size: 14, color: AppColors.blue),
-                    SizedBox(width: 6),
-                    Text(
-                      'ORIGINAL LAB REPORT (PAGE 1)',
-                      style: TextStyle(
-                        fontFamily: AppTypography.fontMono,
-                        fontSize: 9,
-                        letterSpacing: 0.8,
-                        color: AppColors.bright,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: const Color(0x263D9A7A),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: const Text(
-                    '100% CITED',
-                    style: TextStyle(
-                      fontFamily: AppTypography.fontMono,
-                      fontSize: 8.5,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.ok,
-                    ),
-                  ),
-                ),
+                Icon(Icons.description_outlined, size: 14, color: c.textSoft),
+                const SizedBox(width: 6),
+                const Expanded(child: Eyebrow('ORIGINAL LAB REPORT (PAGE 1)')),
+                const SizedBox(width: 8),
+                const SwaivaBadge(text: '100% CITED', type: BadgeType.ok),
               ],
             ),
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0x0AFFFFFF),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.electric, width: 1.5),
+                color: c.surfaceSub,
+                borderRadius: BorderRadius.circular(c.isLight ? 18 : 12),
+                border: Border.all(color: c.primary, width: 1.5),
               ),
               child: Row(
                 children: [
-                  Container(
-                    width: 32,
-                    height: 32,
-                    decoration: BoxDecoration(
-                      color: const Color(0x266FB1FF),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Icon(Icons.crop_free_rounded, size: 18, color: AppColors.electric),
-                  ),
+                  const IconChip(Icons.crop_free_rounded, size: 32),
                   const SizedBox(width: 12),
-                  const Expanded(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           'HbA1c Glycated Hemoglobin',
-                          style: TextStyle(
-                            fontFamily: AppTypography.fontSans,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.bright,
+                          style: AppTypography.cardTitle.copyWith(
+                            fontSize: 12.5,
+                            color: c.text,
                           ),
                         ),
-                        SizedBox(height: 2),
+                        const SizedBox(height: 2),
                         Text(
                           'Result: 6.8% · [Printed Range: 4.0 - 5.6%]',
                           style: TextStyle(
                             fontFamily: AppTypography.fontMono,
-                            fontSize: 10,
-                            color: Color(0xFFFFB0A0),
+                            fontSize: 11,
+                            color: c.textSoft,
                           ),
                         ),
                       ],
                     ),
                   ),
-                  const SwaivaBadge(
-                    text: '▲ HIGH',
-                    type: BadgeType.high,
-                  ),
+                  const SizedBox(width: 8),
+                  const SwaivaBadge(text: '▲ HIGH', type: BadgeType.high),
                 ],
               ),
             ),
-            const Spacer(),
-            const Center(
+            const SizedBox(height: 14),
+            Center(
               child: Text(
                 '✦ Tap any cited observation to inspect original scan coordinates',
+                textAlign: TextAlign.center,
                 style: TextStyle(
-                  fontFamily: AppTypography.fontSans,
                   fontSize: 11,
                   fontStyle: FontStyle.italic,
-                  color: Color(0xFF8CA0B1),
+                  color: c.textMuted,
                 ),
               ),
             ),
@@ -337,86 +386,90 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   // ---------------------------------------------------------------------------
   // Slide 3: Longitudinal Trends
   // ---------------------------------------------------------------------------
-  Widget _buildTrendsSlide() {
-    return _buildSlideLayout(
+  Widget _buildTrendsSlide(SwaivaColors c) {
+    return _slide(
+      c,
       eyebrow: 'LONGITUDINAL COMPARISON',
       title: 'See what changed\nover time.',
       titleHighlight: 'over time.',
       subtitle:
           'Tests that appear across two or more reports are automatically tracked. Swaiva calculates point deltas and percent changes with 100% on-device arithmetic.',
       visual: PaperCard(
+        margin: EdgeInsets.zero,
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('LONGITUDINAL METRIC', style: AppTypography.eyebrowDark),
-                    SizedBox(height: 3),
-                    Text('Fasting Blood Sugar', style: AppTypography.h2),
-                  ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Eyebrow('LONGITUDINAL METRIC', onPaper: true),
+                      const SizedBox(height: 5),
+                      Text(
+                        'Fasting Blood Sugar',
+                        style: AppTypography.h2.copyWith(color: c.paperStrong),
+                      ),
+                    ],
+                  ),
                 ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: const Color(0x1F3D9A7A),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Text(
-                    '−6 mg/dL (−5.5%)',
-                    style: TextStyle(
-                      fontFamily: AppTypography.fontMono,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.ok,
-                    ),
-                  ),
+                const SizedBox(width: 8),
+                const SwaivaBadge(
+                  text: '−6 mg/dL (−5.5%)',
+                  type: BadgeType.ok,
+                  onPaper: true,
                 ),
               ],
             ),
             const SizedBox(height: 12),
             Container(
-              height: 70,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
-                color: const Color(0x08155E9F),
+                color: c.paperTint,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0x17155E9F)),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceAround,
                 children: [
-                  _buildTrendPoint('Jan 2025', '110 mg/dL', isAbnormal: true),
-                  const Icon(Icons.arrow_forward_rounded, size: 14, color: AppColors.accent),
-                  _buildTrendPoint('Aug 2025', '104 mg/dL', isAbnormal: true),
-                  const Icon(Icons.arrow_forward_rounded, size: 14, color: AppColors.accent),
-                  _buildTrendPoint('Nov 2025', '98 mg/dL', isAbnormal: false),
+                  _buildTrendPoint(c, 'Jan 2025', '110 mg/dL', isAbnormal: true),
+                  Icon(
+                    Icons.arrow_forward_rounded,
+                    size: 14,
+                    color: c.paperAccent,
+                  ),
+                  _buildTrendPoint(c, 'Aug 2025', '104 mg/dL', isAbnormal: true),
+                  Icon(
+                    Icons.arrow_forward_rounded,
+                    size: 14,
+                    color: c.paperAccent,
+                  ),
+                  _buildTrendPoint(c, 'Nov 2025', '98 mg/dL', isAbnormal: false),
                 ],
               ),
             ),
-            const SizedBox(height: 8),
-            const Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 12,
+              runSpacing: 4,
+              alignment: WrapAlignment.spaceBetween,
               children: [
                 Text(
                   'Normal Reference: 70–99 mg/dL',
                   style: TextStyle(
                     fontFamily: AppTypography.fontMono,
-                    fontSize: 9.5,
-                    color: AppColors.paperBody,
+                    fontSize: 11,
+                    color: c.paperBody,
                   ),
                 ),
                 Text(
                   'On-device math · Zero AI hallucinations',
                   style: TextStyle(
-                    fontFamily: AppTypography.fontSans,
-                    fontSize: 9.5,
-                    color: AppColors.accent,
+                    fontSize: 11,
                     fontWeight: FontWeight.w600,
+                    color: c.paperAccent,
                   ),
                 ),
               ],
@@ -432,9 +485,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     );
   }
 
-  Widget _buildTrendPoint(String date, String val, {required bool isAbnormal}) {
+  Widget _buildTrendPoint(
+    SwaivaColors c,
+    String date,
+    String val, {
+    required bool isAbnormal,
+  }) {
     return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
+      mainAxisSize: MainAxisSize.min,
       children: [
         Text(
           val,
@@ -442,18 +500,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             fontFamily: AppTypography.fontMono,
             fontSize: 11,
             fontWeight: FontWeight.w700,
-            color: isAbnormal ? AppColors.high : AppColors.ok,
+            color: isAbnormal ? c.paperHighFg : c.paperOkFg,
           ),
         ),
         const SizedBox(height: 2),
-        Text(
-          date,
-          style: const TextStyle(
-            fontFamily: AppTypography.fontSans,
-            fontSize: 8.5,
-            color: AppColors.paperBody,
-          ),
-        ),
+        Text(date, style: TextStyle(fontSize: 11, color: c.paperBody)),
       ],
     );
   }
@@ -461,111 +512,97 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   // ---------------------------------------------------------------------------
   // Slide 4: Q&A & Doctor Visit Preparation
   // ---------------------------------------------------------------------------
-  Widget _buildQaAndPrepSlide() {
-    return _buildSlideLayout(
+  Widget _buildQaAndPrepSlide(SwaivaColors c) {
+    return _slide(
+      c,
       eyebrow: 'CITED Q&A & DOCTOR VISIT PREP',
       title: 'Ready for your\nnext appointment.',
       titleHighlight: 'next appointment.',
       subtitle:
           'Ask questions in conversational language with real-time streaming answers. Generate a structured, printable 1-page A4 brief for your doctor in seconds.',
-      visual: Container(
-        height: 220,
-        width: double.infinity,
+      visual: SwTile(
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: const Color(0xFF0F1722),
-          borderRadius: BorderRadius.circular(28),
-          border: Border.all(color: const Color(0x266FB1FF)),
-        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                Container(
-                  width: 28,
-                  height: 28,
-                  decoration: BoxDecoration(
-                    color: const Color(0x268B5CF6),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Icon(Icons.smart_toy_outlined, size: 16, color: AppColors.violet),
+                const IconChip(
+                  Icons.smart_toy_outlined,
+                  tone: IconChipTone.violet,
+                  size: 30,
+                  iconSize: 16,
                 ),
-                const SizedBox(width: 8),
-                const Text(
-                  'Streaming On-Device Health Intelligence',
-                  style: TextStyle(
-                    fontFamily: AppTypography.fontSans,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.bright,
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Streaming On-Device Health Intelligence',
+                    style: AppTypography.cardTitle.copyWith(
+                      fontSize: 12,
+                      color: c.text,
+                    ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: const Color(0x1F1E3A5F),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: const Text(
-                '“How has my fasting sugar changed across my last 3 reports?”',
-                style: TextStyle(
-                  fontFamily: AppTypography.fontSans,
-                  fontSize: 11.5,
-                  color: Color(0xFFBFD3E3),
+            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerRight,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 9,
+                ),
+                decoration: BoxDecoration(
+                  color: c.userBubble,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Text(
+                  '“How has my fasting sugar changed across my last 3 reports?”',
+                  style: TextStyle(fontSize: 11.5, color: c.onUserBubble),
                 ),
               ),
             ),
             const SizedBox(height: 8),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
-                color: const Color(0x0AFFFFFF),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: const Color(0x1F6FB1FF)),
+                color: c.surfaceSub,
+                borderRadius: BorderRadius.circular(c.isLight ? 16 : 12),
               ),
-              child: const Row(
+              child: Row(
                 children: [
-                  Icon(Icons.picture_as_pdf_outlined, size: 16, color: Color(0xFFFFB0A0)),
-                  SizedBox(width: 8),
+                  Icon(
+                    Icons.picture_as_pdf_outlined,
+                    size: 16,
+                    color: c.textSoft,
+                  ),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       '1-Page Printable Doctor Visit Brief (A4 PDF)',
                       style: TextStyle(
-                        fontFamily: AppTypography.fontSans,
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.bright,
+                        color: c.text,
                       ),
                     ),
                   ),
-                  Text(
-                    'Ready',
-                    style: TextStyle(
-                      fontFamily: AppTypography.fontMono,
-                      fontSize: 9,
-                      color: AppColors.ok,
-                    ),
-                  ),
+                  const SizedBox(width: 8),
+                  const SwaivaBadge(text: 'Ready', type: BadgeType.ok),
                 ],
               ),
             ),
-            const Spacer(),
-            const Row(
+            const SizedBox(height: 14),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.shield_outlined, size: 12, color: AppColors.blue),
-                SizedBox(width: 6),
+                Icon(Icons.shield_outlined, size: 12, color: c.link),
+                const SizedBox(width: 6),
                 Expanded(
                   child: Text(
                     'Visible Privacy Firewall: inspect every field before optional cloud reasoning',
-                    style: TextStyle(
-                      fontFamily: AppTypography.fontSans,
-                      fontSize: 9.5,
-                      color: Color(0xFF8CA0B1),
-                    ),
+                    style: TextStyle(fontSize: 11, color: c.textMuted),
                   ),
                 ),
               ],
@@ -582,9 +619,52 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   }
 
   // ---------------------------------------------------------------------------
-  // Shared Slide Builder
+  // Shared slide pieces
   // ---------------------------------------------------------------------------
-  Widget _buildSlideLayout({
+  Widget _scroll({required List<Widget> children}) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(14, 4, 14, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: children,
+      ),
+    );
+  }
+
+  /// Title with the highlighted phrase in the hero's accent.
+  Widget _title(
+    SwaivaColors c,
+    String title,
+    String highlight, {
+    bool hero = false,
+  }) {
+    return Text.rich(
+      TextSpan(
+        style: AppTypography.h1.copyWith(
+          color: c.title,
+          fontSize: hero ? (c.isLight ? 36 : 32) : 28,
+          letterSpacing: hero ? (c.isLight ? -1.8 : -1.76) : -1.3,
+          height: 1.1,
+        ),
+        children: [
+          TextSpan(text: title.replaceAll(highlight, '')),
+          TextSpan(
+            text: highlight,
+            style: TextStyle(
+              color: c.heroEm,
+              fontWeight: c.isLight ? FontWeight.w500 : FontWeight.w400,
+              background: c.heroEmUnderline == null
+                  ? null
+                  : (Paint()..color = c.heroEmUnderline!),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _slide(
+    SwaivaColors c, {
     required String eyebrow,
     required String title,
     required String titleHighlight,
@@ -592,90 +672,75 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     required Widget visual,
     required List<String> features,
   }) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(eyebrow, style: AppTypography.eyebrow),
-          const SizedBox(height: 6),
-          RichText(
-            text: TextSpan(
-              style: const TextStyle(
-                fontFamily: AppTypography.fontSans,
-                fontSize: 28,
-                fontWeight: FontWeight.w600,
-                height: 1.12,
-                letterSpacing: -1.2,
-                color: Color(0xFFEEF7FF),
-              ),
-              children: [
-                TextSpan(text: title.replaceAll(titleHighlight, '')),
-                TextSpan(
-                  text: titleHighlight,
-                  style: const TextStyle(
-                    color: Color(0xFF89C6FF),
-                    fontStyle: FontStyle.italic,
-                    fontWeight: FontWeight.w500,
+    return _scroll(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(6, 6, 6, 18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Eyebrow(eyebrow),
+              const SizedBox(height: 10),
+              _title(c, title, titleHighlight),
+              const SizedBox(height: 8),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 340),
+                child: Text(
+                  subtitle,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    height: 1.55,
+                    color: c.textSoft,
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-          const SizedBox(height: 8),
-          Text(
-            subtitle,
-            style: const TextStyle(
-              fontFamily: AppTypography.fontSans,
-              fontSize: 13,
-              height: 1.45,
-              color: Color(0xFF8CA0B1),
-            ),
-          ),
-          const SizedBox(height: 14),
-          visual,
-          const SizedBox(height: 14),
-          ...features.map((feat) => Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Row(
-                  children: [
-                    const Icon(Icons.check_circle_rounded, size: 14, color: AppColors.blue),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        feat,
-                        style: const TextStyle(
-                          fontFamily: AppTypography.fontSans,
-                          fontSize: 12,
-                          color: Color(0xFFCADDEF),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              )),
-        ],
-      ),
+        ),
+        visual,
+        const SizedBox(height: 16),
+        ..._features(c, features),
+      ],
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // Bottom Controls
-  // ---------------------------------------------------------------------------
-  Widget _buildBottomControls() {
-    final isLastPage = _currentPage == _totalPages - 1;
-
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-      decoration: const BoxDecoration(
-        color: AppColors.ink,
-        border: Border(top: BorderSide(color: Color(0x14CADDEF))),
+  List<Widget> _features(SwaivaColors c, List<String> features) => [
+    for (final feat in features)
+      Padding(
+        padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 1),
+              child: Icon(
+                Icons.check_circle_rounded,
+                size: 15,
+                color: c.primary,
+              ),
+            ),
+            const SizedBox(width: 9),
+            Expanded(
+              child: Text(
+                feat,
+                style: TextStyle(fontSize: 12.5, height: 1.4, color: c.textSoft),
+              ),
+            ),
+          ],
+        ),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Dots indicator
-          Row(
+  ];
+
+  // ---------------------------------------------------------------------------
+  // Bottom controls (`.sdock`)
+  // ---------------------------------------------------------------------------
+  Widget _buildBottomControls(SwaivaColors c) {
+    final isLastPage = _currentPage == _totalPages - 1;
+    return SwDock(
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: List.generate(_totalPages, (i) {
               final isCurrent = i == _currentPage;
@@ -686,73 +751,27 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 height: 7,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(4),
-                  color: isCurrent ? AppColors.blue : const Color(0x26CADDEF),
+                  color: isCurrent ? c.primary : c.line,
                 ),
               );
             }),
           ),
-          const SizedBox(height: 14),
-
-          if (isLastPage) ...[
-            FilledButton(
-              onPressed: _isLoading ? null : () => _completeOnboarding(),
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.blue,
-                foregroundColor: AppColors.ink,
-                minimumSize: const Size(double.infinity, 48),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                textStyle: const TextStyle(
-                  fontFamily: AppTypography.fontSans,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              child: _isLoading
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.ink),
-                    )
-                  : const Text('Get Started'),
-            ),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              onPressed: _isLoading ? null : () => _completeOnboarding(loadSampleData: true),
-              icon: const Icon(Icons.dataset_outlined, size: 16),
-              label: const Text('Explore with Sample Reports'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.bright,
-                side: const BorderSide(color: Color(0x336FB1FF)),
-                minimumSize: const Size(double.infinity, 44),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                textStyle: const TextStyle(
-                  fontFamily: AppTypography.fontSans,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ] else ...[
-            FilledButton.icon(
-              onPressed: _nextPage,
-              icon: const Icon(Icons.arrow_forward_rounded, size: 16),
-              label: const Text('Next'),
-              iconAlignment: IconAlignment.end,
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.blue,
-                foregroundColor: AppColors.ink,
-                minimumSize: const Size(double.infinity, 48),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                textStyle: const TextStyle(
-                  fontFamily: AppTypography.fontSans,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
+        ),
+        if (isLastPage) ...[
+          SwButton(
+            'Get Started',
+            onPressed: _isLoading ? null : () => _completeOnboarding(),
+          ),
+          SwButton.ghost(
+            'Explore with Sample Reports',
+            icon: Icons.dataset_outlined,
+            onPressed: _isLoading
+                ? null
+                : () => _completeOnboarding(loadSampleData: true),
+          ),
+        ] else
+          SwButton('Next', onPressed: _nextPage),
+      ],
     );
   }
 }

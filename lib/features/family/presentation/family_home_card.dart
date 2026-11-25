@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_typography.dart';
+import '../../../app/theme/swaiva_colors.dart';
+import '../../../shared/widgets/sw_components.dart';
+import '../../../shared/widgets/swaiva_badge.dart';
 import 'family_providers.dart';
 
 /// Home entry to Family: pair status and unread alerts.
@@ -19,55 +21,49 @@ class FamilyHomeCard extends ConsumerWidget {
         : pair == null
         ? 'Pair with a family member'
         : 'Paired with ${pair.displayName}';
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Material(
-        color: AppColors.deep,
-        borderRadius: BorderRadius.circular(16),
-        child: InkWell(
-          key: const ValueKey('family-home-card'),
-          borderRadius: BorderRadius.circular(16),
-          onTap: () => context.push('/family'),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
+    final c = context.sw;
+    return SwTile(
+      key: const ValueKey('family-home-card'),
+      onTap: () => context.push('/family'),
+      radius: c.isLight ? 28 : 20,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+      child: Row(
+        children: [
+          IconChip(
+            unread > 0
+                ? Icons.notifications_active_outlined
+                : Icons.family_restroom_outlined,
+            tone: unread > 0 ? IconChipTone.violet : IconChipTone.green,
+            size: 42,
+            iconSize: 20,
+          ),
+          const SizedBox(width: 13),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(
-                  unread > 0
-                      ? Icons.notifications_active_outlined
-                      : Icons.family_restroom_outlined,
-                  color: unread > 0 ? AppColors.high : AppColors.electric,
+                Text(
+                  'Family',
+                  style: AppTypography.cardTitle.copyWith(color: c.text),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Family',
-                        style: TextStyle(
-                          fontFamily: AppTypography.fontSans,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.bright,
-                        ),
-                      ),
-                      Text(
-                        subtitle,
-                        style: const TextStyle(
-                          fontFamily: AppTypography.fontSans,
-                          fontSize: 13,
-                          color: AppColors.softText,
-                        ),
-                      ),
-                    ],
+                const SizedBox(height: 3),
+                Text(
+                  subtitle,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: unread > 0 ? FontWeight.w600 : FontWeight.w400,
+                    color: unread > 0 ? c.text : c.textMuted,
                   ),
                 ),
-                const Icon(Icons.chevron_right, color: AppColors.muted),
               ],
             ),
           ),
-        ),
+          if (unread > 0) ...[
+            SwaivaBadge(text: '$unread NEW', type: BadgeType.high),
+            const SizedBox(width: 8),
+          ],
+          Icon(Icons.chevron_right_rounded, size: 20, color: c.textMuted),
+        ],
       ),
     );
   }

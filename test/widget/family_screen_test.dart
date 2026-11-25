@@ -14,6 +14,7 @@ import 'package:swaiva_app/features/family/domain/family_alert.dart';
 import 'package:swaiva_app/features/family/presentation/family_providers.dart';
 import 'package:swaiva_app/features/family/presentation/family_screen.dart';
 import 'package:swaiva_app/features/vault/presentation/vault_providers.dart';
+import 'package:swaiva_app/shared/widgets/sw_components.dart';
 
 import '../helpers/family_fakes.dart';
 
@@ -104,7 +105,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Paired with Amma'), findsOneWidget);
-    final sw = tester.widget<SwitchListTile>(
+    final sw = tester.widget<SwToggle>(
       find.byKey(const ValueKey('share-alerts-switch')),
     );
     expect(sw.value, isFalse);
@@ -137,7 +138,7 @@ void main() {
     );
     expect(
       tester
-          .widget<SwitchListTile>(
+          .widget<SwToggle>(
             find.byKey(const ValueKey('share-alerts-switch')),
           )
           .value,

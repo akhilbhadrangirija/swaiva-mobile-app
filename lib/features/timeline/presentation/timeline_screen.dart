@@ -3,11 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
-import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_typography.dart';
+import '../../../app/theme/swaiva_colors.dart';
 import '../../../core/ai/local_document_extractor.dart';
 import '../../../core/database/models/document_entry.dart';
 import '../../vault/presentation/vault_providers.dart';
+import '../../../shared/widgets/sw_components.dart';
 import 'widgets/timeline_document_card.dart';
 import '../../profiles/presentation/active_profile_provider.dart';
 
@@ -81,6 +82,12 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
       groupedDocuments.putIfAbsent(key, () => []).add(doc);
     }
 
+    final c = context.sw;
+    final pillIndex = isAbnormalOnly
+        ? _filters.indexOf('Out of range')
+        : _filters.indexWhere((f) =>
+              f != 'Out of range' && _mapFilterToDbChip(f) == selectedFilter);
+
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: SingleChildScrollView(
@@ -97,29 +104,30 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
                   vertical: 10,
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(0x1F6FB1FF),
+                  color: c.infoBg,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppColors.electric),
                 ),
                 child: Row(
                   children: [
-                    const SizedBox(
+                    SizedBox(
                       width: 14,
                       height: 14,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: AppColors.electric,
+                        color: c.infoFg,
                       ),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
                         _extractingStatus,
-                        style: const TextStyle(
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
                           fontFamily: AppTypography.fontSans,
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.bright,
+                          color: c.infoFg,
                         ),
                       ),
                     ),
@@ -128,110 +136,41 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
               ),
             ],
 
-            // Top Header: Eyebrow + Title + Subtitle
-            const Text('CONNECTED HISTORY', style: AppTypography.eyebrow),
-            const SizedBox(height: 6),
-            RichText(
-              text: const TextSpan(
-                style: TextStyle(
-                  fontFamily: AppTypography.fontSans,
-                  fontSize: 35,
-                  fontWeight: FontWeight.w500,
-                  height: 1.06,
-                  letterSpacing: -1.8,
-                  color: Color(0xFFEEF7FF),
-                ),
-                children: [
-                  TextSpan(text: 'Your health,\n'),
-                  TextSpan(
-                    text: 'over time.',
-                    style: TextStyle(
-                      color: Color(0xFF89C6FF),
-                      fontStyle: FontStyle.italic,
-                      fontWeight: FontWeight.w400,
-                    ),
-                  ),
-                ],
+            // `.subview` heading
+            const SubviewHeader(
+              eyebrow: 'CONNECTED HISTORY',
+              title: 'Your health,\n',
+              titleEm: 'over time.',
+              lede: 'Every record as part of one connected story.',
+            ),
+
+            // `.filters`
+            Padding(
+              padding: const EdgeInsets.only(top: 18, bottom: 12),
+              child: FilterPills(
+                labels: _filters,
+                selected: pillIndex < 0 ? 0 : pillIndex,
+                onSelected: (i) {
+                  final filter = _filters[i];
+                  if (filter == 'Out of range') {
+                    ref.read(abnormalOnlyFilterProvider.notifier).state =
+                        !isAbnormalOnly;
+                  } else {
+                    ref.read(abnormalOnlyFilterProvider.notifier).state = false;
+                    ref.read(selectedFilterChipProvider.notifier).state =
+                        _mapFilterToDbChip(filter);
+                  }
+                  ref.read(documentListProvider.notifier).refresh();
+                },
               ),
             ),
-            const SizedBox(height: 8),
-            const Text(
-              'Explore every record as part of one connected story.',
-              style: TextStyle(
-                fontFamily: AppTypography.fontSans,
-                fontSize: 14,
-                height: 1.5,
-                color: Color(0xFF8CA0B1),
-              ),
-            ),
-            const SizedBox(height: 16),
 
-            // Filter Chips (Pills)
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: _filters.map((filter) {
-                  final isSelected = filter == 'Out of range'
-                      ? isAbnormalOnly
-                      : (selectedFilter == _mapFilterToDbChip(filter) &&
-                            !isAbnormalOnly);
-
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 7),
-                    child: GestureDetector(
-                      onTap: () {
-                        if (filter == 'Out of range') {
-                          ref.read(abnormalOnlyFilterProvider.notifier).state =
-                              !isAbnormalOnly;
-                        } else {
-                          ref.read(abnormalOnlyFilterProvider.notifier).state =
-                              false;
-                          ref.read(selectedFilterChipProvider.notifier).state =
-                              _mapFilterToDbChip(filter);
-                        }
-                        ref.read(documentListProvider.notifier).refresh();
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isSelected
-                              ? AppColors.blue
-                              : const Color(0x0AFFFFFF),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: isSelected
-                                ? AppColors.blue
-                                : const Color(0x1FCADDEF),
-                          ),
-                        ),
-                        child: Text(
-                          filter,
-                          style: TextStyle(
-                            fontFamily: AppTypography.fontSans,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w500,
-                            color: isSelected
-                                ? AppColors.ink
-                                : const Color(0xFF869AA9),
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                }).toList(),
-              ),
-            ),
-            const SizedBox(height: 14),
-
-            // Search Bar
+            // `.search`
             Container(
               decoration: BoxDecoration(
-                color: const Color(0x0AFFFFFF),
+                color: c.isLight ? c.surface : c.field,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0x1FCADDEF)),
+                border: c.isLight ? null : Border.all(color: c.line),
               ),
               child: TextField(
                 controller: _searchController,
@@ -240,29 +179,30 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
                     _searchQuery = val.trim();
                   });
                 },
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: AppTypography.fontSans,
-                  fontSize: 14,
-                  color: AppColors.bright,
+                  fontSize: 13.5,
+                  color: c.text,
                 ),
                 decoration: InputDecoration(
-                  hintText: 'Search labs, tests, medicines…',
-                  hintStyle: const TextStyle(
+                  hintText: 'Search tests, labs, medicines…',
+                  hintStyle: TextStyle(
                     fontFamily: AppTypography.fontSans,
-                    fontSize: 14,
-                    color: AppColors.muted,
+                    fontSize: 13.5,
+                    color: c.textMuted,
                   ),
-                  prefixIcon: const Icon(
+                  prefixIcon: Icon(
                     Icons.search,
                     size: 16,
-                    color: AppColors.muted,
+                    color: c.textMuted,
                   ),
                   suffixIcon: _searchQuery.isNotEmpty
                       ? IconButton(
-                          icon: const Icon(
+                          tooltip: 'Clear search',
+                          icon: Icon(
                             Icons.clear,
                             size: 16,
-                            color: AppColors.muted,
+                            color: c.textMuted,
                           ),
                           onPressed: () {
                             _searchController.clear();
@@ -272,11 +212,12 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
                           },
                         )
                       : null,
+                  filled: false,
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
                   focusedBorder: InputBorder.none,
                   contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 14,
+                    horizontal: 12,
                     vertical: 12,
                   ),
                 ),
@@ -286,33 +227,24 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
 
             // Document Feed or Empty State
             if (filteredDocs.isEmpty)
-              _buildEmptyState(context)
+              _buildEmptyState(context, _searchQuery.isNotEmpty)
             else
               ...groupedDocuments.keys.map((monthKey) {
                 final docsInMonth = groupedDocuments[monthKey]!;
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Month Label
+                    // `.month`
                     Padding(
                       padding: const EdgeInsets.only(
-                        top: 14,
+                        top: 16,
                         bottom: 8,
                         left: 4,
                       ),
-                      child: Text(
-                        monthKey.toUpperCase(),
-                        style: const TextStyle(
-                          fontFamily: AppTypography.fontMono,
-                          fontSize: 9,
-                          fontWeight: FontWeight.w500,
-                          letterSpacing: 1.08,
-                          color: AppColors.muted,
-                        ),
-                      ),
+                      child: Eyebrow(monthKey),
                     ),
 
-                    // Document List
+                    // `.mrec` rows
                     ...docsInMonth.asMap().entries.map((entry) {
                       final idx = entry.key;
                       final doc = entry.value;
@@ -380,189 +312,74 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
     }
   }
 
-  Widget _buildEmptyState(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(top: 10),
-      padding: const EdgeInsets.all(28),
-      decoration: BoxDecoration(
-        color: const Color(0x08FFFFFF),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0x1FCADDEF)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: const BoxDecoration(
-              color: Color(0x1F6FB1FF),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.history_edu_outlined,
-              size: 32,
-              color: AppColors.blue,
-            ),
-          ),
-          const SizedBox(height: 12),
-          const Text(
-            'Your Health Timeline is Clean',
-            style: TextStyle(
-              fontFamily: AppTypography.fontSans,
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: AppColors.bright,
-            ),
-          ),
-          const SizedBox(height: 6),
-          const Text(
-            'No records yet. Tap + to scan or upload your first report, or load sample records to test.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontFamily: AppTypography.fontSans,
-              fontSize: 14,
-              height: 1.5,
-              color: AppColors.muted,
-            ),
-          ),
-          const SizedBox(height: 18),
-          ElevatedButton.icon(
-            onPressed: () async {
-              await ref.read(documentListProvider.notifier).seedDemoData();
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Sample lab reports loaded into vault!'),
-                    backgroundColor: AppColors.soft,
-                  ),
-                );
-              }
-            },
-            icon: const Icon(Icons.dataset_outlined, size: 16),
-            label: const Text('Load Sample Lab Reports'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.blue,
-              foregroundColor: AppColors.ink,
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-              textStyle: const TextStyle(
-                fontFamily: AppTypography.fontSans,
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
+  /// `.empty`. [isSearch] = a search is typed and nothing matches it.
+  Widget _buildEmptyState(BuildContext context, bool isSearch) {
+    if (isSearch) {
+      return const Padding(
+        padding: EdgeInsets.only(top: 14),
+        child: EmptyState(
+          title: 'Nothing matches',
+          body: 'Try a test name, lab or medicine.',
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: EmptyState(
+        title: 'Your Health Timeline is Clean',
+        body: 'No records yet. Tap + to scan or upload your first report, '
+            'or load sample records to test.',
+        action: SwButton(
+          'Load Sample Lab Reports',
+          icon: Icons.dataset_outlined,
+          small: true,
+          expand: false,
+          onPressed: () async {
+            await ref.read(documentListProvider.notifier).seedDemoData();
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Sample lab reports loaded into vault!'),
+                ),
+              );
+            }
+          },
+        ),
       ),
     );
   }
 
   Future<void> _confirmDeleteDocument(DocumentEntry doc) async {
-    await showModalBottomSheet<void>(
-      context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        return SafeArea(
-          top: false,
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
-            decoration: const BoxDecoration(
-              color: Color(0xFF10171F),
-              borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-              border: Border(top: BorderSide(color: Color(0x24CADDEF), width: 1)),
+    await showSwSheet<void>(
+      context,
+      (ctx) {
+        return SwSheet(
+          title: 'Delete this document?',
+          subtitle:
+              '“${doc.title}” and its linked clinical facts will be permanently removed from the vault. Citations that point to it will disappear.',
+          children: [
+            const SizedBox(height: 4),
+            SwButton.danger(
+              'Delete document',
+              icon: Icons.delete_outline,
+              onPressed: () async {
+                Navigator.pop(ctx);
+                await ref
+                    .read(documentVaultRepositoryProvider)
+                    .deleteDocument(doc.id);
+                ref.read(documentListProvider.notifier).refresh();
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Document and linked facts deleted.'),
+                    ),
+                  );
+                }
+              },
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: Container(
-                    width: 38,
-                    height: 4,
-                    margin: const EdgeInsets.only(bottom: 14),
-                    decoration: BoxDecoration(
-                      color: const Color(0x33CADDEF),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                  ),
-                ),
-                const Text(
-                  'Delete this document?',
-                  style: TextStyle(
-                    fontFamily: AppTypography.fontSans,
-                    fontSize: 19,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.bright,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  '“${doc.title}” and its linked clinical facts will be permanently removed from the vault. Citations that point to it will disappear.',
-                  style: const TextStyle(
-                    fontFamily: AppTypography.fontSans,
-                    fontSize: 14,
-                    height: 1.5,
-                    color: Color(0xFF8CA0B1),
-                  ),
-                ),
-                const SizedBox(height: 18),
-                ElevatedButton.icon(
-                  onPressed: () async {
-                    Navigator.pop(ctx);
-                    await ref
-                        .read(documentVaultRepositoryProvider)
-                        .deleteDocument(doc.id);
-                    ref.read(documentListProvider.notifier).refresh();
-                    if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Document and linked facts deleted.'),
-                          backgroundColor: AppColors.soft,
-                        ),
-                      );
-                    }
-                  },
-                  icon: const Icon(Icons.delete_outline, size: 16),
-                  label: const Text('Delete Document'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0x33D9773F),
-                    foregroundColor: const Color(0xFFFFB0A0),
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      side: const BorderSide(color: Color(0x4DD9773F)),
-                    ),
-                    textStyle: const TextStyle(
-                      fontFamily: AppTypography.fontSans,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  style: TextButton.styleFrom(
-                    foregroundColor: AppColors.softText,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                  ),
-                  child: const Text(
-                    'Cancel',
-                    style: TextStyle(
-                      fontFamily: AppTypography.fontSans,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
+            const SizedBox(height: 8),
+            SwButton.ghost('Cancel', onPressed: () => Navigator.pop(ctx)),
+          ],
         );
       },
     );
@@ -602,7 +419,6 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
                   ? 'Extracted $factCount lab facts from "${doc.title}"!'
                   : 'No numeric lab facts identified in "${doc.title}".',
             ),
-            backgroundColor: factCount > 0 ? AppColors.soft : AppColors.review,
           ),
         );
       }
@@ -611,7 +427,6 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Extraction failed: $e'),
-            backgroundColor: AppColors.high,
           ),
         );
       }

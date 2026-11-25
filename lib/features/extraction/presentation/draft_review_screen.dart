@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
-import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_typography.dart';
+import '../../../app/theme/swaiva_colors.dart';
+import '../../../shared/widgets/sw_components.dart';
 import '../domain/draft_result.dart';
+import 'review_screen.dart';
 
 /// Result of the review: rows to save and the report date, or null if the
 /// user cancelled (nothing is saved).
@@ -14,7 +16,8 @@ class DraftReviewResult {
 }
 
 /// Review screen for rows that are not saved yet: Gemini suggestions
-/// (read_report on) or manual entry (read_report off).
+/// (read_report on) or manual entry (read_report off). Laid out like the
+/// design's `openReview`: screen bar, one card per row, save in the dock.
 class DraftReviewScreen extends StatefulWidget {
   final List<DraftResult> initialRows;
   final DateTime initialReportDate;
@@ -43,103 +46,141 @@ class _DraftReviewScreenState extends State<DraftReviewScreen> {
 
   int get _completeCount => _rows.where((r) => r.isComplete).length;
 
+  Future<void> _pickDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _date,
+      firstDate: DateTime(1990),
+      lastDate: DateTime.now(),
+    );
+    if (picked != null) setState(() => _date = picked);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final c = context.sw;
     return Scaffold(
-      backgroundColor: AppColors.ink,
-      appBar: AppBar(
-        backgroundColor: AppColors.ink,
-        foregroundColor: AppColors.bright,
-        title: const Text('Check results'),
-        leading: IconButton(
-          key: const ValueKey('draft-cancel'),
-          icon: const Icon(Icons.close),
-          tooltip: 'Cancel without saving',
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
-        children: [
-          Text(widget.reportTitle, style: AppTypography.eyebrow),
-          const SizedBox(height: 8),
-          Container(
-            key: const ValueKey('draft-banner'),
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: AppColors.primaryContainer,
-              borderRadius: BorderRadius.circular(12),
+      backgroundColor: c.ground,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ScreenBar(
+              key: const ValueKey('draft-cancel'),
+              title: 'Check results',
+              subtitle: widget.reportTitle,
+              close: true,
+              onBack: () => Navigator.of(context).pop(),
             ),
-            child: Text(
-              widget.banner,
-              style: const TextStyle(
-                fontFamily: AppTypography.fontSans,
-                fontSize: 13,
-                color: AppColors.bright,
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                children: [
+                  Text(
+                    widget.banner,
+                    key: const ValueKey('draft-banner'),
+                    style: TextStyle(
+                      fontFamily: AppTypography.fontSans,
+                      fontSize: 13,
+                      height: 1.5,
+                      color: c.textSoft,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  SwTile(
+                    onTap: _pickDate,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    child: Row(
+                      children: [
+                        const IconChip(Icons.event_outlined),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Report date',
+                                style: AppTypography.cardSub.copyWith(
+                                  color: c.textMuted,
+                                ),
+                              ),
+                              Text(
+                                DateFormat('d MMM yyyy').format(_date),
+                                style: AppTypography.cardTitle.copyWith(
+                                  fontSize: 15,
+                                  color: c.text,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: _pickDate,
+                          style: TextButton.styleFrom(
+                            foregroundColor: c.link,
+                            minimumSize: const Size(44, 44),
+                          ),
+                          child: const Text('Change'),
+                        ),
+                      ],
+                    ),
+                  ),
+                  for (var i = 0; i < _rows.length; i++)
+                    _RowEditor(
+                      key: ObjectKey(_rows[i]),
+                      index: i,
+                      row: _rows[i],
+                      onChanged: () => setState(() {}),
+                      onRemove: () => setState(() => _rows.removeAt(i)),
+                    ),
+                  const SizedBox(height: 10),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: SwButton.ghost(
+                      'Add a result',
+                      key: const ValueKey('draft-add-row'),
+                      icon: Icons.add_rounded,
+                      small: true,
+                      expand: false,
+                      onPressed: () => setState(() => _rows.add(DraftResult())),
+                    ),
+                  ),
+                ],
               ),
             ),
-          ),
-          const SizedBox(height: 12),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.event, color: AppColors.blue),
-            title: const Text('Report date',
-                style: TextStyle(color: AppColors.softText, fontSize: 12)),
-            subtitle: Text(
-              DateFormat('d MMM yyyy').format(_date),
-              style: const TextStyle(color: AppColors.bright, fontSize: 15),
-            ),
-            trailing: TextButton(
-              onPressed: () async {
-                final picked = await showDatePicker(
-                  context: context,
-                  initialDate: _date,
-                  firstDate: DateTime(1990),
-                  lastDate: DateTime.now(),
-                );
-                if (picked != null) setState(() => _date = picked);
-              },
-              child: const Text('Change'),
-            ),
-          ),
-          for (var i = 0; i < _rows.length; i++)
-            _RowEditor(
-              key: ObjectKey(_rows[i]),
-              index: i,
-              row: _rows[i],
-              onChanged: () => setState(() {}),
-              onRemove: () => setState(() => _rows.removeAt(i)),
-            ),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            key: const ValueKey('draft-add-row'),
-            onPressed: () => setState(() => _rows.add(DraftResult())),
-            icon: const Icon(Icons.add),
-            label: const Text('Add a result'),
-          ),
-        ],
+          ],
+        ),
       ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: FilledButton(
+      bottomNavigationBar: SwDock(
+        children: [
+          SwButton(
+            _completeCount == 0
+                ? 'Add a test and value to save'
+                : 'Save $_completeCount '
+                      '${_completeCount == 1 ? 'result' : 'results'}',
             key: const ValueKey('draft-save'),
+            icon: _completeCount == 0 ? null : Icons.check_rounded,
             onPressed: _completeCount == 0
                 ? null
-                : () => Navigator.of(context).pop(DraftReviewResult(
+                : () => Navigator.of(context).pop(
+                    DraftReviewResult(
                       _rows.where((r) => r.isComplete).toList(),
                       _date,
-                    )),
-            child: Text(_completeCount == 0
-                ? 'Add a test and value to save'
-                : 'Save $_completeCount ${_completeCount == 1 ? 'result' : 'results'}'),
+                    ),
+                  ),
           ),
-        ),
+        ],
       ),
     );
   }
 }
 
+/// `.rrow`: one result row: eyebrow + remove, test name, then range,
+/// value and unit side by side.
 class _RowEditor extends StatelessWidget {
   final int index;
   final DraftResult row;
@@ -156,82 +197,78 @@ class _RowEditor extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    InputDecoration deco(String label) => InputDecoration(
-      labelText: label,
-      isDense: true,
-      labelStyle: const TextStyle(color: AppColors.softText),
-    );
-    const style = TextStyle(color: AppColors.bright, fontSize: 14);
-
-    return Card(
-      color: AppColors.soft,
-      margin: const EdgeInsets.only(bottom: 10),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 4, 4, 12),
-        child: Column(
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    key: ValueKey('draft-test-$index'),
-                    initialValue: row.testName,
-                    style: style,
-                    decoration: deco('Test'),
-                    onChanged: (v) {
-                      row.testName = v;
-                      onChanged();
-                    },
-                  ),
+    final c = context.sw;
+    return Container(
+      margin: const EdgeInsets.only(top: 9),
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+      decoration: BoxDecoration(
+        color: c.isLight ? c.surface : c.tile,
+        borderRadius: BorderRadius.circular(c.isLight ? 22 : 16),
+        border: c.cardBorder,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Eyebrow('Row ${index + 1}')),
+              IconButton(
+                key: ValueKey('draft-remove-$index'),
+                tooltip: 'Remove this result',
+                icon: Icon(Icons.delete_outline, color: c.textMuted, size: 20),
+                onPressed: onRemove,
+              ),
+            ],
+          ),
+          ReviewField(
+            label: 'TEST NAME',
+            fieldKey: ValueKey('draft-test-$index'),
+            initialValue: row.testName,
+            onChanged: (v) {
+              row.testName = v;
+              onChanged();
+            },
+          ),
+          const SizedBox(height: 8),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                flex: 16,
+                child: ReviewField(
+                  label: 'RANGE ON REPORT',
+                  fieldKey: ValueKey('draft-range-$index'),
+                  initialValue: row.refText,
+                  onChanged: (v) => row.refText = v,
                 ),
-                IconButton(
-                  key: ValueKey('draft-remove-$index'),
-                  tooltip: 'Remove this result',
-                  icon: const Icon(Icons.delete_outline, color: AppColors.muted),
-                  onPressed: onRemove,
+              ),
+              const SizedBox(width: 7),
+              Expanded(
+                flex: 9,
+                child: ReviewField(
+                  label: 'VALUE',
+                  fieldKey: ValueKey('draft-value-$index'),
+                  initialValue: row.valueText,
+                  isNumeric: true,
+                  onChanged: (v) {
+                    row.valueText = v;
+                    onChanged();
+                  },
                 ),
-              ],
-            ),
-            Row(
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    key: ValueKey('draft-value-$index'),
-                    initialValue: row.valueText,
-                    style: style,
-                    decoration: deco('Value'),
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    onChanged: (v) {
-                      row.valueText = v;
-                      onChanged();
-                    },
-                  ),
+              ),
+              const SizedBox(width: 7),
+              Expanded(
+                flex: 9,
+                child: ReviewField(
+                  label: 'UNIT',
+                  fieldKey: ValueKey('draft-unit-$index'),
+                  initialValue: row.unit,
+                  onChanged: (v) => row.unit = v,
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: TextFormField(
-                    key: ValueKey('draft-unit-$index'),
-                    initialValue: row.unit,
-                    style: style,
-                    decoration: deco('Unit'),
-                    onChanged: (v) => row.unit = v,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: TextFormField(
-                    key: ValueKey('draft-range-$index'),
-                    initialValue: row.refText,
-                    style: style,
-                    decoration: deco('Range'),
-                    onChanged: (v) => row.refText = v,
-                  ),
-                ),
-                const SizedBox(width: 8),
-              ],
-            ),
-          ],
-        ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

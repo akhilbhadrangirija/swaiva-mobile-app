@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 
-import '../../app/theme/app_colors.dart';
+import '../../app/theme/swaiva_colors.dart';
 
 /// Lightweight sparkline chart reproducing the exact SVG smooth curve math from the HTML reference.
 class SparklineChart extends StatelessWidget {
   final List<double> values;
   final double width;
   final double height;
-  final Color lineColor;
-  final Color dotColor;
+  final Color? lineColor;
+  final Color? dotColor;
   final bool showDots;
   final bool showGradientFill;
 
@@ -17,8 +17,8 @@ class SparklineChart extends StatelessWidget {
     required this.values,
     this.width = 118,
     this.height = 44,
-    this.lineColor = const Color(0xFF3479B9),
-    this.dotColor = AppColors.paper,
+    this.lineColor,
+    this.dotColor,
     this.showDots = true,
     this.showGradientFill = false,
   });
@@ -34,8 +34,9 @@ class SparklineChart extends StatelessWidget {
       child: CustomPaint(
         painter: _SparklinePainter(
           values: values,
-          lineColor: lineColor,
-          dotColor: dotColor,
+          lineColor: lineColor ?? context.sw.chartLine,
+          dotColor: dotColor ?? context.sw.paper,
+          fillColor: context.sw.chartFill,
           showDots: showDots,
           showGradientFill: showGradientFill,
         ),
@@ -48,6 +49,7 @@ class _SparklinePainter extends CustomPainter {
   final List<double> values;
   final Color lineColor;
   final Color dotColor;
+  final Color fillColor;
   final bool showDots;
   final bool showGradientFill;
 
@@ -55,6 +57,7 @@ class _SparklinePainter extends CustomPainter {
     required this.values,
     required this.lineColor,
     required this.dotColor,
+    required this.fillColor,
     required this.showDots,
     required this.showGradientFill,
   });
@@ -127,8 +130,8 @@ class _SparklinePainter extends CustomPainter {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            const Color(0xFF6FB1FF).withAlpha(77),
-            const Color(0xFF6FB1FF).withAlpha(0),
+            fillColor,
+            fillColor.withAlpha(0),
           ],
         ).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
       canvas.drawPath(fillPath, fillPaint);

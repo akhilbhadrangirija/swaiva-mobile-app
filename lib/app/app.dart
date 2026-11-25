@@ -9,6 +9,7 @@ import '../features/privacy_firewall/presentation/widgets/app_lock_guard.dart';
 import 'config/app_constants.dart';
 import 'router/app_router.dart';
 import 'theme/app_theme.dart';
+import 'theme/appearance.dart';
 
 /// Root application widget for Swaiva
 class SwaivaApp extends ConsumerStatefulWidget {
@@ -57,7 +58,7 @@ class _SwaivaAppState extends ConsumerState<SwaivaApp>
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
-      themeMode: ThemeMode.system,
+      themeMode: ref.watch(appearanceProvider).mode,
       routerConfig: _router,
       builder: (context, child) {
         return AppLockGuard(child: child ?? const SizedBox.shrink());

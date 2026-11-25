@@ -1,44 +1,45 @@
 import 'package:flutter/material.dart';
 
-import '../../app/theme/app_colors.dart';
+import '../../app/theme/swaiva_colors.dart';
 
-/// Clean, high-contrast light card container matching `.paper` in the HTML reference.
-/// Used for clinical metrics, sparklines, insights, and structured source facts.
+/// `.paper`: the light card used for the health story, trends and the
+/// timeline preview. 18 padding, radius 26 (28 on light). Text inside uses
+/// `c.paperStrong` / `c.paperBody` / `c.paperMuted`.
 class PaperCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry? padding;
   final EdgeInsetsGeometry? margin;
-  final double borderRadius;
+  final double? borderRadius;
   final VoidCallback? onTap;
 
   const PaperCard({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(19),
+    this.padding = const EdgeInsets.all(18),
     this.margin = const EdgeInsets.only(top: 10),
-    this.borderRadius = 28,
+    this.borderRadius,
     this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final cardWidget = Container(
-      margin: margin,
+    final c = context.sw;
+    final radius = BorderRadius.circular(borderRadius ?? c.radiusCard);
+    Widget card = Container(
       padding: padding,
-      decoration: BoxDecoration(
-        color: AppColors.paper,
-        borderRadius: BorderRadius.circular(borderRadius),
+      decoration: BoxDecoration(color: c.paper, borderRadius: radius),
+      child: DefaultTextStyle.merge(
+        style: TextStyle(color: c.paperStrong),
+        child: child,
       ),
-      child: child,
     );
-
     if (onTap != null) {
-      return GestureDetector(
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: cardWidget,
+      card = Material(
+        color: Colors.transparent,
+        borderRadius: radius,
+        child: InkWell(borderRadius: radius, onTap: onTap, child: card),
       );
     }
-    return cardWidget;
+    return Padding(padding: margin ?? EdgeInsets.zero, child: card);
   }
 }

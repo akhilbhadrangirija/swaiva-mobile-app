@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_typography.dart';
+import '../../../app/theme/swaiva_colors.dart';
 import '../../../core/database/models/cloud_consent_entry.dart';
 import '../../../core/security/pii_scrubber.dart';
+import '../../../shared/widgets/sw_components.dart';
 import '../../../shared/widgets/swaiva_badge.dart';
 import '../../vault/presentation/vault_providers.dart';
 import '../../profiles/presentation/active_profile_provider.dart';
@@ -44,208 +45,173 @@ class AuditHistoryScreen extends ConsumerWidget {
     final logs = db.getAllConsentLogs(profileId: profileId);
     final dateFormat = DateFormat('dd/MM/yyyy, hh:mm a');
 
+    final c = context.sw;
+
     return Scaffold(
-      backgroundColor: AppColors.ink,
-      appBar: AppBar(
-        title: const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      backgroundColor: c.ground,
+      body: SafeArea(
+        child: Column(
           children: [
-            Text(
-              'Privacy & audit history',
-              style: TextStyle(
-                fontFamily: AppTypography.fontSans,
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: AppColors.bright,
-              ),
+            const ScreenBar(
+              title: 'Privacy & audit history',
+              subtitle: 'Every Privacy Firewall decision, kept on this phone',
             ),
-            SizedBox(height: 2),
-            Text(
-              'Every Privacy Firewall decision, kept on this phone',
-              style: TextStyle(
-                fontFamily: AppTypography.fontSans,
-                fontSize: 12,
-                color: AppColors.muted,
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 30),
+                children: [
+                  const PathBanner(
+                    tone: PathTone.local,
+                    icon: Icons.shield_outlined,
+                    text:
+                        'Cloud AI only runs when you tap “Approve & Send Once”. '
+                        'Both approvals and cancellations are recorded here, '
+                        'on your phone.',
+                  ),
+                  const SizedBox(height: 14),
+                  if (logs.isEmpty)
+                    const EmptyState(
+                      title: 'No disclosures yet',
+                      body:
+                          'Everything so far has been processed on this '
+                          'phone.',
+                    )
+                  else
+                    for (final log in logs)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: _AuditCard(
+                          intent: _cleanIntent(log.queryIntent),
+                          approved:
+                              log.userDecision == UserDecision.approvedOnce,
+                          decision: log.userDecision.value,
+                          meta:
+                              '${dateFormat.format(DateTime.fromMillisecondsSinceEpoch(log.timestamp))}'
+                              ' · ${_cleanDestination(log.destinationProvider)}',
+                          hash: log.payloadSha256.length > 16
+                              ? '${log.payloadSha256.substring(0, 16)}…'
+                              : log.payloadSha256,
+                          readable: PiiScrubber.formatPayloadAsUserReadableText(
+                            log.disclosedFieldsJson,
+                            defaultIntent: log.queryIntent,
+                          ),
+                        ),
+                      ),
+                ],
               ),
             ),
           ],
         ),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 30),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Shield Banner
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-              decoration: BoxDecoration(
-                color: const Color(0x1F3D9A7A), // rgba(61, 154, 122, 0.12)
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: const Row(
-                children: [
-                  Icon(
-                    Icons.shield_outlined,
-                    size: 16,
-                    color: Color(0xFF8FE0BD),
-                  ),
-                  SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      'Cloud AI only runs when you tap “Approve & Send Once”. Both approvals and cancellations are recorded here, on your phone.',
-                      style: TextStyle(
-                        fontFamily: AppTypography.fontSans,
-                        fontSize: 12,
-                        height: 1.45,
-                        color: Color(0xFF8FE0BD),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 14),
+    );
+  }
+}
 
-            if (logs.isEmpty)
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(30),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: const Color(0x24CADDEF)),
-                ),
-                child: const Center(
-                  child: Text(
-                    'No disclosures yet. Everything so far has been processed on this phone.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: AppTypography.fontSans,
-                      fontSize: 14,
-                      color: AppColors.muted,
-                      height: 1.5,
-                    ),
-                  ),
-                ),
-              )
-            else
-              ...logs.map((log) {
-                final isApproved =
-                    log.userDecision == UserDecision.approvedOnce;
-                final dateStr = dateFormat.format(
-                  DateTime.fromMillisecondsSinceEpoch(log.timestamp),
-                );
+/// One decision: purpose, badge, time and destination, audit hash, and
+/// the readable payload behind a disclosure.
+class _AuditCard extends StatelessWidget {
+  final String intent;
+  final bool approved;
+  final String decision;
+  final String meta;
+  final String hash;
+  final String readable;
+  const _AuditCard({
+    required this.intent,
+    required this.approved,
+    required this.decision,
+    required this.meta,
+    required this.hash,
+    required this.readable,
+  });
 
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 10),
-                  padding: const EdgeInsets.all(13),
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sw;
+    final mono = TextStyle(
+      fontFamily: AppTypography.fontMono,
+      fontSize: 11,
+      height: 1.5,
+      color: c.textMuted,
+    );
+    return SwTile(
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              IconChip(
+                approved ? Icons.cloud_upload_outlined : Icons.block_outlined,
+                tone: approved ? IconChipTone.violet : IconChipTone.blue,
+                size: 32,
+                iconSize: 16,
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      intent,
+                      style: AppTypography.cardTitle.copyWith(color: c.text),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(meta, style: mono),
+                    Text('Audit Hash: $hash', style: mono),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              SwaivaBadge(
+                text: decision,
+                type: approved ? BadgeType.blue : BadgeType.neutral,
+              ),
+            ],
+          ),
+          Theme(
+            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+            child: ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              childrenPadding: const EdgeInsets.only(bottom: 10),
+              iconColor: c.textSoft,
+              collapsedIconColor: c.textMuted,
+              title: Text(
+                approved
+                    ? 'View what was sent'
+                    : 'View what would have been sent',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: c.link,
+                ),
+              ),
+              children: [
+                Container(
+                  width: double.infinity,
+                  constraints: const BoxConstraints(maxHeight: 200),
+                  padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: AppColors.surfaceGlass,
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: const Color(0x1ACADDEF)),
+                    color: c.surfaceSub,
+                    borderRadius: BorderRadius.circular(14),
+                    border: c.isLight ? null : Border.all(color: c.line),
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Top Row: Intent + Status Badge
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            _cleanIntent(log.queryIntent),
-                            style: const TextStyle(
-                              fontFamily: AppTypography.fontSans,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.bright,
-                            ),
-                          ),
-                          SwaivaBadge(
-                            text: log.userDecision.value,
-                            type: isApproved
-                                ? BadgeType.blue
-                                : BadgeType.neutral,
-                          ),
-                        ],
+                  child: SingleChildScrollView(
+                    child: Text(
+                      readable,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        height: 1.5,
+                        color: c.text,
                       ),
-                      const SizedBox(height: 4),
-
-                      // Timestamp & Destination
-                      Text(
-                        '$dateStr · ${_cleanDestination(log.destinationProvider)}',
-                        style: const TextStyle(
-                          fontFamily: AppTypography.fontMono,
-                          fontSize: 9,
-                          color: AppColors.muted,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-
-                      // Audit Hash
-                      Text(
-                        'Audit Hash: ${log.payloadSha256.length > 16 ? "${log.payloadSha256.substring(0, 16)}…" : log.payloadSha256}',
-                        style: const TextStyle(
-                          fontFamily: AppTypography.fontMono,
-                          fontSize: 8,
-                          color: AppColors.muted,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-
-                      // Collapsible details (readable text)
-                      Theme(
-                        data: Theme.of(context)
-                            .copyWith(dividerColor: Colors.transparent),
-                        child: ExpansionTile(
-                          tilePadding: EdgeInsets.zero,
-                          childrenPadding: EdgeInsets.zero,
-                          title: Text(
-                            isApproved
-                                ? 'View what was sent'
-                                : 'View what would have been sent',
-                            style: const TextStyle(
-                              fontFamily: AppTypography.fontSans,
-                              fontSize: 12,
-                              color: AppColors.softText,
-                            ),
-                          ),
-                          children: [
-                            Container(
-                              width: double.infinity,
-                              constraints: const BoxConstraints(maxHeight: 200),
-                              margin: const EdgeInsets.only(top: 6),
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF070A0E),
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(
-                                  color: const Color(0x2E6FB1FF),
-                                ),
-                              ),
-                              child: SingleChildScrollView(
-                                child: Text(
-                                  PiiScrubber.formatPayloadAsUserReadableText(
-                                    log.disclosedFieldsJson,
-                                    defaultIntent: log.queryIntent,
-                                  ),
-                                  style: const TextStyle(
-                                    fontFamily: AppTypography.fontSans,
-                                    fontSize: 12,
-                                    height: 1.5,
-                                    color: Color(0xFFD6E4F0),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
-                );
-              }),
-          ],
-        ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

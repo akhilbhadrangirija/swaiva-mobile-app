@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_typography.dart';
+import '../../../app/theme/swaiva_colors.dart';
 import '../../../core/database/models/consent_record.dart';
+import '../../../shared/widgets/sw_components.dart';
+import '../data/consent_repository.dart';
 import '../domain/purpose_copy.dart';
 import 'consent_providers.dart';
 
@@ -25,15 +27,11 @@ class ConsentNoticeSheet extends ConsumerWidget {
     required int profileId,
     required ConsentPurpose purpose,
   }) async {
-    final agreed = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      isDismissible: false,
-      backgroundColor: AppColors.deep,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (_) =>
+    final agreed = await showSwSheet<bool>(
+      context,
+      useRootNavigator: true,
+      dismissible: false,
+      (_) =>
           ConsentNoticeSheet(profileId: profileId, purpose: purpose),
     );
     return agreed ?? false;
@@ -41,73 +39,129 @@ class ConsentNoticeSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.sw;
     final copy = PurposeCopy.of(purpose);
+    final bodyStyle = TextStyle(fontSize: 13, height: 1.45, color: c.text);
 
-    Widget heading(String t) => Padding(
-      padding: const EdgeInsets.only(top: 14, bottom: 4),
-      child: Text(t.toUpperCase(), style: AppTypography.eyebrow),
-    );
-    Widget body(String t) => Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: Text(
-        t,
-        style: const TextStyle(
-          fontFamily: AppTypography.fontSans,
-          fontSize: 14,
-          height: 1.4,
-          color: AppColors.bright,
+    return SwSheet(
+      children: [
+        const Eyebrow('Before anything leaves this phone'),
+        Padding(
+          padding: const EdgeInsets.only(top: 10, bottom: 8),
+          child: Text(
+            copy.title,
+            style: AppTypography.sheetTitle.copyWith(color: c.title),
+          ),
         ),
-      ),
+        _Kv(label: 'Purpose', child: Text(copy.whatFor, style: bodyStyle)),
+        _Kv(
+          label: 'Sent',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final d in copy.dataSent)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 2),
+                  child: Text('• $d', style: bodyStyle),
+                ),
+            ],
+          ),
+        ),
+        _Kv(
+          label: 'Never sent',
+          child: Text(
+            copy.notSent.join(', '),
+            style: bodyStyle.copyWith(color: c.dangerFg),
+          ),
+        ),
+        _Kv(label: 'Sent to', child: Text(copy.receiver, style: bodyStyle)),
+        if (purpose.isGemini)
+          _Kv(
+            label: 'Kept here',
+            child: Text(
+              'Every call is written to the send log on this phone: what '
+              'for, how many facts, how many characters.',
+              style: bodyStyle,
+            ),
+          ),
+        _Kv(
+          label: 'Turn off',
+          last: true,
+          child: Text(copy.turnOff, style: bodyStyle),
+        ),
+        const SizedBox(height: 12),
+        SwButton(
+          'I agree',
+          key: const ValueKey('consent-agree'),
+          onPressed: () {
+            ref.read(consentRepositoryProvider).grant(profileId, purpose);
+            Navigator.of(context).pop(true);
+          },
+        ),
+        const SizedBox(height: 8),
+        SwButton.ghost(
+          'Not now, keep it on this phone',
+          key: const ValueKey('consent-decline'),
+          onPressed: () {
+            ref.read(consentRepositoryProvider).revoke(profileId, purpose);
+            Navigator.of(context).pop(false);
+          },
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: Text(
+            'NOTICE ${ConsentRepository.noticeVersion} · '
+            '${purpose.value.toUpperCase()}',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontFamily: AppTypography.fontMono,
+              fontSize: 11,
+              color: c.textMuted,
+            ),
+          ),
+        ),
+      ],
     );
+  }
+}
 
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              copy.title,
-              style: const TextStyle(
-                fontFamily: AppTypography.fontSans,
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-                color: AppColors.bright,
+/// `.kv`: a 96px mono label column and the value, hairline below.
+class _Kv extends StatelessWidget {
+  final String label;
+  final Widget child;
+  final bool last;
+  const _Kv({required this.label, required this.child, this.last = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sw;
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 11),
+      decoration: BoxDecoration(
+        border: last ? null : Border(bottom: BorderSide(color: c.lineSoft)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 96,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 2, right: 10),
+              child: Text(
+                label.toUpperCase(),
+                style: TextStyle(
+                  fontFamily: AppTypography.fontMono,
+                  fontSize: 11,
+                  height: 1.6,
+                  fontWeight: FontWeight.w500,
+                  letterSpacing: 0.76,
+                  color: c.textMuted,
+                ),
               ),
             ),
-            heading('Why'),
-            body(copy.whatFor),
-            heading('What is sent'),
-            for (final d in copy.dataSent) body('• $d'),
-            heading('Never sent'),
-            body(copy.notSent.join(', ')),
-            heading('Who receives it'),
-            body(copy.receiver),
-            heading('How to turn it off'),
-            body(copy.turnOff),
-            const SizedBox(height: 18),
-            FilledButton(
-              key: const ValueKey('consent-agree'),
-              onPressed: () {
-                ref
-                    .read(consentRepositoryProvider)
-                    .grant(profileId, purpose);
-                Navigator.of(context).pop(true);
-              },
-              child: const Text('I agree'),
-            ),
-            const SizedBox(height: 6),
-            TextButton(
-              key: const ValueKey('consent-decline'),
-              onPressed: () {
-                ref.read(consentRepositoryProvider).revoke(profileId, purpose);
-                Navigator.of(context).pop(false);
-              },
-              child: const Text('Not now'),
-            ),
-          ],
-        ),
+          ),
+          Expanded(child: child),
+        ],
       ),
     );
   }

@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_typography.dart';
+import '../../../app/theme/swaiva_colors.dart';
 import '../../../core/security/app_lock_provider.dart';
+import '../../../shared/widgets/sw_components.dart';
 import '../../../shared/widgets/swaiva_logo.dart';
 
 /// Full-screen biometric vault lock guard matching the Swaiva design specifications.
@@ -72,168 +73,151 @@ class _LockScreenState extends ConsumerState<LockScreen>
       }
     }
 
+    final c = context.sw;
     return Material(
-      color: Colors.transparent,
+      color: c.ground,
       child: Container(
         width: double.infinity,
         height: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 30),
-        decoration: const BoxDecoration(
-          color: AppColors.ink,
+        decoration: BoxDecoration(
           gradient: RadialGradient(
-            center: Alignment(0.0, -0.24), // Circle at 50% 38%
-            radius: 0.65,
-            colors: [
-              Color(0x403479B9), // rgba(52, 121, 185, 0.25)
-              AppColors.ink,
-            ],
-            stops: [0.0, 0.7],
+            center: const Alignment(0.0, -0.24),
+            radius: 0.7,
+            colors: [c.heroGlow, c.heroGlow.withValues(alpha: 0)],
           ),
         ),
         child: SafeArea(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Spacer(flex: 2),
-
-              // Vector Swaiva atomic/orbital logo
-              const SwaivaLogo(size: 46, color: AppColors.blue),
-              const SizedBox(height: 18),
-
-              // Title: "Swaiva is locked."
-              RichText(
-                textAlign: TextAlign.center,
-                text: const TextSpan(
-                  style: TextStyle(
-                    fontFamily: AppTypography.fontSans,
-                    fontSize: 28,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.bright,
-                    letterSpacing: -1.2,
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 380),
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(22, 28, 22, 24),
+                  decoration: BoxDecoration(
+                    color: c.surface,
+                    borderRadius: BorderRadius.circular(c.radiusHero),
+                    border: c.isLight ? null : Border.all(color: c.heroBorder),
                   ),
-                  children: [
-                    TextSpan(text: 'Swaiva is '),
-                    TextSpan(
-                      text: 'locked.',
-                      style: TextStyle(
-                        fontStyle: FontStyle.italic,
-                        fontWeight: FontWeight.w400,
-                        color: Color(0xFF89C6FF),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 10),
-
-              // Description
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 260),
-                child: const Text(
-                  'Your vault is encrypted on this phone. Unlock with your fingerprint or device PIN.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontFamily: AppTypography.fontSans,
-                    fontSize: 14,
-                    height: 1.5,
-                    color: Color(0xFF8CA0B1),
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 28),
-
-              // Biometric Fingerprint Action Button & Label
-              Semantics(
-                button: true,
-                label: 'Unlock with fingerprint or PIN',
-                child: InkWell(
-                  onTap: lockState.isAuthenticating ? null : _triggerUnlock,
-                  borderRadius: BorderRadius.circular(24),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 24,
-                      vertical: 8,
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        ScaleTransition(
-                          scale: lockState.isAuthenticating
-                              ? _scaleAnimation
-                              : const AlwaysStoppedAnimation(1.0),
-                          child: Container(
-                            width: 74,
-                            height: 74,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: const Color(
-                                0x146FB1FF,
-                              ), // rgba(111, 177, 255, 0.08)
-                              border: Border.all(
-                                color: const Color(
-                                  0x4D6FB1FF,
-                                ), // rgba(111, 177, 255, 0.3)
-                                width: 1.2,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SwaivaLogo(size: 46, color: c.title),
+                      const SizedBox(height: 18),
+                      const Eyebrow('Private health memory'),
+                      const SizedBox(height: 10),
+                      RichText(
+                        textAlign: TextAlign.center,
+                        text: TextSpan(
+                          style: AppTypography.h1.copyWith(color: c.title),
+                          children: [
+                            const TextSpan(text: 'Swaiva is '),
+                            TextSpan(
+                              text: 'locked.',
+                              style: TextStyle(
+                                fontStyle: FontStyle.italic,
+                                fontWeight: FontWeight.w400,
+                                color: c.heroEm,
                               ),
-                              boxShadow: const [
-                                BoxShadow(
-                                  color: Color(
-                                    0x336FB1FF,
-                                  ), // rgba(111, 177, 255, 0.2)
-                                  blurRadius: 36,
-                                  spreadRadius: 2,
-                                ),
-                              ],
                             ),
-                            child: Center(
-                              child: lockState.isAuthenticating
-                                  ? const SizedBox(
-                                      width: 28,
-                                      height: 28,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: AppColors.blue,
-                                      ),
-                                    )
-                                  : const Icon(
-                                      Icons.fingerprint,
-                                      size: 34,
-                                      color: AppColors.blue,
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 280),
+                        child: Text(
+                          'Your vault is encrypted on this phone. Unlock with your fingerprint or device PIN.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            height: 1.55,
+                            color: c.textSoft,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      Semantics(
+                        button: true,
+                        label: 'Unlock with fingerprint or PIN',
+                        child: InkWell(
+                          onTap: lockState.isAuthenticating
+                              ? null
+                              : _triggerUnlock,
+                          borderRadius: BorderRadius.circular(24),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 24,
+                              vertical: 8,
+                            ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                ScaleTransition(
+                                  scale: lockState.isAuthenticating
+                                      ? _scaleAnimation
+                                      : const AlwaysStoppedAnimation(1.0),
+                                  child: Container(
+                                    width: 74,
+                                    height: 74,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: c.isLight
+                                          ? c.highlight
+                                          : c.highlightSoft,
+                                      border: c.isLight
+                                          ? null
+                                          : Border.all(
+                                              color: c.heroBorder,
+                                              width: 1.2,
+                                            ),
                                     ),
+                                    child: Center(
+                                      child: lockState.isAuthenticating
+                                          ? SizedBox(
+                                              width: 28,
+                                              height: 28,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                                color: c.isLight
+                                                    ? c.onHighlight
+                                                    : c.primary,
+                                              ),
+                                            )
+                                          : Icon(
+                                              Icons.fingerprint,
+                                              size: 34,
+                                              color: c.isLight
+                                                  ? c.onHighlight
+                                                  : c.primary,
+                                            ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                const Eyebrow('Touch to unlock'),
+                              ],
                             ),
                           ),
                         ),
-                        const SizedBox(height: 12),
-                        const Text(
-                          'TOUCH TO UNLOCK',
-                          style: AppTypography.eyebrow,
+                      ),
+                      if (lockState.errorMessage != null) ...[
+                        const SizedBox(height: 14),
+                        Text(
+                          lockState.errorMessage!,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            height: 1.45,
+                            color: c.dangerFg,
+                          ),
                         ),
                       ],
-                    ),
+                    ],
                   ),
                 ),
               ),
-
-              // Optional error feedback
-              if (lockState.errorMessage != null) ...[
-                const SizedBox(height: 16),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: Text(
-                    lockState.errorMessage!,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontFamily: AppTypography.fontSans,
-                      fontSize: 12,
-                      color: Color(0xFFFFB0A0),
-                    ),
-                  ),
-                ),
-              ],
-
-              const Spacer(flex: 3),
-            ],
+            ),
           ),
         ),
       ),

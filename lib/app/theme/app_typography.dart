@@ -1,199 +1,159 @@
 import 'package:flutter/material.dart';
 
-import 'app_colors.dart';
+import 'swaiva_colors.dart';
 
-/// Typography hierarchy matching the Swaiva HTML design specifications.
-/// Uses Manrope metrics for UI & headings, and DM Mono for numbers, codes, and eyebrows.
+/// Type scale from the design: Manrope for UI and headings, DM Mono for
+/// numbers, codes and eyebrows. Styles here carry no colour; take colours
+/// from `context.sw` (D-038) so both themes work.
 class AppTypography {
   AppTypography._();
 
   static const String fontSans = 'Manrope';
   static const String fontMono = 'DM Mono';
 
-  // Eyebrow / Monospace labels (HTML: .eyebrow { font: 500 9px/1 "DM Mono"; letter-spacing: 0.12em; })
+  /// `.eyebrow`: 500 11px DM Mono, 0.12em, uppercase (11 is the floor). Use with
+  /// `.copyWith(color: c.textMuted)` (or `c.paperMuted` on paper).
   static const TextStyle eyebrow = TextStyle(
     fontFamily: fontMono,
-    fontSize: 9,
+    fontSize: 11,
     fontWeight: FontWeight.w500,
-    letterSpacing: 1.08,
-    color: AppColors.muted,
+    height: 1.0,
+    letterSpacing: 1.2,
   );
 
-  static const TextStyle eyebrowDark = TextStyle(
-    fontFamily: fontMono,
-    fontSize: 9,
-    fontWeight: FontWeight.w500,
-    letterSpacing: 1.08,
-    color: Color(0xFF60798D),
-  );
-
-  // Large display heading (HTML: h1 { font-size: 35px; line-height: 1.04; letter-spacing: -0.06em; font-weight: 500; })
+  /// `h1`: 32px, 1.05, -0.055em, 500.
   static const TextStyle h1 = TextStyle(
     fontFamily: fontSans,
-    fontSize: 35,
+    fontSize: 32,
     fontWeight: FontWeight.w500,
-    height: 1.04,
-    letterSpacing: -2.1,
-    color: Color(0xFFEEF7FF),
+    height: 1.05,
+    letterSpacing: -1.76,
   );
 
-  // Section heading (HTML: h2 { font-size: 20px; line-height: 1.2; letter-spacing: -0.045em; font-weight: 600; })
+  /// `h2`: 20px, 1.2, -0.045em, 600.
   static const TextStyle h2 = TextStyle(
     fontFamily: fontSans,
     fontSize: 20,
     fontWeight: FontWeight.w600,
     height: 1.2,
     letterSpacing: -0.9,
-    color: AppColors.paperStrong,
   );
 
-  // Metric Display (HTML: strong { font-size: 27px; letter-spacing: -0.05em; })
+  /// Sheet title (`.sheet h3`): 20px, -0.03em, 600.
+  static const TextStyle sheetTitle = TextStyle(
+    fontFamily: fontSans,
+    fontSize: 20,
+    fontWeight: FontWeight.w600,
+    height: 1.25,
+    letterSpacing: -0.6,
+  );
+
+  /// `.metric strong`: 27px, -0.05em, 700.
   static const TextStyle metricLarge = TextStyle(
     fontFamily: fontSans,
     fontSize: 27,
     fontWeight: FontWeight.w700,
     letterSpacing: -1.35,
-    color: AppColors.paperStrong,
   );
 
   static const TextStyle metricUnit = TextStyle(
     fontFamily: fontSans,
-    fontSize: 9,
+    fontSize: 11,
     fontWeight: FontWeight.w500,
-    color: Color(0xFF687D8E),
   );
 
-  // Body Text styles matching Stitch design tokens
-  // body-lg: 16px / 24px line-height (-0.01em tracking)
+  /// Card title (`.qa b`, `.scopy b`, `.opt b`): 14px 600.
+  static const TextStyle cardTitle = TextStyle(
+    fontFamily: fontSans,
+    fontSize: 14,
+    fontWeight: FontWeight.w600,
+    height: 1.3,
+  );
+
+  /// Card subtitle (`.scopy small`): 12px, 1.4.
+  static const TextStyle cardSub = TextStyle(
+    fontFamily: fontSans,
+    fontSize: 12,
+    fontWeight: FontWeight.w400,
+    height: 1.4,
+  );
+
+  /// Badge (`.badge`): 500 11px DM Mono, 0.04em.
+  static const TextStyle badge = TextStyle(
+    fontFamily: fontMono,
+    fontSize: 11,
+    fontWeight: FontWeight.w500,
+    letterSpacing: 0.4,
+  );
+
+  /// Chip (`.chip`): 500 11px DM Mono.
+  static const TextStyle chip = TextStyle(
+    fontFamily: fontMono,
+    fontSize: 11,
+    fontWeight: FontWeight.w500,
+  );
+
   static const TextStyle bodyLarge = TextStyle(
     fontFamily: fontSans,
     fontSize: 16,
     fontWeight: FontWeight.w400,
     height: 1.5,
     letterSpacing: -0.16,
-    color: AppColors.bright,
   );
 
-  // body-md: 14px / 20px line-height (0em tracking)
   static const TextStyle bodyMedium = TextStyle(
     fontFamily: fontSans,
     fontSize: 14,
     fontWeight: FontWeight.w400,
-    height: 1.43,
-    letterSpacing: 0.0,
-    color: AppColors.softText,
+    height: 1.5,
   );
 
-  // body-sm: 12px / 16px line-height (0.01em tracking)
   static const TextStyle bodySmall = TextStyle(
     fontFamily: fontSans,
     fontSize: 12,
     fontWeight: FontWeight.w400,
-    height: 1.33,
-    letterSpacing: 0.12,
-    color: AppColors.muted,
+    height: 1.4,
   );
 
-  // Paper card body text styles matching Stitch design tokens
-  static const TextStyle bodyMediumPaper = TextStyle(
-    fontFamily: fontSans,
-    fontSize: 14,
-    fontWeight: FontWeight.w400,
-    height: 1.43,
-    letterSpacing: 0.0,
-    color: AppColors.paperBody,
-  );
-
-  static const TextStyle bodySmallPaper = TextStyle(
-    fontFamily: fontSans,
-    fontSize: 12,
-    fontWeight: FontWeight.w400,
-    height: 1.33,
-    letterSpacing: 0.12,
-    color: AppColors.paperBody,
-  );
-
-  // Aliases directly matching Stitch token names
-  static const TextStyle bodyLg = bodyLarge;
-  static const TextStyle bodyMd = bodyMedium;
-  static const TextStyle bodySm = bodySmall;
-
-  // Default Dark Text Theme
-  static const TextTheme darkTextTheme = TextTheme(
-    displayLarge: TextStyle(
-      fontFamily: fontSans,
-      fontSize: 35,
-      fontWeight: FontWeight.w500,
-      letterSpacing: -2.1,
-      color: Color(0xFFEEF7FF),
-    ),
+  static TextTheme textTheme(SwaivaColors c) => TextTheme(
+    displayLarge: h1.copyWith(color: c.title),
     displayMedium: TextStyle(
       fontFamily: fontSans,
       fontSize: 28,
       fontWeight: FontWeight.w600,
       letterSpacing: -1.4,
-      color: AppColors.bright,
+      color: c.title,
     ),
-    titleLarge: TextStyle(
-      fontFamily: fontSans,
-      fontSize: 20,
-      fontWeight: FontWeight.w600,
-      letterSpacing: -0.9,
-      color: AppColors.bright,
-    ),
+    titleLarge: h2.copyWith(color: c.title),
     titleMedium: TextStyle(
       fontFamily: fontSans,
       fontSize: 16,
       fontWeight: FontWeight.w600,
-      color: AppColors.bright,
+      color: c.text,
     ),
-    titleSmall: TextStyle(
+    titleSmall: cardTitle.copyWith(color: c.text),
+    bodyLarge: bodyLarge.copyWith(color: c.text),
+    bodyMedium: bodyMedium.copyWith(color: c.textSoft),
+    bodySmall: bodySmall.copyWith(color: c.textMuted),
+    labelLarge: TextStyle(
       fontFamily: fontSans,
       fontSize: 14,
       fontWeight: FontWeight.w600,
-      color: AppColors.muted,
-    ),
-    bodyLarge: TextStyle(
-      fontFamily: fontSans,
-      fontSize: 16,
-      fontWeight: FontWeight.w400,
-      height: 1.5,
-      letterSpacing: -0.16,
-      color: AppColors.bright,
-    ),
-    bodyMedium: TextStyle(
-      fontFamily: fontSans,
-      fontSize: 14,
-      fontWeight: FontWeight.w400,
-      height: 1.43,
-      letterSpacing: 0.0,
-      color: AppColors.softText,
-    ),
-    bodySmall: TextStyle(
-      fontFamily: fontSans,
-      fontSize: 12,
-      fontWeight: FontWeight.w400,
-      height: 1.33,
-      letterSpacing: 0.12,
-      color: AppColors.muted,
+      color: c.text,
     ),
     labelMedium: TextStyle(
       fontFamily: fontSans,
       fontSize: 12,
       fontWeight: FontWeight.w500,
       height: 1.33,
-      letterSpacing: 0.48,
-      color: AppColors.muted,
+      color: c.textMuted,
     ),
     labelSmall: TextStyle(
       fontFamily: fontMono,
-      fontSize: 10,
-      fontWeight: FontWeight.w600,
+      fontSize: 11,
+      fontWeight: FontWeight.w500,
       letterSpacing: 0.8,
-      color: AppColors.muted,
+      color: c.textMuted,
     ),
   );
-
-  // Backward compatibility alias
-  static const TextTheme lightTextTheme = darkTextTheme;
 }
