@@ -19,6 +19,7 @@ import '../../../core/security/app_lock_provider.dart';
 import '../../../shared/widgets/sw_components.dart';
 import '../../../shared/widgets/swaiva_badge.dart';
 import '../../vault/presentation/vault_providers.dart';
+import '../../family/presentation/family_providers.dart';
 import '../../privacy_center/presentation/answer_writer_section.dart';
 import '../../privacy_center/presentation/cloud_privacy_section.dart';
 import '../../profiles/presentation/active_profile_provider.dart';
@@ -441,9 +442,17 @@ class _PrivacyVaultCenterScreenState
             icon: Icons.delete_forever,
             onPressed: () async {
               Navigator.pop(ctx);
+              // Unpair first so the other phone stops sending alerts. Offline
+              // or failed: the wipe still forgets the pair on this phone.
+              try {
+                await ref.read(pairingServiceProvider)?.unpair();
+              } catch (_) {}
               await ref.read(documentVaultRepositoryProvider).wipeVault();
+              if (!mounted) return;
               ref.read(documentListProvider.notifier).refresh();
-              if (mounted) _toast('Vault wiped · All encrypted files deleted.');
+              ref.read(familyPairProvider.notifier).refresh();
+              ref.read(familyInboxProvider.notifier).refresh();
+              _toast('Vault wiped · All encrypted files deleted.');
             },
           ),
           const SizedBox(height: 8),

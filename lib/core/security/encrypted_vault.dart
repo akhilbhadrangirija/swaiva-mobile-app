@@ -135,7 +135,8 @@ class EncryptedVault {
     }
   }
 
-  /// Cryptographic Vault Wipe: Deletes all files in the vault.
+  /// Cryptographic Vault Wipe: deletes all files in the vault, then the
+  /// master key. The next file gets a fresh key.
   Future<void> wipeVault() async {
     final vaultDir = await _getVaultDirectory();
     if (await vaultDir.exists()) {
@@ -150,6 +151,8 @@ class EncryptedVault {
         }
       }
     }
+    // Every file under the old key is gone; drop the key with them.
+    await keystoreProvider.clearMasterKey();
   }
 
   /// Checks if a file exists in the vault.

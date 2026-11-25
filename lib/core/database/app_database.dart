@@ -1042,8 +1042,18 @@ class AppDatabase {
   // Database Wipe & Portability
   // ---------------------------------------------------------------------------
 
-  /// Vault wipe: deletes every record, the consent history and the send log.
-  /// Profile 1 (the owner) stays.
+  /// Personal settings a vault wipe removes. The onboarding flag and the
+  /// appearance choice stay: they say nothing about the person.
+  static const wipedSettingKeys = [
+    'user_profile_name',
+    'user_profile_age',
+    'user_profile_sex',
+    Migrator.vaultOrphansKey,
+  ];
+
+  /// Vault wipe: deletes every record, the consent history, the send log,
+  /// the family pair (with the paired person's name) and the personal
+  /// settings. Profile 1 (the owner) stays.
   void wipeAllData() {
     _db.execute('PRAGMA foreign_keys = OFF;');
     _db.execute('BEGIN IMMEDIATE;');
@@ -1064,6 +1074,12 @@ class AppDatabase {
       _db.execute('DELETE FROM profiles WHERE id <> ${ProfileIds.self};');
       _db.execute('DELETE FROM report_text;');
       _db.execute('DELETE FROM family_inbox;');
+      _db.execute('DELETE FROM family_pair;');
+      _db.execute(
+        'DELETE FROM app_settings WHERE key IN '
+        '(${List.filled(wipedSettingKeys.length, '?').join(', ')});',
+        wipedSettingKeys,
+      );
       _db.execute('COMMIT;');
     } catch (e) {
       _db.execute('ROLLBACK;');

@@ -84,4 +84,11 @@ void main() {
     expect(await encryptedVault.fileExists('f1.enc'), isFalse);
     expect(await encryptedVault.fileExists('f2.enc'), isFalse);
   });
+
+  test('wipeVault drops the master key with the files', () async {
+    final before = await keystoreProvider.getMasterKey();
+    await encryptedVault.wipeVault();
+    final after = await keystoreProvider.getMasterKey();
+    expect(after, isNot(equals(before)));
+  });
 }
