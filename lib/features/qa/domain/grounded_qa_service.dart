@@ -10,6 +10,7 @@ import '../../trends/domain/trend_calculator.dart';
 import 'qa_tool_dispatcher.dart';
 import '../../../core/ai/grounding/fact_builder.dart';
 import '../../../core/ai/grounding/fact_prompt_builder.dart';
+import '../../../core/ai/grounding/citation_swapper.dart';
 import '../../../core/ai/grounding/general_answerer.dart';
 import '../../../core/ai/grounding/grounded_answerer.dart';
 import '../../../core/database/models/consent_record.dart';
@@ -227,6 +228,7 @@ class GroundedQaService {
     String query, {
     required String fallback,
     String? preface,
+    List<CitedFact> sourceFacts = const [],
   }) async* {
     await for (final u in general!.answerStream(
       profileId: profileId,
@@ -235,7 +237,7 @@ class GroundedQaService {
       preface: preface,
     )) {
       yield GroundedQaStreamEvent(
-        sourceFacts: const [],
+        sourceFacts: sourceFacts,
         textChunk: '',
         accumulatedText: u.text,
         isDone: u.isDone,
@@ -248,14 +250,16 @@ class GroundedQaService {
     String query, {
     required String fallback,
     String? preface,
+    List<CitedFact> sourceFacts = const [],
   }) async {
     final last = await _streamGeneral(
       query,
       fallback: fallback,
       preface: preface,
+      sourceFacts: sourceFacts,
     ).last;
     return GroundedQaResponse(
-      sourceFacts: const [],
+      sourceFacts: sourceFacts,
       educationalExplanation: last.accumulatedText,
       engineUsed: last.engineUsed,
     );
@@ -272,6 +276,37 @@ class GroundedQaService {
             ?.name ??
         'this';
     return 'What is the $name test, and what does it show?';
+  }
+
+  /// For "How can I lower my cholesterol?": a code-written line with the
+  /// latest stored value of that test, above the general answer. Null when
+  /// the question is not advice, names no test, or the test has no results.
+  ({String line, List<CitedFact> citations})? _latestReading(String query) {
+    if (!AskRouter.isAdviceQuestion(query)) return null;
+    final r = QaToolDispatcher(
+      db: db,
+      dictionary: dictionary,
+      profileId: profileId,
+    ).tryDispatch(query);
+    if (r == null ||
+        r.toolName != 'get_test_history' ||
+        r.observations.isEmpty) {
+      return null;
+    }
+    final latest = r.observations.reduce(
+      (a, b) => b.observedAt > a.observedAt ? b : a,
+    );
+    final f = FactBuilder.fromObservations(db, profileId, [latest]).single;
+    final unit = f.unit == null || f.unit!.isEmpty ? '' : ' ${f.unit}';
+    final range = f.rangeText == null || f.rangeText!.isEmpty
+        ? ''
+        : ', printed range ${f.rangeText}';
+    final cited = _citedFact(latest);
+    return (
+      line: 'Your latest ${f.testName} was ${f.valueText}$unit$range '
+          '(${CitationSwapper.label(f)}).',
+      citations: [?cited],
+    );
   }
 
   bool _isGeneral(String query) =>
@@ -423,7 +458,13 @@ class GroundedQaService {
 
     // General health questions never look at the records (D-033).
     if (_isGeneral(query)) {
-      return _generalResponse(query, fallback: _generalFallback(query));
+      final latest = _latestReading(query);
+      return _generalResponse(
+        query,
+        fallback: _generalFallback(query),
+        preface: latest?.line,
+        sourceFacts: latest?.citations ?? const [],
+      );
     }
 
     // Step 2: Deterministic Value Question Tool Calling (Layer A)
@@ -788,7 +829,13 @@ class GroundedQaService {
 
     // General health questions never look at the records (D-033).
     if (_isGeneral(query)) {
-      yield* _streamGeneral(query, fallback: _generalFallback(query));
+      final latest = _latestReading(query);
+      yield* _streamGeneral(
+        query,
+        fallback: _generalFallback(query),
+        preface: latest?.line,
+        sourceFacts: latest?.citations ?? const [],
+      );
       return;
     }
 

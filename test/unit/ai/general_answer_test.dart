@@ -13,6 +13,7 @@ import 'package:swaiva_app/core/cloud/payload_guard.dart';
 import 'package:swaiva_app/core/database/app_database.dart';
 import 'package:swaiva_app/core/database/models/consent_record.dart';
 import 'package:swaiva_app/core/database/models/document_entry.dart';
+import 'package:swaiva_app/core/database/models/observation_entry.dart';
 import 'package:swaiva_app/core/normalizer/biomarker_dictionary.dart';
 import 'package:swaiva_app/features/consent/data/consent_repository.dart';
 import 'package:swaiva_app/features/qa/domain/grounded_qa_service.dart';
@@ -171,6 +172,69 @@ void main() {
     expect(events.every((e) => e.sourceFacts.isEmpty), isTrue,
         reason: 'no report is attached to a general answer');
     expect(gemma.prompts.single, isNot(contains('Facts:')));
+  });
+
+  test('"How can I reduce my cholesterol level": latest value, then a '
+      'general answer, not a list of readings', () async {
+    db.insertDocument(
+      DocumentEntry(
+        id: 'c1',
+        title: 'Northwind Diagnostics · Lipid and vitamin check',
+        docType: DocType.labReport,
+        encryptedFilePath: 'vault/c1.enc',
+        mimeType: 'application/pdf',
+        reportDate: DateTime(2026, 10, 25).millisecondsSinceEpoch,
+        importedAt: DateTime(2026, 10, 25).millisecondsSinceEpoch,
+        processingStatus: ProcessingStatus.verified,
+      ),
+      profileId: 1,
+    );
+    ObservationEntry chol(String id, double v, DateTime at) => ObservationEntry(
+          id: id,
+          docId: 'c1',
+          canonicalCode: 'CHOL_TOTAL',
+          rawTestName: 'Total Cholesterol',
+          valueNumeric: v,
+          valueText: v.toStringAsFixed(0),
+          unit: 'mg/dL',
+          refRangeHigh: 200,
+          refRangeRaw: '< 200',
+          abnormalFlag: AbnormalFlag.normal,
+          observedAt: at.millisecondsSinceEpoch,
+          pageNum: 1,
+          bboxJson: '[0,0,1,1]',
+          confidence: 0.9,
+        );
+    db.insertObservations([
+      chol('old', 212, DateTime(2026, 2, 27)),
+      chol('new', 189, DateTime(2026, 10, 25)),
+    ], profileId: 1);
+    final dict = BiomarkerDictionary([
+      BiomarkerDefinition(
+        code: 'CHOL_TOTAL',
+        name: 'Total Cholesterol',
+        category: 'Lipids',
+        description: '',
+        canonicalUnit: 'mg/dL',
+        refHigh: 200,
+        aliases: ['cholesterol', 'total cholesterol'],
+      ),
+    ]);
+    gemma.reply = 'Eating more fibre and less saturated fat can help. '
+        'Regular activity helps too. Your doctor can advise what suits you.';
+    final r = await qa(dictionary: dict)
+        .answerQuestion('How can I reduce my cholesterol level');
+    expect(
+      r.educationalExplanation,
+      startsWith('Your latest Total Cholesterol was 189 mg/dL, printed range '
+          '< 200 (Northwind Diagnostics · Lipid and vitamin check, 25 Oct 2026).'
+          '\n\n$label'),
+    );
+    expect(r.educationalExplanation, contains('fibre'));
+    expect(r.educationalExplanation, isNot(contains('212')));
+    expect(r.sourceFacts.single.observationId, 'new');
+    expect(gemma.prompts.single, isNot(contains('189')),
+        reason: 'the value is written by code, never sent to the writer');
   });
 
   test('allowed wording passes the sentence check', () {

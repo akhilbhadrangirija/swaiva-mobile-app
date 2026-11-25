@@ -20,6 +20,25 @@ void main() {
     }
   });
 
+  test('advice questions are general, even with "my"', () {
+    for (final q in [
+      'How can I reduce my cholesterol level',
+      'What can I do to lower my sugar?',
+      'how to improve vitamin D',
+      'Ways to raise my haemoglobin',
+      'Tips for maintaining a normal HbA1c',
+    ]) {
+      expect(AskRouter.isAdviceQuestion(q), isTrue, reason: q);
+      expect(AskRouter.isGeneralQuestion(q), isTrue, reason: q);
+    }
+    expect(
+      AskRouter.isGeneralQuestion('How can I reduce my last result?'),
+      isFalse,
+      reason: 'record words still win',
+    );
+    expect(AskRouter.isAdviceQuestion('How is my cholesterol?'), isFalse);
+  });
+
   test('questions about the records', () {
     for (final q in [
       'What was my last fasting glucose?',

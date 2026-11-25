@@ -29,11 +29,17 @@ class AskRouter {
     caseSensitive: false,
   );
 
-  /// Signs that a question is about the person's own records: first person,
-  /// someone's ("Amma's"), a past event, or record words.
+  /// First person or another person: the question is about someone's own
+  /// health, not general knowledge.
+  static final RegExp _personal = RegExp(
+    r"\b(?:my|me|mine|i|i'm|i've|i'd|our|us|we|he|she|his|her|him)\b",
+    caseSensitive: false,
+  );
+
+  /// Signs that a question is about the stored records: a past event or
+  /// record words.
   static final RegExp _aboutRecords = RegExp(
-    r"\b(?:my|me|mine|i|i'm|i've|i'd|our|us|we|he|she|his|her|him|"
-    r'last|latest|recent|previous|newest|earlier|trend\w*|reports?|'
+    r'\b(?:last|latest|recent|previous|newest|earlier|trend\w*|reports?|'
     r'results?|readings?|history|compare\w*|chang\w*|out of range|'
     r'abnormal|flagged|'
     r'did|was|were|had|ultrasound|scan|x-?ray|mri|prescription\w*|'
@@ -54,9 +60,28 @@ class AskRouter {
   static bool isGeneralQuestion(String question) {
     final text = question.replaceAll('’', "'");
     final q = text.replaceFirst(_opener, '');
+    if (_aboutRecords.hasMatch(q) || _possessive.hasMatch(q)) return false;
+    if (isAdviceQuestion(text)) return true;
     final asked = q != text || _questionForm.hasMatch(q);
-    return asked && !_aboutRecords.hasMatch(q) && !_possessive.hasMatch(q);
+    return asked && !_personal.hasMatch(q);
   }
+
+  static final RegExp _advice = RegExp(
+    r'^\s*(?:(?:how|what)\s+(?:can|could|do|should|would|might)\s+(?:i|we)\s+'
+    r'(?:do\s+to\s+)?|(?:are there\s+)?(?:ways?|tips|things)\s+(?:to|for)\s+|'
+    r'how\s+to\s+)'
+    r'(?:reduc|lower|decreas|increas|rais|improv|control|manag|'
+    r'bring(?:ing)?\s+down|maintain|prevent|avoid|keep|boost|fix|'
+    r'normali[sz])\w*\b',
+    caseSensitive: false,
+  );
+
+  /// "How can I reduce my cholesterol?", "Ways to raise vitamin D": asks
+  /// what helps in general, even when it says "my". Answered as general
+  /// information (never a medicine change: the general sentence checks
+  /// still apply), opened by the latest stored value of the test, if any.
+  static bool isAdviceQuestion(String question) =>
+      _advice.hasMatch(question.replaceAll('’', "'"));
 
   /// "Tell me about…", "Can you explain to me why…": the "me" here is not
   /// about the person's records.
