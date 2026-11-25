@@ -30,12 +30,13 @@ const _fixtureRoot = 'test/benchmark/fixtures/draft_reports';
 /// Floors for the committed synthetic set. Raise them when extraction gets
 /// better; never lower them to make a change pass.
 /// Baseline 25 Nov 2026 (2daaf4d): recall 34/42, values 33/42, units
-/// 31/33, ranges 33/33, 2 extra rows. After D-044: recall 37/42, values
-/// 36/42, units 34/36, ranges 36/36, no extra rows.
+/// 31/33, ranges 33/33, 2 extra rows. After D-044: 37/42, 36/42, 34/36,
+/// 36/36, none. After issue 006 (D-045), with fixture 07 added: recall
+/// 52/52, values 52/52, units 50/51, ranges 51/51, no extra rows.
 const _syntheticFloors = (
-  recall: 0.88,
-  valueAccuracy: 0.85,
-  unitAccuracy: 0.94,
+  recall: 1.0,
+  valueAccuracy: 1.0,
+  unitAccuracy: 0.98,
   rangeAccuracy: 1.0,
   maxExtraRows: 0,
 );

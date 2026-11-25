@@ -1,6 +1,6 @@
 ---
 title: Draft-quality baseline for rows read on the phone
-description: First run of the draft-quality benchmark on six synthetic report layouts, before and after the name fix (D-044). No real reports measured yet.
+description: Draft-quality benchmark on synthetic report layouts, before and after the name fix (D-044) and the extractor fixes (issue 006, D-045). No real reports measured yet.
 status: closed
 createdDate: 2026-11-25
 modifiedDate: 2026-11-25
@@ -50,3 +50,18 @@ No pre-filled value was missing from the report text in any fixture (hard check)
 
 - Real fixtures: 5–10 de-identified reports from different labs in `test/benchmark/fixtures/draft_reports/real/` (git-ignored; steps in the README there). Only these tell us how often each finding matters.
 - Fix findings 2–4 (issue 006) and raise the floors in the benchmark.
+
+## After issue 006
+
+Same day, after the extractor fixes (D-045), with fixture `07_pipe_table_method` added. Fixtures 01–06 were written around the bugs they test, so their 100% is expected; 07 was written after the fixes as a check they were not tuned to.
+
+| Fixture | Rows | Found | Value right | Unit right | Range right | Extra |
+|---|---|---|---|---|---|---|
+| 01–06 (targeted) | 42 | 100% (42/42) | 100% (42/42) | 100% (41/41) | 100% (41/41) | 0 |
+| 07_pipe_table_method (untargeted) | 10 | 100% (10/10) | 100% (10/10) | 90% (9/10) | 100% (10/10) | 0 |
+| **All** | 52 | **100%** | **100%** | **98% (50/51)** | **100%** | **0** |
+
+The one miss: the A/G ratio row gets the dictionary unit "ratio", which passes the printed-unit check because "ratio" is in the test's name. No scale error, left as is.
+
+These are still made-up layouts. Real report text is the next measurement that means anything.
+

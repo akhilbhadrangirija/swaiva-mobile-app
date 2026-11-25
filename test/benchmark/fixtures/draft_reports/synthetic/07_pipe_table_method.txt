@@ -1,0 +1,12 @@
+LIVER FUNCTION TEST
+Test | Result | Unit | Bio. Ref. Range | Method
+Bilirubin Total | 0.8 | mg/dL | 0.3 - 1.2 | Diazo
+Bilirubin Direct | 0.2 | mg/dL | 0.0 - 0.3 | Diazo
+SGOT (AST) | 32 | U/L | < 40 | IFCC
+SGPT (ALT) | 48 H | U/L | < 41 | IFCC
+Alkaline Phosphatase | 96 | U/L | 40 - 129 | PNPP
+GGT | 22 | U/L | 8 - 61 | IFCC
+Total Protein | 7.1 | g/dL | 6.4 - 8.3 | Biuret
+Albumin | 4.3 | g/dL | 3.5 - 5.2 | BCG
+Globulin | 2.8 | g/dL | 2.0 - 3.5 | Calculated
+A/G Ratio | 1.54 | | 1.1 - 2.2 | Calculated

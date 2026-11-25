@@ -5,7 +5,7 @@ Flutter (Android first) personal health memory. Records stay on the phone. Spec:
 ## Commands
 - `flutter pub get`
 - `flutter analyze` (must report no issues)
-- `flutter test` (all must pass; baseline before this build was 160, now 574)
+- `flutter test` (all must pass; baseline before this build was 160, now 588)
 - `flutter build apk --debug`; release: `flutter build apk --release --target-platform android-arm64`
 
 ## Architecture

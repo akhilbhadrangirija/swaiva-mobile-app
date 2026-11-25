@@ -142,6 +142,45 @@ class BiomarkerDictionary {
     if (trimmed == 'ng/ml' || trimmed == 'ng / ml') {
       return 'ng/mL';
     }
+    // Micro spellings: micro sign (U+00B5), Greek mu, "u" or "mcg" all
+    // become Greek mu (issue 006).
+    if (trimmed == 'µg/dl' ||
+        trimmed == 'μg/dl' ||
+        trimmed == 'ug/dl' ||
+        trimmed == 'mcg/dl') {
+      return 'μg/dL';
+    }
+    if (trimmed == 'µg/l' || trimmed == 'μg/l' || trimmed == 'ug/l') {
+      return 'μg/L';
+    }
+    if (trimmed == 'µmol/l' || trimmed == 'μmol/l' || trimmed == 'umol/l') {
+      return 'μmol/L';
+    }
+    if (trimmed == 'ng/dl' || trimmed == 'ng / dl') {
+      return 'ng/dL';
+    }
+    if (trimmed == 'nmol/l') {
+      return 'nmol/L';
+    }
+    if (trimmed == 'miu/ml') {
+      return 'mIU/mL';
+    }
+    if (trimmed == 'mg/l') {
+      return 'mg/L';
+    }
+    if (trimmed == 'fl') {
+      return 'fL';
+    }
+    if (trimmed == 'million/µl' ||
+        trimmed == 'million/μl' ||
+        trimmed == 'million/ul' ||
+        trimmed == 'millions/µl' ||
+        trimmed == 'millions/μl' ||
+        trimmed == 'millions/ul' ||
+        trimmed == 'million/cumm' ||
+        trimmed == 'millions/cumm') {
+      return 'million/μL';
+    }
     if (trimmed == 'pg/ml' || trimmed == 'pg / ml') {
       return 'pg/mL';
     }
@@ -155,6 +194,10 @@ class BiomarkerDictionary {
       return 'μIU/mL';
     }
     if (trimmed == '/μl' ||
+        trimmed == '/µl' ||
+        trimmed == 'cells/µl' ||
+        trimmed == 'cells/μl' ||
+        trimmed == 'cells/ul' ||
         trimmed == '/cumm' ||
         trimmed == 'cells/cumm' ||
         trimmed == '/ul') {
@@ -172,6 +215,11 @@ class BiomarkerDictionary {
       return 'mmol/L';
     }
     if (trimmed == 'lakh/μl' ||
+        trimmed == 'lakh/µl' ||
+        trimmed == 'lakh/ul' ||
+        trimmed == 'lakhs/µl' ||
+        trimmed == 'lakhs/μl' ||
+        trimmed == 'lakhs/ul' ||
         trimmed == 'lakh/cumm' ||
         trimmed == 'lakhs/cumm') {
       return 'lakh/μL';

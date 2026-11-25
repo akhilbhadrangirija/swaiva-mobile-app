@@ -53,6 +53,54 @@ class LocalDocumentExtractor {
   LocalDocumentExtractor({required this.dictionary, Uuid? uuid})
     : _uuid = uuid ?? const Uuid();
 
+  /// A printed number: thousands grouping, Indian or Western (`7,800`,
+  /// `2,50,000`), or a plain decimal (issue 006).
+  static const _num = r'\d{1,3}(?:,\d{2,3})+(?:\.\d+)?|\d+(?:\.\d+)?';
+  static final _numRegex = RegExp('($_num)');
+
+  static double? _parseNum(String s) =>
+      double.tryParse(s.replaceAll(',', ''));
+
+  /// Units as whole tokens, so `g/dL` is never read inside `µg/dL` or `fl`
+  /// inside `flag` (issue 006). At one position the first listed spelling
+  /// wins, so longer spellings come first.
+  static final _unitRegex = RegExp(
+    r'(?<![A-Za-zµμ])('
+    r'[µμu]IU\/mL|mIU\/mL|mIU\/L|IU\/mL|IU\/L|U\/L|'
+    r'[µμu]g\/dL|mcg\/dL|[µμu]g\/L|ng\/dL|ng\/mL|pg\/mL|'
+    r'mg\/dL|mg\/L|mg\/g|gm\/dL|g\/dL|gm%|'
+    r'[µμu]mol\/L|nmol\/L|mmol\/L|mEq\/L|'
+    r'lakhs?\/cumm|lakhs?\/[µμu]L|millions?\/cumm|millions?\/[µμu]L|'
+    r'cells\/cumm|cells\/[µμu]L|cells\/mcL|\/cumm|\/[µμu]L|\/hpf|'
+    r'mm\/hr|fL|pg|%|percent'
+    r')(?![A-Za-z])',
+    caseSensitive: false,
+  );
+
+  /// Where the matched test name ends in [text], so digits in the name
+  /// (HbA1c, Free T4, Vitamin B12, 25-OH) are not read as the result.
+  static int _nameEnd(String text, BiomarkerDefinition? def) {
+    var end = 0;
+    if (def == null) return end;
+    final lowerText = text.toLowerCase();
+    for (final candidate in [...def.aliases, def.name, def.code]) {
+      final idx = lowerText.indexOf(candidate.toLowerCase());
+      if (idx != -1 && idx + candidate.length > end) {
+        end = idx + candidate.length;
+      }
+    }
+    // Advance past trailing punctuation like ')', ']', ':', '='
+    while (end < text.length && ')]:=- '.contains(text[end])) {
+      end++;
+    }
+    return end;
+  }
+
+  /// True when a digit follows the test name: the row carries its value.
+  /// A digit inside the name ("Free T4") does not count (issue 006).
+  static bool _hasValueAfterName(String text, BiomarkerDefinition? def) =>
+      RegExp(r'\d').hasMatch(text.substring(_nameEnd(text, def)));
+
   /// Extracts clinical facts from an encrypted document (Image or PDF)
   Future<LocalExtractionSummary> extractAndSaveDocument({
     required String docId,
@@ -529,7 +577,12 @@ class LocalDocumentExtractor {
           canonicalCode: canonicalCode,
           def: def,
           lineText: lineText,
-          nextLineText: (i + 1 < lines.length) ? lines[i + 1].trim() : null,
+          // Under another test name with no value, this is a table read
+          // column by column: the next line is that table's first value,
+          // not this test's (issue 006). `_pairColumns` handles it.
+          nextLineText: i + 1 < lines.length && !_isBareName(lines, i - 1)
+              ? lines[i + 1].trim()
+              : null,
           fullOcrText: rawText,
           reportDate: detectedDate,
         );
@@ -538,6 +591,16 @@ class LocalDocumentExtractor {
           processedCanonicalCodes.add(canonicalCode);
         }
       }
+    }
+
+    // Tables read column by column: all names, then all values (issue 006).
+    for (final obs in _pairColumns(
+      lines,
+      docId: docId,
+      fullText: rawText,
+      reportDate: detectedDate,
+    )) {
+      if (processedCanonicalCodes.add(obs.canonicalCode)) observations.add(obs);
     }
 
     final medications = _extractMedications(
@@ -555,6 +618,107 @@ class LocalDocumentExtractor {
     );
   }
 
+  /// True when line [i] is a test name with no value after it.
+  bool _isBareName(List<String> lines, int i) {
+    if (i < 0 || i >= lines.length) return false;
+    final code = dictionary.matchCanonicalCode(lines[i].trim());
+    return code != null &&
+        !_hasValueAfterName(lines[i].trim(), dictionary.getDefinition(code));
+  }
+
+  /// Pairs a table that OCR read column by column: a run of at least two
+  /// test names with no value, then (after at most two header lines)
+  /// exactly as many value-only lines, then optionally as many unit lines
+  /// and as many range lines. Anything less regular is left alone, so a
+  /// wrong pairing needs the counts to line up by accident (issue 006).
+  List<ObservationEntry> _pairColumns(
+    List<String> rawLines, {
+    required String docId,
+    required String fullText,
+    required int reportDate,
+  }) {
+    final lines = [for (final l in rawLines) l.trim()];
+    final valueOnly = RegExp(
+      '^($_num)\\s*(?:[HL*]|high|low)?\$',
+      caseSensitive: false,
+    );
+    final rangeOnly = RegExp(
+      '^(?:($_num)\\s*(?:-|to)\\s*($_num)|(?:<=|>=|<|>)\\s*($_num))\$',
+    );
+    bool unitOnly(String l) {
+      final m = _unitRegex.firstMatch(l);
+      return m != null && m.start == 0 && m.end == l.length;
+    }
+
+    final out = <ObservationEntry>[];
+    var i = 0;
+    while (i < lines.length) {
+      final names = <(String, String)>[];
+      var j = i;
+      while (j < lines.length) {
+        final code = dictionary.matchCanonicalCode(lines[j]);
+        if (code == null ||
+            _hasValueAfterName(lines[j], dictionary.getDefinition(code))) {
+          break;
+        }
+        names.add((lines[j], code));
+        j++;
+      }
+      final n = names.length;
+      if (n < 2) {
+        i = j > i ? j : i + 1;
+        continue;
+      }
+
+      // Start of exactly n consecutive [isItem] lines within two lines of
+      // [from], or null.
+      int? block(int from, bool Function(String) isItem) {
+        for (var start = from; start <= from + 2; start++) {
+          if (start + n > lines.length) return null;
+          final items = lines.sublist(start, start + n);
+          if (items.every(isItem) &&
+              (start + n == lines.length || !isItem(lines[start + n]))) {
+            return start;
+          }
+          if (start < lines.length && isItem(lines[start])) return null;
+        }
+        return null;
+      }
+
+      final values = block(j, valueOnly.hasMatch);
+      if (values == null) {
+        i = j;
+        continue;
+      }
+      var end = values + n;
+      final units = block(end, unitOnly);
+      if (units != null) end = units + n;
+      final ranges = block(end, rangeOnly.hasMatch);
+      if (ranges != null) end = ranges + n;
+
+      for (var k = 0; k < n; k++) {
+        final (name, code) = names[k];
+        final row = [
+          name,
+          lines[values + k],
+          if (units != null) lines[units + k],
+          if (ranges != null) lines[ranges + k],
+        ].join(' ');
+        final obs = _parseObservationFromTextLine(
+          docId: docId,
+          canonicalCode: code,
+          def: dictionary.getDefinition(code),
+          lineText: row,
+          fullOcrText: fullText,
+          reportDate: reportDate,
+        );
+        if (obs != null) out.add(obs);
+      }
+      i = end;
+    }
+    return out;
+  }
+
   ObservationEntry? _extractObservationFromRow({
     required String docId,
     required String canonicalCode,
@@ -569,7 +733,7 @@ class LocalDocumentExtractor {
     String textToSearch = row.text;
     Rect boundingBox = row.boundingBox;
 
-    final hasNumber = RegExp(r'\d+(?:\.\d+)?').hasMatch(textToSearch);
+    final hasNumber = _hasValueAfterName(textToSearch, def);
     if (!hasNumber &&
         nextRow != null &&
         RegExp(r'\d+(?:\.\d+)?').hasMatch(nextRow.text)) {
@@ -643,7 +807,8 @@ class LocalDocumentExtractor {
   }) {
     final text = row.text.trim();
     final genericRegex = RegExp(
-      r'^([A-Za-z\s\(\)\/\-\+]{3,35})\s*[:=\-]?\s*(\d+(?:\.\d+)?)\s*([A-Za-z\%\/\^0-9]+)?(?:\s+(.+))?$',
+      '^([A-Za-z\\s\\(\\)\\/\\-\\+]{3,35})\\s*[:=\\-]?\\s*($_num)\\s*'
+      r'([A-Za-zµμ\%\/\^0-9]+)?(?:\s+(.+))?$',
     );
     final match = genericRegex.firstMatch(text);
     if (match == null) return null;
@@ -661,7 +826,7 @@ class LocalDocumentExtractor {
     }
 
     final valText = match.group(2)!;
-    final valNumeric = double.tryParse(valText);
+    final valNumeric = _parseNum(valText);
     if (valNumeric == null) return null;
 
     final rawUnit = match.group(3);
@@ -719,7 +884,7 @@ class LocalDocumentExtractor {
     Rect boundingBox = line.boundingBox;
 
     // If current line has no number, check if next line has the number
-    final hasNumber = RegExp(r'\d+(?:\.\d+)?').hasMatch(textToSearch);
+    final hasNumber = _hasValueAfterName(textToSearch, def);
     if (!hasNumber &&
         nextLine != null &&
         RegExp(r'\d+(?:\.\d+)?').hasMatch(nextLine.text)) {
@@ -794,7 +959,8 @@ class LocalDocumentExtractor {
     final text = line.text.trim();
     // Match line pattern: [Test Name with letters] [:=-]? [Number] [Unit] [Range?]
     final genericRegex = RegExp(
-      r'^([A-Za-z\s\(\)\/\-\+]{3,35})\s*[:=\-]?\s*(\d+(?:\.\d+)?)\s*([A-Za-z\%\/\^0-9]+)?(?:\s+(.+))?$',
+      '^([A-Za-z\\s\\(\\)\\/\\-\\+]{3,35})\\s*[:=\\-]?\\s*($_num)\\s*'
+      r'([A-Za-zµμ\%\/\^0-9]+)?(?:\s+(.+))?$',
     );
     final match = genericRegex.firstMatch(text);
     if (match == null) return null;
@@ -813,7 +979,7 @@ class LocalDocumentExtractor {
     }
 
     final valText = match.group(2)!;
-    final valNumeric = double.tryParse(valText);
+    final valNumeric = _parseNum(valText);
     if (valNumeric == null) return null;
 
     final rawUnit = match.group(3);
@@ -866,7 +1032,7 @@ class LocalDocumentExtractor {
     required int reportDate,
   }) {
     String textToSearch = lineText;
-    if (!RegExp(r'\d+(?:\.\d+)?').hasMatch(textToSearch) &&
+    if (!_hasValueAfterName(textToSearch, def) &&
         nextLineText != null &&
         RegExp(r'\d+(?:\.\d+)?').hasMatch(nextLineText)) {
       textToSearch = '$lineText $nextLineText';
@@ -907,36 +1073,14 @@ class LocalDocumentExtractor {
   ) {
     // 0. Determine where the test name ends so numbers in the name (e.g. HbA1c, Vit B12, T3, 25-OH)
     // are not mistakenly parsed as the numeric test result.
-    int testNameEnd = 0;
-    if (def != null) {
-      final candidates = [...def.aliases, def.name, def.code];
-      final lowerText = text.toLowerCase();
-      for (final candidate in candidates) {
-        final idx = lowerText.indexOf(candidate.toLowerCase());
-        if (idx != -1) {
-          final end = idx + candidate.length;
-          if (end > testNameEnd) {
-            testNameEnd = end;
-          }
-        }
-      }
-      // Advance past trailing punctuation like ')', ']', ':', '='
-      while (testNameEnd < text.length &&
-          (text[testNameEnd] == ')' ||
-              text[testNameEnd] == ']' ||
-              text[testNameEnd] == ':' ||
-              text[testNameEnd] == '=' ||
-              text[testNameEnd] == '-' ||
-              text[testNameEnd] == ' ')) {
-        testNameEnd++;
-      }
-    }
+    final testNameEnd = _nameEnd(text, def);
 
+    // Trim separators from the ends only: a hyphen inside the name is part
+    // of it ("Non-HDL Cholesterol", "RDW-SD"; D-044, issue 006).
     final rawName = testNameEnd > 0
         ? text
               .substring(0, testNameEnd)
-              .replaceAll(RegExp(r'[:=\-\*]'), '')
-              .trim()
+              .replaceAll(RegExp(r'^[\s:=\-\*]+|[\s:=\-\*]+$'), '')
         : '';
 
     final valueAndRangeText = testNameEnd > 0
@@ -944,9 +1088,9 @@ class LocalDocumentExtractor {
         : text;
 
     // 1. Detect Reference Range in valueAndRangeText if present
-    final rangeRegex = RegExp(r'(\d+(?:\.\d+)?)\s*(?:-|to)\s*(\d+(?:\.\d+)?)');
-    final ltRegex = RegExp(r'(?:<|<=)\s*(\d+(?:\.\d+)?)');
-    final gtRegex = RegExp(r'(?:>|>=)\s*(\d+(?:\.\d+)?)');
+    final rangeRegex = RegExp('($_num)\\s*(?:-|to)\\s*($_num)');
+    final ltRegex = RegExp('(?:<|<=)\\s*($_num)');
+    final gtRegex = RegExp('(?:>|>=)\\s*($_num)');
 
     int rangeStart = -1;
     int rangeEnd = -1;
@@ -958,8 +1102,8 @@ class LocalDocumentExtractor {
     if (rangeMatch != null) {
       rangeStart = rangeMatch.start;
       rangeEnd = rangeMatch.end;
-      refLow = double.tryParse(rangeMatch.group(1)!);
-      refHigh = double.tryParse(rangeMatch.group(2)!);
+      refLow = _parseNum(rangeMatch.group(1)!);
+      refHigh = _parseNum(rangeMatch.group(2)!);
       refRaw = rangeMatch.group(0);
     } else {
       final ltMatch = ltRegex.firstMatch(valueAndRangeText);
@@ -967,14 +1111,14 @@ class LocalDocumentExtractor {
         rangeStart = ltMatch.start;
         rangeEnd = ltMatch.end;
         refLow = 0.0;
-        refHigh = double.tryParse(ltMatch.group(1)!);
+        refHigh = _parseNum(ltMatch.group(1)!);
         refRaw = ltMatch.group(0);
       } else {
         final gtMatch = gtRegex.firstMatch(valueAndRangeText);
         if (gtMatch != null) {
           rangeStart = gtMatch.start;
           rangeEnd = gtMatch.end;
-          refLow = double.tryParse(gtMatch.group(1)!);
+          refLow = _parseNum(gtMatch.group(1)!);
           refHigh = null;
           refRaw = gtMatch.group(0);
         }
@@ -982,9 +1126,7 @@ class LocalDocumentExtractor {
     }
 
     // 2. Find numbers in valueAndRangeText that are NOT inside the reference range
-    final allNumbers = RegExp(r'(\d+(?:\.\d+)?)')
-        .allMatches(valueAndRangeText)
-        .toList();
+    final allNumbers = _numRegex.allMatches(valueAndRangeText).toList();
     Match? valueMatch;
 
     for (final numMatch in allNumbers) {
@@ -1000,15 +1142,11 @@ class LocalDocumentExtractor {
     if (valueMatch == null) return null;
 
     final valText = valueMatch.group(1)!;
-    final valNumeric = double.tryParse(valText);
+    final valNumeric = _parseNum(valText);
     if (valNumeric == null) return null;
 
     // 3. Extract Unit if present
-    final unitRegex = RegExp(
-      r'(mg\/dL|mg\/dl|g\/dL|g\/dl|gm\/dl|%|percent|uIU\/mL|uiu\/ml|u\/l|U\/L|IU\/L|ng\/mL|ng\/ml|pg\/mL|pg\/ml|mmol\/L|mmol\/l|mEq\/L|lakh\/μL|lakh\/cumm|\/cumm|\/uL|cells\/mcL|fl|fL)',
-      caseSensitive: false,
-    );
-    final unitMatch = unitRegex.firstMatch(valueAndRangeText);
+    final unitMatch = _unitRegex.firstMatch(valueAndRangeText);
     final standardizedUnit = unitMatch != null
         ? dictionary.standardizeUnit(unitMatch.group(1))
         : (def?.canonicalUnit ?? '');

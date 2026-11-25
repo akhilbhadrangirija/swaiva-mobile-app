@@ -42,8 +42,12 @@ class OnDeviceDrafts {
                   token.replaceAll(RegExp(r'[,;:()\[\]]'), ''),
                 ),
           };
+    // Whole tokens only: "g/dL" is not printed just because "µg/dL" is
+    // (issue 006). Spaces around '/' are ignored ("mg / dl" = "mg/dl").
     bool printed(String unit) =>
-        compactText.contains(_compact(unit)) || printedUnits.contains(unit);
+        RegExp('(?<![a-zµμ])${RegExp.escape(_compact(unit))}(?![a-z])')
+            .hasMatch(compactText) ||
+        printedUnits.contains(unit);
     for (final o in observations) {
       if (!seen.add(o.canonicalCode)) continue;
       final value = o.valueText.trim();
@@ -88,6 +92,8 @@ class OnDeviceDrafts {
     return printed;
   }
 
+  /// Lower case, with spaces around '/' removed ("mg / dl" → "mg/dl").
+  /// Other whitespace stays, so a unit never runs into the next word.
   static String _compact(String s) =>
-      s.toLowerCase().replaceAll(RegExp(r'\s+'), '');
+      s.toLowerCase().replaceAll(RegExp(r'\s*/\s*'), '/').trim();
 }

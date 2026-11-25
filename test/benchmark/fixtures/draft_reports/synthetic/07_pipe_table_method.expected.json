@@ -1,0 +1,16 @@
+{
+  "source": "synthetic",
+  "layout": "Pipe-separated table with a Method column and an empty unit cell. Written after the issue 006 fixes as a check they were not tuned to.",
+  "rows": [
+    {"code": "BILI_TOTAL", "value": "0.8", "unit": "mg/dL", "range": "0.3 - 1.2"},
+    {"code": "BILI_DIRECT", "value": "0.2", "unit": "mg/dL", "range": "0.0 - 0.3"},
+    {"code": "SGOT_AST", "value": "32", "unit": "U/L", "range": "< 40"},
+    {"code": "SGPT_ALT", "value": "48", "unit": "U/L", "range": "< 41"},
+    {"code": "ALP", "value": "96", "unit": "U/L", "range": "40 - 129"},
+    {"code": "GGT", "value": "22", "unit": "U/L", "range": "8 - 61"},
+    {"code": "PROTEIN_TOTAL", "value": "7.1", "unit": "g/dL", "range": "6.4 - 8.3"},
+    {"code": "ALBUMIN", "value": "4.3", "unit": "g/dL", "range": "3.5 - 5.2"},
+    {"code": "GLOBULIN", "value": "2.8", "unit": "g/dL", "range": "2.0 - 3.5"},
+    {"code": "AG_RATIO", "value": "1.54", "unit": "", "range": "1.1 - 2.2"}
+  ]
+}
