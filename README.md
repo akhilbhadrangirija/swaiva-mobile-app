@@ -110,6 +110,8 @@ flutter run --dart-define=SWAIVA_AI_PATH=cloud
 flutter run --dart-define=SWAIVA_AI_PATH=ondevice
 ```
 
+Without a build override, the user picks in **Privacy Center › Answers written by**: Automatic (the table above), On this phone (Gemma) or Google AI (Gemini, after the "Explain results" notice). Answers stream sentence by sentence; each sentence is checked before it appears. Questions that match none of the reports get a labelled general answer ("General information, not from your reports.") written from the question alone (D-031).
+
 `ondevice` still falls back to cloud if the model is missing or fails to load. If the cloud path is blocked (no consent, kill switch, not configured, payload refused by the guard) the app shows the template answer built from the facts.
 
 **Checking payloads:** debug builds print every cloud payload to logcat under the `[CloudGateway]` tag (`adb logcat | grep CloudGateway`). Release builds contain no payload logging.

@@ -8,6 +8,10 @@ enum WriterTask {
 
   /// Up to three questions to ask the doctor (visit brief).
   doctorQuestions,
+
+  /// A general health question that matched none of the person's records.
+  /// No facts are given; the reply is labelled as general information.
+  general,
 }
 
 /// Input to a writer: purpose, question and facts only.
@@ -44,7 +48,22 @@ class FactPromptBuilder {
       '- Do not diagnose, and do not suggest treatment or medicine changes.\n'
       '- If the facts do not answer the question, say so in one sentence.\n';
 
+  static const String _generalRules =
+      'You answer general health questions for a personal health records app.\n'
+      'Rules:\n'
+      "- You cannot see the person's records. Never state, guess or comment on their own results.\n"
+      '- Give widely accepted, educational information in plain language. Typical ranges are fine; say that each lab prints its own range.\n'
+      '- Do not diagnose, and do not suggest starting, stopping or changing any medicine or dose.\n'
+      '- For anything personal, suggest asking their doctor.\n'
+      '- Answer in at most 5 sentences. Do not use square brackets.\n';
+
   static String build(WriterRequest request, {DateTime? now}) {
+    if (request.task == WriterTask.general) {
+      // No facts: the question is the only thing from the person.
+      return '$_generalRules\n'
+          'Purpose: ${request.purpose.value}\n'
+          'Question: ${request.question.trim()}\n';
+    }
     final b = StringBuffer(_rules);
     switch (request.task) {
       case WriterTask.answer:
@@ -54,6 +73,8 @@ class FactPromptBuilder {
           '- Write at most 3 questions the person could ask their doctor, '
           'one per line, each ending with the fact ids it is about.',
         );
+      case WriterTask.general:
+        break; // handled above
     }
     b.writeln();
     b.writeln('Purpose: ${request.purpose.value}');

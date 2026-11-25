@@ -10,6 +10,7 @@ import '../../trends/domain/trend_calculator.dart';
 import 'qa_tool_dispatcher.dart';
 import '../../../core/ai/grounding/fact_builder.dart';
 import '../../../core/ai/grounding/fact_prompt_builder.dart';
+import '../../../core/ai/grounding/general_answerer.dart';
 import '../../../core/ai/grounding/grounded_answerer.dart';
 import '../../../core/database/models/consent_record.dart';
 import 'ask_router.dart';
@@ -109,13 +110,21 @@ class GroundedQaService {
   /// LocalLlmService path is used (kept for existing tests).
   final GroundedAnswerer? answerer;
 
+  /// Answers questions that match none of the records, labelled as general
+  /// information (D-031). When null, the fixed "no results" text is shown.
+  final GeneralAnswerer? general;
+
   GroundedQaService({
     required this.db,
     required this.dictionary,
     required this.profileId,
     this.answerer,
+    this.general,
     LocalLlmService? localLlmService,
   }) : localLlmService = localLlmService ?? LocalLlmService();
+
+  /// Code-written line above a general answer to a test with no results.
+  static const noResultsForTest = 'None of your reports have results for this test.';
 
   /// Open question: search this profile's scrubbed report text (FTS5),
   /// then answer from the test results of the matching reports.
@@ -125,7 +134,11 @@ class GroundedQaService {
       for (final h in hits)
         ...db.getObservationsForDocument(h.reportId, profileId: profileId),
     ];
-    if (observations.isEmpty) return _noResults(hits);
+    if (observations.isEmpty) {
+      final none = _noResults(hits);
+      if (hits.isNotEmpty || general == null) return none;
+      return _generalResponse(query, fallback: none.educationalExplanation);
+    }
     final g = await _groundedAnswer(query, observations);
     return GroundedQaResponse(
       sourceFacts: observations.map(_citedFact).whereType<CitedFact>().toList(),
@@ -146,7 +159,12 @@ class GroundedQaService {
         ...db.getObservationsForDocument(h.reportId, profileId: profileId),
     ];
     if (observations.isEmpty) {
-      yield _doneEvent(_noResults(hits));
+      final none = _noResults(hits);
+      if (hits.isNotEmpty || general == null) {
+        yield _doneEvent(none);
+      } else {
+        yield* _streamGeneral(query, fallback: none.educationalExplanation);
+      }
       return;
     }
     final citations =
@@ -202,6 +220,52 @@ class GroundedQaService {
       );
     }
   }
+
+  /// A general answer (no records sent), streamed sentence by sentence.
+  Stream<GroundedQaStreamEvent> _streamGeneral(
+    String query, {
+    required String fallback,
+    String? preface,
+  }) async* {
+    await for (final u in general!.answerStream(
+      profileId: profileId,
+      question: query,
+      fallback: fallback,
+      preface: preface,
+    )) {
+      yield GroundedQaStreamEvent(
+        sourceFacts: const [],
+        textChunk: '',
+        accumulatedText: u.text,
+        isDone: u.isDone,
+        engineUsed: u.engine,
+      );
+    }
+  }
+
+  Future<GroundedQaResponse> _generalResponse(
+    String query, {
+    required String fallback,
+    String? preface,
+  }) async {
+    final last = await _streamGeneral(
+      query,
+      fallback: fallback,
+      preface: preface,
+    ).last;
+    return GroundedQaResponse(
+      sourceFacts: const [],
+      educationalExplanation: last.accumulatedText,
+      engineUsed: last.engineUsed,
+    );
+  }
+
+  /// A value question about a test with no results: general information
+  /// about the test, under a line saying there are no results.
+  bool _generalForEmptyTool(QaToolResult r) =>
+      general != null &&
+      r.observations.isEmpty &&
+      r.toolName == 'get_test_history';
 
   CitedFact? _citedFact(ObservationEntry o) {
     final doc = db.getDocumentById(o.docId, profileId: profileId);
@@ -345,6 +409,13 @@ class GroundedQaService {
         final explanation = toolResult.educationalContext != null
             ? '${toolResult.factualSummary}\n\n**Clinical Context:** ${toolResult.educationalContext}'
             : toolResult.factualSummary;
+        if (_generalForEmptyTool(toolResult)) {
+          return _generalResponse(
+            query,
+            fallback: explanation,
+            preface: noResultsForTest,
+          );
+        }
         return GroundedQaResponse(
           sourceFacts: [],
           educationalExplanation: explanation,
@@ -697,6 +768,14 @@ class GroundedQaService {
         final explanation = toolResult.educationalContext != null
             ? '${toolResult.factualSummary}\n\n**Clinical Context:** ${toolResult.educationalContext}'
             : toolResult.factualSummary;
+        if (_generalForEmptyTool(toolResult)) {
+          yield* _streamGeneral(
+            query,
+            fallback: explanation,
+            preface: noResultsForTest,
+          );
+          return;
+        }
         yield* _streamStaticText(
           text: explanation,
           engine: engine,

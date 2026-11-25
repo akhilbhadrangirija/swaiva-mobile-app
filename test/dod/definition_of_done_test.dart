@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:swaiva_app/core/ai/ai_engine_types.dart';
 import 'package:swaiva_app/core/ai/grounding/fact_builder.dart';
 import 'package:swaiva_app/core/ai/grounding/fact_prompt_builder.dart';
+import 'package:swaiva_app/core/ai/grounding/general_answerer.dart';
 import 'package:swaiva_app/core/ai/grounding/grounded_answerer.dart';
 import 'package:swaiva_app/core/ai/writer/cloud_writer.dart';
 import 'package:swaiva_app/core/ai/writer/gemma_model_file.dart';
@@ -84,6 +85,7 @@ void main() {
     dictionary: BiomarkerDictionary(const []),
     profileId: profileId,
     answerer: GroundedAnswerer(s, now: () => now),
+    general: GeneralAnswerer(s),
   );
 
   const questions = [
@@ -95,6 +97,8 @@ void main() {
     'What did the ultrasound say?',
     "Is Amma's sugar from 12/08/2026 OK? Call 9876543210", // identifiers
     "How is Alex Mathew's cholesterol?",
+    // Matches no record: answered as general information (D-031).
+    'Why does Alex Mathew need to fast on 12 Aug 2026? UHID AB99887',
   ];
 
   test('DoD 1: the same question gets a cited, correct answer on both phones',

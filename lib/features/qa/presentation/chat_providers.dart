@@ -63,6 +63,7 @@ final groundedQaServiceProvider = Provider<GroundedQaService>((ref) {
     dictionary: dict,
     profileId: profileId,
     answerer: ref.watch(groundedAnswererProvider),
+    general: ref.watch(generalAnswererProvider),
     localLlmService: llm,
   );
 });

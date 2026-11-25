@@ -4,6 +4,7 @@ import '../../../features/consent/presentation/consent_providers.dart';
 import '../../../features/vault/presentation/vault_providers.dart';
 import '../../cloud/cloud_gateway.dart';
 import '../../firebase/firebase_providers.dart';
+import '../grounding/general_answerer.dart';
 import '../grounding/grounded_answerer.dart';
 import 'cloud_writer.dart';
 import 'device_check.dart';
@@ -64,6 +65,11 @@ final writerSelectorProvider = Provider<WriterSelector>((ref) {
 /// Shared write-and-check pipeline used by Ask and the visit brief.
 final groundedAnswererProvider = Provider<GroundedAnswerer>(
   (ref) => GroundedAnswerer(ref.watch(writerSelectorProvider)),
+);
+
+/// Ask's answers to questions that match none of the records (D-031).
+final generalAnswererProvider = Provider<GeneralAnswerer>(
+  (ref) => GeneralAnswerer(ref.watch(writerSelectorProvider)),
 );
 
 /// Whether this phone takes the flagship path (honours SWAIVA_AI_PATH).

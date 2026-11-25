@@ -5,7 +5,7 @@ Flutter (Android first) personal health memory. Records stay on the phone. Spec:
 ## Commands
 - `flutter pub get`
 - `flutter analyze` (must report no issues)
-- `flutter test` (all must pass; baseline before this build was 160, now 363)
+- `flutter test` (all must pass; baseline before this build was 160, now 404)
 - `flutter build apk --debug`; release: `flutter build apk --release --target-platform android-arm64`
 
 ## Architecture
@@ -15,8 +15,8 @@ Flutter (Android first) personal health memory. Records stay on the phone. Spec:
 - Pipeline: import → ML Kit OCR → PII scrub (`core/security/pii_scrubber.dart`) → SQLite → Ask router (rule-based Dart: value questions → SQL, open questions → FTS5) → facts with ids → writer → number check + citation swap.
 - New feature areas are feature-first: `lib/features/<area>/{data,domain,presentation}`.
 - Firebase: `core/firebase/firebase_bootstrap.dart` (init + App Check), `core/cloud/cloud_config.dart` (Remote Config). Firebase is optional; missing config ⇒ cloud path disabled.
-- Writers (`lib/core/ai/writer/`): `AnswerWriter`, `OnDeviceWriter` (Gemma via flutter_edge_ai + litertlm), `CloudWriter` (Gemini via `CloudGateway`), `WriterSelector` (device check + fallback; `--dart-define=SWAIVA_AI_PATH=cloud|ondevice`).
-- Grounding (`lib/core/ai/grounding/`, shared by both writers): `FactBuilder` → `FactPromptBuilder` → writer → `GroundedAnswerer` (number check, known ids, ≥1 citation) → `CitationSwapper`, else `TemplateAnswer`. Never add a second path that accepts writer text.
+- Writers (`lib/core/ai/writer/`): `AnswerWriter`, `OnDeviceWriter` (Gemma via flutter_edge_ai + litertlm), `CloudWriter` (Gemini via `CloudGateway`), `WriterSelector` (build override, then Privacy Center choice `WriterPreference`, then device check; fallback; `--dart-define=SWAIVA_AI_PATH=cloud|ondevice`).
+- Grounding (`lib/core/ai/grounding/`, shared by both writers): `FactBuilder` → `FactPromptBuilder` → writer → `GroundedAnswerer` (number check, known ids, ≥1 citation; `answerStream` checks each sentence before it shows) → `CitationSwapper`, else `TemplateAnswer`. The only other path that shows writer text is `GeneralAnswerer` (D-031); never add another.
 - Ask: `AskRouter` (rules) → value questions to SQL tools (`QaToolDispatcher`), open questions to `report_text` FTS5 → facts → answerer.
 - Consent: `ConsentRepository` (append-only; every switch belongs to the owner), `ConsentNoticeSheet` / `ensureCloudConsent`, Privacy Center `CloudPrivacySection` (Gemini switches `ConsentPurpose.gemini` + send log). `share_alerts` is switched in Family.
 - Extraction: flagships = prototype on-device extractor; everyday = `ReportReadFlow` (Gemini with read_report consent, else manual) → `DraftReviewScreen` → `DraftSaver`.
@@ -30,7 +30,7 @@ Flutter (Android first) personal health memory. Records stay on the phone. Spec:
 3. `consents` is append-only (new row per change).
 4. `send_log` never stores payload text: id, profile_id, purpose, provider, model, fact_count, chars_sent, sent_at.
 5. Every query/repository method takes a required `profileId` and filters by it (always 1 now; keep the parameter).
-6. Every number in an AI answer must exist in the given facts; otherwise show the template answer.
+6. Every number in an AI answer about the records must exist in the given facts; otherwise show the template answer. Only exception: `GeneralAnswerer` (questions matching no record, no facts sent) — labelled "General information, not from your reports.", own sentence checks, never claims the person's results (D-031).
 7. Payload logging is `kDebugMode`-only.
 8. Firebase products: Core, AI Logic, App Check, Remote Config; plus, for the pairing demo only, anonymous Auth, Firestore (pairs + value-free alerts) and Messaging (push with no health detail), imported only in `lib/features/family/data/` (architecture test). No RTDB, Storage, Analytics, Crashlytics. Never commit `google-services.json`, `firebase_options.dart` or App Check debug tokens.
 9. Pairing codes never leave the screen (Firestore sees the SHA-256). The paired person's name is stored only on the phone. Alerts are deleted from Firestore once received, on unpair, or after 7 days. Never call alerts "encrypted" in the UI.
