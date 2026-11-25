@@ -12,6 +12,7 @@ import 'package:swaiva_app/features/extraction/presentation/review_screen.dart';
 import 'package:swaiva_app/features/provenance_viewer/presentation/provenance_viewer_screen.dart';
 import 'package:swaiva_app/features/vault/data/document_vault_repository.dart';
 import 'package:swaiva_app/features/vault/presentation/vault_providers.dart';
+import 'package:swaiva_app/shared/widgets/sw_components.dart';
 
 class TestDocumentVaultRepository extends DocumentVaultRepository {
   TestDocumentVaultRepository({
@@ -108,7 +109,7 @@ void main() {
 
         // 5. Tap 'Save to vault'
         final saveButtonFinder = find.widgetWithText(
-          ElevatedButton,
+          SwButton,
           'Save to vault',
         );
         expect(saveButtonFinder, findsOneWidget);

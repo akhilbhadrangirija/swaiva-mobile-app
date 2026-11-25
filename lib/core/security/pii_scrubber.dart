@@ -28,8 +28,10 @@ class PiiScrubber {
   PiiScrubber._();
 
   // Indian mobile phone numbers: +91 9876543210, 09876543210, +91-98765-43210, 9876543210
+  // The lookbehind stops a match starting inside a longer digit run (for
+  // example the last 10 digits of an unspaced Aadhaar number).
   static final RegExp _phoneRegex = RegExp(
-    r'(?:\+91[\s\-]?)?(?:[6-9]\d{4}[\s\-]?\d{5}|[6-9]\d{9})\b',
+    r'(?<![\d+])(?:\+91[\s\-]?|0)?(?:[6-9]\d{4}[\s\-]?\d{5}|[6-9]\d{9})\b',
   );
 
   // Indian 12-digit Aadhaar Card: 1234 5678 9012 or 1234-5678-9012 or 123456789012
@@ -48,9 +50,19 @@ class PiiScrubber {
     r'\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b',
   );
 
-  // Indian 6-digit postal PIN codes: PIN: 560001 or Delhi - 110001
+  // Indian 6-digit postal PIN codes: PIN: 560001 or Delhi - 110001. A PIN
+  // or city word is required, so lab values like a platelet count of
+  // 250000 are left alone.
   static final RegExp _pinCodeRegex = RegExp(
-    r'\b(?:PIN|PINCODE|POSTAL|DELHI|MUMBAI|BANGALORE|HYDERABAD|CHENNAI)?[\s\:\-]*[1-9][0-9]{5}\b',
+    r'\b(?:PIN\s*CODE|PINCODE|PIN|POSTAL\s*CODE|POSTAL|ZIP|'
+    r'NEW\s+DELHI|DELHI|MUMBAI|BOMBAY|BANGALORE|BENGALURU|HYDERABAD|CHENNAI|'
+    r'KOLKATA|CALCUTTA|PUNE|AHMEDABAD|SURAT|JAIPUR|LUCKNOW|KANPUR|NAGPUR|'
+    r'INDORE|BHOPAL|PATNA|VADODARA|LUDHIANA|AGRA|NASHIK|COIMBATORE|MADURAI|'
+    r'KOCHI|COCHIN|THIRUVANANTHAPURAM|TRIVANDRUM|MYSORE|MYSURU|MANGALORE|'
+    r'VISAKHAPATNAM|VIJAYAWADA|BHUBANESWAR|GUWAHATI|CHANDIGARH|DEHRADUN|'
+    r'NOIDA|GURGAON|GURUGRAM|GHAZIABAD|FARIDABAD|THANE|NAVI\s+MUMBAI|GOA|'
+    r'RAIPUR|RANCHI|SRINAGAR|JAMMU|AMRITSAR|VARANASI|ALLAHABAD|PRAYAGRAJ)'
+    r'[\s\:\-\.,]*[1-9][0-9]{5}\b',
     caseSensitive: false,
   );
 
@@ -67,14 +79,15 @@ class PiiScrubber {
     // Redact emails
     sanitized = sanitized.replaceAll(_emailRegex, '[EMAIL_REDACTED]');
 
-    // Redact phone numbers
-    sanitized = sanitized.replaceAll(_phoneRegex, '[PHONE_REDACTED]');
-
     // Redact UHID / MRN
     sanitized = sanitized.replaceAll(_uhidRegex, '[UHID_REDACTED]');
 
-    // Redact Aadhaar
+    // Redact Aadhaar before phones, so a 12-digit run is not half-matched
+    // as a phone number.
     sanitized = sanitized.replaceAll(_aadhaarRegex, '[AADHAAR_REDACTED]');
+
+    // Redact phone numbers
+    sanitized = sanitized.replaceAll(_phoneRegex, '[PHONE_REDACTED]');
 
     // Redact PIN codes
     sanitized = sanitized.replaceAll(_pinCodeRegex, '[PIN_REDACTED]');

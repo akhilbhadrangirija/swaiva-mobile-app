@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../app/theme/app_colors.dart';
-import '../../../app/theme/app_typography.dart';
+import '../../../app/theme/swaiva_colors.dart';
 import '../../../core/ai/writer/writer_preference.dart';
 import '../../../core/ai/writer/writer_providers.dart';
 import '../../../core/ai/writer/writer_selector.dart';
@@ -10,6 +9,7 @@ import '../../../core/database/models/consent_record.dart';
 import '../../consent/presentation/consent_notice_sheet.dart';
 import '../../consent/presentation/consent_providers.dart';
 import '../../profiles/presentation/active_profile_provider.dart';
+import '../../../shared/widgets/sw_components.dart';
 
 /// Privacy Center: who writes Ask answers. Choosing Google AI goes through
 /// the `explain` consent notice first.
@@ -53,77 +53,80 @@ class AnswerWriterSection extends ConsumerWidget {
       ref.read(writerPreferenceProvider.notifier).set(next);
     }
 
+    final c = context.sw;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text('ANSWERS WRITTEN BY', style: AppTypography.eyebrow),
-        const SizedBox(height: 6),
-        Material(
-          color: AppColors.soft,
-          borderRadius: BorderRadius.circular(24),
-          clipBehavior: Clip.antiAlias,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(4, 8, 8, 8),
-            child: RadioGroup<WriterPreference>(
-              groupValue: choice,
-              onChanged: choose,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final p in WriterPreference.values)
-                    RadioListTile<WriterPreference>(
-                      key: ValueKey('answer-writer-${p.value}'),
-                      value: p,
-                      contentPadding: const EdgeInsets.only(left: 4),
-                      title: Text(_copy[p]!.$1, style: _title),
-                      subtitle: Text(_copy[p]!.$2, style: _subtitle),
+        const GroupTitle('Answers written by'),
+        RadioGroup<WriterPreference>(
+          groupValue: choice,
+          onChanged: choose,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final p in WriterPreference.values)
+                SwOption(
+                  key: ValueKey('answer-writer-${p.value}'),
+                  icon: _icons[p]!.$1,
+                  tone: _icons[p]!.$2,
+                  title: _copy[p]!.$1,
+                  subtitle: _copy[p]!.$2,
+                  selected: p == choice,
+                  onTap: () => choose(p),
+                  trailing: Radio<WriterPreference>(
+                    value: p,
+                    fillColor: WidgetStateProperty.resolveWith(
+                      (states) => states.contains(WidgetState.selected)
+                          ? (c.isLight ? c.onHighlight : c.primary)
+                          : c.textMuted,
                     ),
-                  if (choice == WriterPreference.cloud && !explainOn)
-                    const _Note(
-                      key: ValueKey('answer-writer-consent-off'),
-                      text:
-                          '"Explain results with Google AI" is off, so Gemma '
-                          'writes answers when it can.',
-                    ),
-                  if (kAiPathOverride != 'auto')
-                    const _Note(
-                      text: 'This test build forces $kAiPathOverride answers.',
-                    ),
-                ],
-              ),
-            ),
+                  ),
+                ),
+              if (choice == WriterPreference.cloud && !explainOn)
+                const _Note(
+                  key: ValueKey('answer-writer-consent-off'),
+                  text:
+                      '"Explain results with Google AI" is off, so Gemma '
+                      'writes answers when it can.',
+                ),
+              if (kAiPathOverride != 'auto')
+                const _Note(
+                  text: 'This test build forces $kAiPathOverride answers.',
+                ),
+            ],
           ),
         ),
       ],
     );
   }
 
-  static const _title = TextStyle(
-    fontFamily: AppTypography.fontSans,
-    fontSize: 14,
-    color: AppColors.bright,
-  );
-  static const _subtitle = TextStyle(
-    fontFamily: AppTypography.fontSans,
-    fontSize: 12,
-    color: AppColors.softText,
-  );
+  static const _icons = {
+    WriterPreference.auto: (Icons.auto_mode_rounded, IconChipTone.blue),
+    WriterPreference.onDevice: (Icons.memory_rounded, IconChipTone.green),
+    WriterPreference.cloud: (Icons.cloud_outlined, IconChipTone.violet),
+  };
 }
 
+/// A short warning under the choices.
 class _Note extends StatelessWidget {
   final String text;
   const _Note({super.key, required this.text});
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
-    child: Text(
-      text,
-      style: const TextStyle(
-        fontFamily: AppTypography.fontSans,
-        fontSize: 12,
-        color: AppColors.review,
+  Widget build(BuildContext context) {
+    final c = context.sw;
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      decoration: BoxDecoration(
+        color: c.warnBg,
+        borderRadius: BorderRadius.circular(c.isLight ? 16 : 12),
+        border: c.isLight ? null : Border.all(color: c.warnBorder),
       ),
-    ),
-  );
+      child: Text(
+        text,
+        style: TextStyle(fontSize: 12, height: 1.4, color: c.warnFg),
+      ),
+    );
+  }
 }

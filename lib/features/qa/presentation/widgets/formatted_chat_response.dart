@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_typography.dart';
+import '../../../../app/theme/swaiva_colors.dart';
 
 /// Formats clinical chat responses with enhanced readability:
 /// - Markdown bold (**text**) and italic (*text*)
@@ -26,35 +26,41 @@ class FormattedChatResponse extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.sw;
+    // `.msg-a p`: 14px, 1.6 line height, answer text colour.
     final style = baseStyle ??
-        const TextStyle(
+        TextStyle(
           fontFamily: AppTypography.fontSans,
           fontSize: 14,
-          height: 1.55,
-          color: AppColors.paperStrong,
+          height: 1.6,
+          color: c.answerText,
         );
 
     final blocks = _parseBlocks(text);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: blocks.map((block) => _buildBlockWidget(block, style)).toList(),
+      children: blocks.map((block) => _buildBlockWidget(c, block, style)).toList(),
     );
   }
 
-  Widget _buildBlockWidget(_ContentBlock block, TextStyle baseStyle) {
+  Widget _buildBlockWidget(
+    SwaivaColors c,
+    _ContentBlock block,
+    TextStyle baseStyle,
+  ) {
     switch (block.type) {
       case _BlockType.heading:
         return Padding(
           padding: const EdgeInsets.only(top: 8, bottom: 4),
           child: Text(
             block.text,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: AppTypography.fontSans,
               fontSize: 15,
               fontWeight: FontWeight.w700,
               letterSpacing: -0.3,
-              color: AppColors.paperStrong,
+              color: c.answerText,
             ),
           ),
         );
@@ -66,16 +72,16 @@ class FormattedChatResponse extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                margin: const EdgeInsets.only(top: 7, right: 9),
+                margin: const EdgeInsets.only(top: 9, left: 4, right: 9),
                 width: 5,
                 height: 5,
-                decoration: const BoxDecoration(
-                  color: AppColors.accent,
+                decoration: BoxDecoration(
+                  color: c.textSoft,
                   shape: BoxShape.circle,
                 ),
               ),
               Expanded(
-                child: _buildRichText(block.text, baseStyle),
+                child: _buildRichText(c, block.text, baseStyle),
               ),
             ],
           ),
@@ -84,25 +90,30 @@ class FormattedChatResponse extends StatelessWidget {
       case _BlockType.note:
         return Container(
           margin: const EdgeInsets.symmetric(vertical: 6),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
           decoration: BoxDecoration(
-            color: const Color(0x0F155E9F),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: const Color(0x24155E9F)),
+            color: c.surfaceSub,
+            borderRadius: BorderRadius.circular(c.isLight ? 16 : 12),
+            border: c.cardBorder,
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Padding(
-                padding: EdgeInsets.only(top: 2, right: 8),
-                child: Icon(Icons.info_outline_rounded, size: 14, color: AppColors.accent),
+              Padding(
+                padding: const EdgeInsets.only(top: 2, right: 8),
+                child: Icon(
+                  Icons.info_outline_rounded,
+                  size: 14,
+                  color: c.textSoft,
+                ),
               ),
               Expanded(
                 child: _buildRichText(
+                  c,
                   block.text,
                   baseStyle.copyWith(
                     fontSize: 13,
-                    color: const Color(0xFF324D63),
+                    color: c.textSoft,
                     fontStyle: FontStyle.italic,
                   ),
                 ),
@@ -114,13 +125,13 @@ class FormattedChatResponse extends StatelessWidget {
       case _BlockType.paragraph:
         return Padding(
           padding: const EdgeInsets.only(bottom: 8),
-          child: _buildRichText(block.text, baseStyle),
+          child: _buildRichText(c, block.text, baseStyle),
         );
     }
   }
 
-  Widget _buildRichText(String rawText, TextStyle baseStyle) {
-    final spans = _parseInlineSpans(rawText, baseStyle);
+  Widget _buildRichText(SwaivaColors c, String rawText, TextStyle baseStyle) {
+    final spans = _parseInlineSpans(c, rawText, baseStyle);
     return Text.rich(
       TextSpan(
         style: baseStyle,
@@ -129,7 +140,11 @@ class FormattedChatResponse extends StatelessWidget {
     );
   }
 
-  List<InlineSpan> _parseInlineSpans(String rawText, TextStyle baseStyle) {
+  List<InlineSpan> _parseInlineSpans(
+    SwaivaColors c,
+    String rawText,
+    TextStyle baseStyle,
+  ) {
     final spans = <InlineSpan>[];
 
     // Regular expression matching:
@@ -165,7 +180,7 @@ class FormattedChatResponse extends StatelessWidget {
             text: content,
             style: baseStyle.copyWith(
               fontWeight: FontWeight.w700,
-              color: AppColors.paperStrong,
+              color: c.answerText,
             ),
           ),
         );
@@ -184,36 +199,26 @@ class FormattedChatResponse extends StatelessWidget {
         // Flag: (HIGH), (LOW), (ABNORMAL)
         final isHigh = matchedText.toUpperCase().contains('HIGH');
         final isLow = matchedText.toUpperCase().contains('LOW');
-        final bgColor = isHigh
-            ? const Color(0x1FD9773F)
+        // Status fg on its own bg, like `.badge`.
+        final (textColor, bgColor) = isHigh
+            ? (c.highFg, c.highBg)
             : isLow
-                ? const Color(0x1F8B7CF0)
-                : const Color(0x1FD3A21C);
-        final textColor = isHigh
-            ? const Color(0xFFC04E18)
-            : isLow
-                ? const Color(0xFF5A48C8)
-                : const Color(0xFF9A740C);
+                ? (c.lowFg, c.lowBg)
+                : (c.reviewFg, c.reviewBg);
 
         spans.add(
           WidgetSpan(
             alignment: PlaceholderAlignment.middle,
             child: Container(
               margin: const EdgeInsets.symmetric(horizontal: 3),
-              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
                 color: bgColor,
-                borderRadius: BorderRadius.circular(5),
-                border: Border.all(color: textColor.withValues(alpha: 0.35)),
+                borderRadius: BorderRadius.circular(7),
               ),
               child: Text(
                 matchedText.replaceAll(RegExp(r'[\(\)\[\]]'), '').trim(),
-                style: TextStyle(
-                  fontFamily: AppTypography.fontMono,
-                  fontSize: 9,
-                  fontWeight: FontWeight.w700,
-                  color: textColor,
-                ),
+                style: AppTypography.badge.copyWith(color: textColor),
               ),
             ),
           ),
@@ -225,27 +230,21 @@ class FormattedChatResponse extends StatelessWidget {
             alignment: PlaceholderAlignment.middle,
             child: Container(
               margin: const EdgeInsets.symmetric(horizontal: 3),
-              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
-                color: const Color(0x121F3447),
-                borderRadius: BorderRadius.circular(5),
-                border: Border.all(color: const Color(0x2E1F3447)),
+                color: c.neutralBg,
+                borderRadius: BorderRadius.circular(7),
               ),
               child: Text(
                 matchedText.replaceAll(RegExp(r'[\[\]]'), '').trim(),
-                style: const TextStyle(
-                  fontFamily: AppTypography.fontMono,
-                  fontSize: 9,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF425A6C),
-                ),
+                style: AppTypography.badge.copyWith(color: c.neutralFg),
               ),
             ),
           ),
         );
       } else if (match.group(6) != null) {
         for (final m in RegExp(r'\d+').allMatches(matchedText)) {
-          spans.add(_sourceLink(int.parse(m.group(0)!)));
+          spans.add(_sourceLink(c, int.parse(m.group(0)!)));
         }
       } else if (match.group(5) != null) {
         // Numeric measurement: e.g. 98 mg/dL
@@ -254,8 +253,8 @@ class FormattedChatResponse extends StatelessWidget {
             text: matchedText,
             style: baseStyle.copyWith(
               fontFamily: AppTypography.fontMono,
-              fontWeight: FontWeight.w700,
-              color: const Color(0xFF0F3A60),
+              fontWeight: FontWeight.w500,
+              color: c.title,
             ),
           ),
         );
@@ -271,8 +270,8 @@ class FormattedChatResponse extends StatelessWidget {
     return spans;
   }
 
-  /// A small numbered pill, like the badges in the history card.
-  InlineSpan _sourceLink(int n) => WidgetSpan(
+  /// `.cite`: a small numbered pill that opens the source.
+  InlineSpan _sourceLink(SwaivaColors c, int n) => WidgetSpan(
     alignment: PlaceholderAlignment.middle,
     child: Semantics(
       button: onSourceLinkTap != null,
@@ -282,19 +281,19 @@ class FormattedChatResponse extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: onSourceLinkTap == null ? null : () => onSourceLinkTap!(n),
         child: Container(
-          margin: const EdgeInsets.only(left: 2, right: 1),
-          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+          margin: const EdgeInsets.symmetric(horizontal: 2),
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
           decoration: BoxDecoration(
-            color: const Color(0x1F155E9F),
-            borderRadius: BorderRadius.circular(4),
+            color: c.citeBg,
+            borderRadius: BorderRadius.circular(8),
           ),
           child: Text(
             '$n',
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: AppTypography.fontMono,
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
-              color: AppColors.accent,
+              fontSize: 11,
+              fontWeight: FontWeight.w500,
+              color: c.citeFg,
             ),
           ),
         ),

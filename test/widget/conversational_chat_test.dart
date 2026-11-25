@@ -88,9 +88,9 @@ void main() {
       await tester.pumpAndSettle();
 
       // Verify Header and Model Attribution Badge exist
-      expect(find.text('Health Q&A'), findsOneWidget);
+      expect(find.text('Ask your records'), findsOneWidget);
       expect(find.byType(ModelAttributionBadge), findsWidgets);
-      expect(find.text('TRY ASKING'), findsOneWidget);
+      expect(find.text('Ask your health memory'), findsOneWidget);
 
       // Submit a query via TextField
       final inputFinder = find.byType(TextField);
@@ -139,7 +139,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // History should be cleared, returning to empty state
-      expect(find.text('TRY ASKING'), findsOneWidget);
+      expect(find.text('Ask your health memory'), findsOneWidget);
 
       // Verify sending "Hi" returns a warm conversational greeting instead of a vault search failure
       await tester.enterText(inputFinder, 'Hi');

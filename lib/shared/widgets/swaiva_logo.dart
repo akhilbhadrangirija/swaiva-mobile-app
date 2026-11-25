@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../../app/theme/app_colors.dart';
+import '../../app/theme/swaiva_colors.dart';
 
 /// Vector Swaiva atomic/orbital logo (3 intersecting ellipses rotated by 60 degrees)
 /// matching the SVG `<symbol id="logo">` from the HTML reference.
@@ -20,7 +20,7 @@ class SwaivaLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final logoColor = color ?? AppColors.blue;
+    final logoColor = color ?? context.sw.primary;
     return SizedBox(
       width: size,
       height: size,

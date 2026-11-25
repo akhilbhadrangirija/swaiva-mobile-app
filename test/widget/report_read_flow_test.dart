@@ -12,6 +12,7 @@ import 'package:swaiva_app/features/consent/data/consent_repository.dart';
 import 'package:swaiva_app/features/extraction/data/ocr_reader.dart';
 import 'package:swaiva_app/features/extraction/presentation/report_read_flow.dart';
 import 'package:swaiva_app/features/vault/presentation/vault_providers.dart';
+import 'package:swaiva_app/shared/widgets/sw_components.dart';
 
 import '../helpers/cloud_fakes.dart';
 
@@ -150,7 +151,7 @@ void main() {
     expect(db.getSendLog(profileId: 1), isEmpty);
 
     // Save is disabled until a row is complete.
-    final save = tester.widget<FilledButton>(
+    final save = tester.widget<SwButton>(
         find.byKey(const ValueKey('draft-save')));
     expect(save.onPressed, isNull);
 
@@ -184,7 +185,9 @@ void main() {
     await tester.tap(find.text('import'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Nothing leaves this phone'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('draft-cancel')));
+    await tester.tap(find.descendant(
+        of: find.byKey(const ValueKey('draft-cancel')),
+        matching: find.byTooltip('Close')));
     await tester.pumpAndSettle();
     expect(results, [0]);
     expect(db.getObservationsForDocument('d1', profileId: 1), isEmpty);

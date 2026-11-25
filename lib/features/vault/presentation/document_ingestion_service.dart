@@ -1,14 +1,16 @@
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_mlkit_document_scanner/google_mlkit_document_scanner.dart';
 import 'package:intl/intl.dart';
 
-import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_typography.dart';
+import '../../../app/theme/swaiva_colors.dart';
 import '../../../core/ai/local_document_extractor.dart';
+import '../../../shared/widgets/sw_components.dart';
 import '../../extraction/presentation/report_read_flow.dart';
 import 'vault_providers.dart';
 
@@ -20,6 +22,7 @@ class DocumentIngestionService {
     required WidgetRef ref,
     void Function(String status)? onProgress,
   }) async {
+    _ImportProgress? progress;
     try {
       final scanner = DocumentScanner(
         options: DocumentScannerOptions(
@@ -35,6 +38,14 @@ class DocumentIngestionService {
         return null;
       }
 
+      if (context.mounted) {
+        progress = _ImportProgress.show(
+          context,
+          title: images.length == 1
+              ? 'Reading your scan'
+              : 'Reading ${images.length} scans',
+        );
+      }
       onProgress?.call('Encrypting scans into private vault...');
       final repo = ref.read(documentVaultRepositoryProvider);
       final db = ref.read(databaseProvider);
@@ -46,6 +57,7 @@ class DocumentIngestionService {
         final path = images[i];
         final file = File(path);
         if (await file.exists()) {
+          progress?.step.value = 0;
           onProgress?.call('Encrypting scan ${i + 1} of ${images.length}...');
           final bytes = await file.readAsBytes();
           final doc = await repo.ingestBytes(
@@ -54,6 +66,7 @@ class DocumentIngestionService {
             mimeType: 'image/jpeg',
             reportDate: DateTime.now().millisecondsSinceEpoch,
           );
+          progress?.step.value = 1;
 
           try {
             // Everyday phones: Gemini (read_report on) or manual entry,
@@ -87,6 +100,7 @@ class DocumentIngestionService {
       }
 
       ref.read(documentListProvider.notifier).refresh();
+      progress?.close();
 
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -96,19 +110,16 @@ class DocumentIngestionService {
                   ? 'Report scanned and $totalExtracted facts extracted to vault!'
                   : 'Report saved to vault. Tap "Extract Facts" on the timeline to parse.',
             ),
-            backgroundColor: AppColors.soft,
           ),
         );
       }
       return totalExtracted;
     } catch (e) {
+      progress?.close();
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Document scanner notice: $e'),
-            backgroundColor: AppColors.soft,
-          ),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Document scanner notice: $e')));
       }
       return null;
     }
@@ -120,6 +131,7 @@ class DocumentIngestionService {
     required WidgetRef ref,
     void Function(String status)? onProgress,
   }) async {
+    _ImportProgress? progress;
     try {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
@@ -131,6 +143,14 @@ class DocumentIngestionService {
         return null;
       }
 
+      if (context.mounted) {
+        progress = _ImportProgress.show(
+          context,
+          title: result.files.length == 1
+              ? 'Reading ${result.files.first.name}'
+              : 'Reading ${result.files.length} files',
+        );
+      }
       onProgress?.call('Encrypting files into private vault...');
       final repo = ref.read(documentVaultRepositoryProvider);
       final db = ref.read(databaseProvider);
@@ -141,6 +161,7 @@ class DocumentIngestionService {
       for (int i = 0; i < result.files.length; i++) {
         final f = result.files[i];
         if (f.path != null) {
+          progress?.step.value = 0;
           onProgress?.call('Encrypting ${f.name}...');
           final file = File(f.path!);
           final bytes = await file.readAsBytes();
@@ -151,6 +172,7 @@ class DocumentIngestionService {
             mimeType: isPdf ? 'application/pdf' : 'image/${f.extension}',
             reportDate: DateTime.now().millisecondsSinceEpoch,
           );
+          progress?.step.value = 1;
 
           try {
             // Everyday phones: Gemini (read_report on) or manual entry,
@@ -184,6 +206,7 @@ class DocumentIngestionService {
       }
 
       ref.read(documentListProvider.notifier).refresh();
+      progress?.close();
 
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -193,25 +216,22 @@ class DocumentIngestionService {
                   ? 'Imported and extracted $totalExtracted facts into vault!'
                   : 'File imported to vault. Tap "Extract Facts" to parse.',
             ),
-            backgroundColor: AppColors.soft,
           ),
         );
       }
       return totalExtracted;
     } catch (e) {
+      progress?.close();
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('File import notice: $e'),
-            backgroundColor: AppColors.soft,
-          ),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('File import notice: $e')));
       }
       return null;
     }
   }
 
-  /// Opens the "Add a record" bottom modal sheet matching the design.
+  /// Opens the "Add a record" sheet (design `openImport`): scan, upload or
+  /// load the sample reports.
   static Future<void> showAddRecordSheet({
     required BuildContext context,
     required WidgetRef ref,
@@ -219,219 +239,245 @@ class DocumentIngestionService {
     VoidCallback? onPickSelected,
     VoidCallback? onDone,
   }) async {
-    await showModalBottomSheet<void>(
-      context: context,
-      useRootNavigator: true,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (ctx) {
-        return SafeArea(
-          top: false,
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(18, 10, 18, 28),
-            decoration: const BoxDecoration(
-              color: Color(0xFF10171F),
-              borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-              border: Border(
-                top: BorderSide(color: Color(0x24CADDEF), width: 1),
-              ),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 38,
-                    height: 4,
-                    margin: const EdgeInsets.only(bottom: 14),
-                    decoration: BoxDecoration(
-                      color: const Color(0x33CADDEF),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                  ),
-                ),
-                const Text(
-                  'Add a record',
-                  style: TextStyle(
-                    fontFamily: AppTypography.fontSans,
-                    fontSize: 19,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: -0.6,
-                    color: AppColors.bright,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                const Text(
-                  'Files are encrypted on this phone the moment they arrive, then read on-device. Nothing is uploaded.',
-                  style: TextStyle(
-                    fontFamily: AppTypography.fontSans,
-                    fontSize: 14,
-                    height: 1.5,
-                    color: Color(0xFF8CA0B1),
-                  ),
-                ),
-                const SizedBox(height: 14),
-
-                // Option 1: Scan document
-                _buildSheetOption(
-                  icon: Icons.camera_alt_outlined,
-                  iconBg: const Color(0x246FB1FF),
-                  iconColor: AppColors.blue,
-                  title: 'Scan document',
-                  subtitle: 'Camera · multi-page · auto edge detection',
-                  onTap: () async {
-                    Navigator.pop(ctx);
-                    if (onScanSelected != null) {
-                      onScanSelected();
-                    } else {
-                      final count = await scanDocument(
-                        context: context,
-                        ref: ref,
-                      );
-                      if (count != null && onDone != null) onDone();
-                    }
-                  },
-                ),
-                const SizedBox(height: 8),
-
-                // Option 2: Import PDF or image
-                _buildSheetOption(
-                  icon: Icons.upload_file_outlined,
-                  iconBg: const Color(0x26B6A2FF),
-                  iconColor: const Color(0xFFD8CCFF),
-                  title: 'Import PDF or image',
-                  subtitle:
-                      'From Files, Downloads or Gallery · multiple allowed',
-                  onTap: () async {
-                    Navigator.pop(ctx);
-                    if (onPickSelected != null) {
-                      onPickSelected();
-                    } else {
-                      final count = await pickFiles(context: context, ref: ref);
-                      if (count != null && onDone != null) onDone();
-                    }
-                  },
-                ),
-                const SizedBox(height: 8),
-
-                // Option 3: Demo Lab Records
-                _buildSheetOption(
-                  icon: Icons.auto_stories_outlined,
-                  iconBg: const Color(0x293D9A7A),
-                  iconColor: const Color(0xFF8FE0BD),
-                  title: 'Load Sample Lab Reports (Demo)',
-                  subtitle:
-                      'Populate 3 realistic reports (HbA1c, Glucose, Lipids) instantly',
-                  onTap: () async {
-                    Navigator.pop(ctx);
-                    await ref
-                        .read(documentListProvider.notifier)
-                        .seedDemoData();
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            'Sample health records loaded into vault!',
-                          ),
-                          backgroundColor: AppColors.soft,
-                        ),
-                      );
-                      if (onDone != null) onDone();
-                    }
-                  },
-                ),
-                const SizedBox(height: 16),
-
-                // Zero-egress chip
-                const Center(
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.lock_outline,
-                        size: 14,
-                        color: Color(0xFF8CA0B1),
-                      ),
-                      SizedBox(width: 6),
-                      Text(
-                        'AES-256-GCM VAULT · WORKS OFFLINE',
-                        style: TextStyle(
-                          fontFamily: AppTypography.fontMono,
-                          fontSize: 8.5,
-                          fontWeight: FontWeight.w500,
-                          letterSpacing: 0.8,
-                          color: Color(0xFF8CA0B1),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+    // Same look as showSwSheet, on the root navigator so the sheet covers
+    // the bottom nav.
+    await showSwSheet<void>(context, useRootNavigator: true, (ctx) {
+      final sc = ctx.sw;
+      return SwSheet(
+        title: 'Add a record',
+        subtitle:
+            'Encrypted on this phone the moment it arrives, then read on '
+            'the phone.',
+        children: [
+          SwOption(
+            key: const ValueKey('add-record-scan'),
+            icon: Icons.photo_camera_outlined,
+            title: 'Scan a report',
+            subtitle: 'Camera, multi-page, with edge detection',
+            onTap: () async {
+              Navigator.pop(ctx);
+              if (onScanSelected != null) {
+                onScanSelected();
+              } else {
+                final count = await scanDocument(context: context, ref: ref);
+                if (count != null && onDone != null) onDone();
+              }
+            },
           ),
-        );
-      },
+          SwOption(
+            key: const ValueKey('add-record-upload'),
+            icon: Icons.upload_file_outlined,
+            tone: IconChipTone.violet,
+            title: 'Upload PDF or image',
+            subtitle: 'From files, downloads or gallery · several at once',
+            onTap: () async {
+              Navigator.pop(ctx);
+              if (onPickSelected != null) {
+                onPickSelected();
+              } else {
+                final count = await pickFiles(context: context, ref: ref);
+                if (count != null && onDone != null) onDone();
+              }
+            },
+          ),
+          SwOption(
+            key: const ValueKey('add-record-sample'),
+            icon: Icons.description_outlined,
+            tone: IconChipTone.green,
+            title: 'Use sample reports',
+            subtitle: 'Fictional demo reports: HbA1c, glucose, lipids',
+            onTap: () async {
+              Navigator.pop(ctx);
+              await ref.read(documentListProvider.notifier).seedDemoData();
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Sample health records loaded into vault!'),
+                  ),
+                );
+                if (onDone != null) onDone();
+              }
+            },
+          ),
+          const SizedBox(height: 14),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.lock_outline, size: 13, color: sc.textMuted),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  'AES-256 VAULT · OCR ON THIS PHONE',
+                  textAlign: TextAlign.center,
+                  style: AppTypography.eyebrow.copyWith(
+                    color: sc.textMuted,
+                    letterSpacing: 0.8,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      );
+    });
+  }
+}
+
+/// The import steps (design `startImport`), shown as a full screen while a
+/// file is encrypted and read. Step 0 is "saved and encrypted"; after it the
+/// reading steps run inside one call, so they show together as in progress
+/// rather than ticking off one by one.
+class _ImportProgress {
+  final NavigatorState _navigator;
+  final Route<void> _route;
+  final ValueNotifier<int> step;
+
+  _ImportProgress._(this._navigator, this._route, this.step);
+
+  static _ImportProgress show(BuildContext context, {required String title}) {
+    final step = ValueNotifier<int>(0);
+    final route = MaterialPageRoute<void>(
+      fullscreenDialog: true,
+      builder: (_) => _ImportStepsScreen(title: title, step: step),
     );
+    final navigator = Navigator.of(context);
+    navigator.push(route);
+    return _ImportProgress._(navigator, route, step);
   }
 
-  static Widget _buildSheetOption({
-    required IconData icon,
-    required Color iconBg,
-    required Color iconColor,
-    required String title,
-    required String subtitle,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(18),
-      child: Container(
-        padding: const EdgeInsets.all(13),
-        decoration: BoxDecoration(
-          color: const Color(0x09FFFFFF),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: const Color(0x1CCADDEF)),
-        ),
-        child: Row(
+  void close() {
+    if (_route.isActive) _navigator.removeRoute(_route);
+  }
+}
+
+class _ImportStepsScreen extends StatelessWidget {
+  final String title;
+  final ValueListenable<int> step;
+  const _ImportStepsScreen({required this.title, required this.step});
+
+  static const _steps = [
+    ('Saved and encrypted on this phone', 'The original file stays here'),
+    ('Reading the text on this phone', 'ML Kit text recognition'),
+    (
+      'Removing names, phone numbers and IDs',
+      'Done on this phone before anything else',
+    ),
+    ('Turning text into results', 'You check the rows before they are saved'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sw;
+    return Scaffold(
+      backgroundColor: c.ground,
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: iconBg,
-                borderRadius: BorderRadius.circular(13),
-              ),
-              child: Center(child: Icon(icon, color: iconColor, size: 20)),
-            ),
-            const SizedBox(width: 12),
+            ScreenBar(title: title, subtitle: 'For your records', close: true),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontFamily: AppTypography.fontSans,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.bright,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    subtitle,
-                    style: const TextStyle(
-                      fontFamily: AppTypography.fontSans,
-                      fontSize: 12,
-                      color: AppColors.muted,
-                    ),
-                  ),
-                ],
+              child: ValueListenableBuilder<int>(
+                valueListenable: step,
+                builder: (context, n, _) => ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                  children: [
+                    for (var i = 0; i < _steps.length; i++)
+                      _StepRow(
+                        index: i,
+                        title: _steps[i].$1,
+                        subtitle: _steps[i].$2,
+                        done: i < n,
+                        // The steps after "saved" happen inside one read.
+                        now: n == 0 ? i == 0 : i >= n,
+                      ),
+                  ],
+                ),
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// `.step`: number circle, title, small line. Done = tick, now = spinner.
+class _StepRow extends StatelessWidget {
+  final int index;
+  final String title;
+  final String subtitle;
+  final bool done;
+  final bool now;
+  const _StepRow({
+    required this.index,
+    required this.title,
+    required this.subtitle,
+    required this.done,
+    required this.now,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sw;
+    final circleBg = done ? c.okBg : Colors.transparent;
+    final circleFg = done ? c.okFg : (now ? c.link : c.textMuted);
+    final circleBorder = done ? c.okBg : (now ? c.focus : c.line);
+    // Steps not reached yet use the muted text colour rather than an
+    // opacity, so their text still meets AA contrast.
+    final pending = !done && !now;
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: c.lineSoft)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 26,
+            height: 26,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: circleBg,
+              border: Border.all(color: circleBorder),
+            ),
+            child: done
+                ? Icon(Icons.check_rounded, size: 14, color: circleFg)
+                : now
+                ? SizedBox(
+                    width: 12,
+                    height: 12,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 1.6,
+                      color: circleFg,
+                    ),
+                  )
+                : Text(
+                    '${index + 1}',
+                    style: TextStyle(fontSize: 12, color: circleFg),
+                  ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: AppTypography.cardTitle.copyWith(
+                    color: pending ? c.textMuted : c.text,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: AppTypography.cardSub.copyWith(color: c.textMuted),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

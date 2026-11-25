@@ -155,6 +155,35 @@ void main() {
     });
   });
 
+  group('QaToolDispatcher whole-word matching', () {
+    test('"range" alone does not mean out of range', () {
+      final result = dispatcher.tryDispatch('What is the normal range for TSH?');
+      expect(result?.toolName, isNot('get_out_of_range_tests'));
+    });
+
+    test('"follow" and "below" do not count as "low"', () {
+      final result =
+          dispatcher.tryDispatch('Should I follow up on these test results?');
+      expect(result?.toolName, isNot('get_out_of_range_tests'));
+    });
+
+    test('"low" as a word still finds out-of-range results', () {
+      final result = dispatcher.tryDispatch('Which results were low?');
+      expect(result?.toolName, 'get_out_of_range_tests');
+    });
+
+    test('"supplement" does not pick post-meal sugar', () {
+      final result =
+          dispatcher.tryDispatch('Does a supplement change my sugar?');
+      expect(result?.arguments['test'], 'GLUCOSE_FASTING');
+    });
+
+    test('"pp sugar" picks post-meal sugar', () {
+      final result = dispatcher.tryDispatch('What is my pp sugar?');
+      expect(result?.arguments['test'], 'GLUCOSE_PP');
+    });
+  });
+
   group('GroundedQaService Integration with QaToolDispatcher', () {
     test('Answers "How has my sugar changed across my last 3 reports?" via tool dispatch', () async {
       final response = await qaService.answerQuestion('How has my sugar changed across my last 3 reports?');

@@ -192,3 +192,32 @@ Found on the second test phone (Nothing Phone (1), fingerprint hardware, no scre
 - `MainActivity` exposes `swaiva/device_security › isDeviceSecure` (`KeyguardManager.isDeviceSecure`). `BiometricService.isDeviceSecure` asks it on Android only (true elsewhere or if the check fails, keeping the old behaviour); tests inject the answer.
 - No screen lock ⇒ `AppLockState.noScreenLock`: the vault opens without a prompt, "Lock vault now" and the 60-second re-lock do nothing, and Privacy Center's App Lock row says "This phone has no screen lock, so Swaiva cannot lock. Set a PIN or fingerprint in Android Settings › Security to use it." The user's lock setting is kept, and a screen lock set up later is noticed on the next resume. The prompt errors `NotAvailable`, `PasscodeNotSet` and `NotEnrolled` are treated the same way.
 - Records stay encrypted at rest either way (database key and vault key in the Android Keystore); the app lock only hides the screen, and without a phone lock it could not do that safely.
+
+## D-038 Light theme and the new design layout (25 Nov 2026)
+The new design (`swaiva-mobile-2.html`) comes with its own palette (a light "Sage" mode with lime and black). We follow its layout, components and spacing but keep the app's colours:
+- **Dark** keeps Cosmic Slate exactly as it was (it is the design's dark mode too).
+- **Light** is the same slate-blue family on a cool light ground: ink `#0B0E12` takes the design's black, pastel blue `#B4D7FF` takes its lime "on" accent, and surfaces are `#FBFCFD` / `#EEF2F6` / `#EBF0F4` on `#E3E9EF`. Its layout follows the design's light mode: borderless filled cards, rounder radii, white round icon chips, an ink pill nav with the add button to its left.
+- **Tokens:** colours live in one `ThemeExtension` (`SwaivaColors`, read with `context.sw`) with dark and light values. `AppColors` (dark-only constants) was removed so no screen can keep a dark-only colour. Fixed exceptions, which look the same in both themes: rendered document pages, the PDF preview and the QR code (white paper).
+- **Contrast:** `test/unit/theme/contrast_test.dart` checks every text/background pair for WCAG AA in both themes: 4.5:1 for text, 3:1 for icons and large text, with translucent fills blended over what they sit on. Four colours were darkened to pass:
+  - dark paper body: `#526A7E` → `#4D6579`
+  - paper badges: high, ok and review
+- **Appearance:** Privacy Center › Appearance offers System / Light / Dark, stored in `app_settings.appearance`. The default follows the phone.
+- **Home:**
+  - Two tiles follow the design: "Add a report" opens the add sheet, which holds the scan and upload choices that used to be inline buttons; "Visit brief" opens the brief in Ask.
+  - Hero chips say "Records stay here" and "Gemini · only with consent".
+  - Timeline rows show a flag badge (`3 HIGH`, `PRESCRIPTION`, `IN RANGE`).
+- **Header and nav:** the bell opens Family alerts (it only showed a static message before); the greeting follows the time of day; the nav tab reads "Ask".
+- **Not taken from the design:** the profile switcher and "Add a parent" (one owner per phone, D-029).
+
+## D-039 Fixes from a code review (25 Nov 2026)
+- **Master key:** `KeystoreProvider` makes a new key only when storage says there is none. A failed read, a bad base64 value or a key of the wrong length throws `MasterKeyUnavailable` and leaves the stored key alone (a new key would make every saved file unreadable). A failed write also throws now. Concurrent first calls share one load. Only test runs with no plugin or no binding fall back to an in-memory key.
+- **PII scrubber:** a 6-digit number is treated as a PIN code only after a PIN/postal word or an Indian city name (list in `pii_scrubber.dart`), so lab values like a platelet count of 250000 survive. Aadhaar runs before phones, and the phone pattern may not start inside a longer digit run; a leading `0` counts as part of the phone.
+- **Units:** `mmol/L` stays `mmol/L` (it equals `mEq/L` only for monovalent ions); the micro sign `µIU/mL` maps to `μIU/mL`.
+- **Review screen:** edits go through `ObservationEdit`: the value is the single number in the text (minus signs kept; two numbers or none → no number), an edited range is re-parsed with `DraftResult.parseRange`, and the flag is recomputed with `DraftSaver.flagFor`. With nothing changed, the report's own flag stays.
+- **Ask tool matching:** `QaToolDispatcher` matches whole words. Bare "range" no longer means out of range ("out of range", "not in range", "outside" do).
+- **Trend chart:** the All/1Y/6M/3M tabs filter the chart and the readings list, counted back from the latest reading (not today) so old reports still show. The card header and sparkline always show every reading.
+
+## D-040 One nav layout; text no smaller than 11 (25 Nov 2026)
+- **Nav:** both themes use the pill nav with the add button to its left on every tab but Ask, a filled pill behind the active item, 11px labels. Only colours differ (dark: translucent slate bar with backdrop blur and a blue add button; light: ink bar and ink add button). Replaces the dark layout in D-038 (full-width bar, tinted square on the active icon, add button floating above the nav on Home and Timeline only). `test/widget/navbar_themes_test.dart` checks the layout matches in both themes.
+- **Text size:** on-screen text is at least 11 (Material's smallest text style). Eyebrows, badges, chips, chart axes and small labels went from 7–10.5 to 11; chart axis space grew to fit. Exceptions: the printed PDF brief, the mock report page in the source viewer, and the logo tagline. An architecture test enforces it.
+- **Contrast:** every light-theme text token passes 4.5:1 on every surface it can sit on. The one failure in use was the import sheet's upcoming steps, drawn at 40% opacity; they now use the muted text colour at full opacity.

@@ -280,8 +280,13 @@ class VisitBriefService {
                   data: [
                     ...brief.abnormalTrends.map((t) {
                       final latest = t.latestObservation;
-                      final deltaStr = t.deltaFromPrevious != null
-                          ? '${t.deltaFromPrevious! > 0 ? "+" : ""}${t.deltaFromPrevious!.toStringAsFixed(1)} (${t.percentChangeFromPrevious!.toStringAsFixed(1)}%)'
+                      final delta = t.deltaFromPrevious;
+                      final pct = t.percentChangeFromPrevious;
+                      // The percent change is null when the previous value
+                      // was 0; show the delta alone then.
+                      final deltaStr = delta != null
+                          ? '${delta > 0 ? "+" : ""}${delta.toStringAsFixed(1)}'
+                                '${pct != null ? ' (${pct.toStringAsFixed(1)}%)' : ''}'
                           : 'Single';
                       return [
                         t.testName,

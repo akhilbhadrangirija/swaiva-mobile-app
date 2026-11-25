@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:swaiva_app/app/theme/swaiva_colors.dart';
 import 'package:swaiva_app/core/ai/ai_engine_types.dart';
 import 'package:swaiva_app/core/database/models/chat_message_entry.dart';
 import 'package:swaiva_app/features/qa/domain/grounded_qa_service.dart';
@@ -325,7 +326,7 @@ void main() {
       expect(find.byType(MedicalDisclaimerCard), findsOneWidget);
     });
 
-    testWidgets('Text colors inside HealthChatMessage meet WCAG AA/AAA contrast on PaperCard', (
+    testWidgets('Text colors inside HealthChatMessage meet WCAG AA contrast on the answer card in both themes', (
       WidgetTester tester,
     ) async {
       double relativeLuminance(Color color) {
@@ -347,7 +348,6 @@ void main() {
         return (lighter + 0.05) / (darker + 0.05);
       }
 
-      const paperColor = Color(0xFFEDF3F8);
 
       final msg = ChatMessageEntry(
         id: 'msg-contrast-test',
@@ -375,43 +375,47 @@ void main() {
         ),
       );
 
-      // Render in dark theme to ensure dark mode does not erroneously invert text on PaperCard
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: ThemeData.dark(),
-          home: Scaffold(
-            body: SingleChildScrollView(
-              child: HealthChatMessage(message: msg),
+      // The answer card is a surface card on dark and a filled card on
+      // light (D-038 restyle); check every text colour against its fill.
+      for (final palette in [SwaivaColors.dark, SwaivaColors.light]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: (palette.isLight ? ThemeData.light() : ThemeData.dark())
+                .copyWith(extensions: [palette]),
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: HealthChatMessage(message: msg),
+              ),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      // Find all Text widgets within HealthChatMessage and verify their colors against paper
-      final textWidgets = tester.widgetList<Text>(find.byType(Text));
-      int checkedCount = 0;
+        final textWidgets = tester.widgetList<Text>(find.byType(Text));
+        int checkedCount = 0;
 
-      for (final text in textWidgets) {
-        final color = text.style?.color;
-        if (color != null && color.a > 0.5) {
-          final ratio = contrastRatio(color, paperColor);
-          final fontSize = text.style?.fontSize ?? 14.0;
-          final isLargeText = fontSize >= 18.0;
+        for (final text in textWidgets) {
+          final color = text.style?.color;
+          if (color != null && color.a > 0.5) {
+            final ratio = contrastRatio(color, palette.answerBg);
+            final fontSize = text.style?.fontSize ?? 14.0;
+            final isLargeText = fontSize >= 18.0;
 
-          // WCAG AA: >= 4.5:1 for normal text, >= 3.0:1 for large text
-          final minRatio = isLargeText ? 3.0 : 4.5;
-          expect(
-            ratio,
-            greaterThanOrEqualTo(minRatio),
-            reason:
-                'Text "${text.data}" (color: $color, size: $fontSize) fails WCAG AA on paper. Ratio: $ratio < $minRatio',
-          );
-          checkedCount++;
+            // WCAG AA: >= 4.5:1 for normal text, >= 3.0:1 for large text
+            final minRatio = isLargeText ? 3.0 : 4.5;
+            expect(
+              ratio,
+              greaterThanOrEqualTo(minRatio),
+              reason:
+                  'Text "${text.data}" (color: $color, size: $fontSize) fails WCAG AA on the answer card '
+                  '(${palette.isLight ? 'light' : 'dark'}). Ratio: $ratio < $minRatio',
+            );
+            checkedCount++;
+          }
         }
-      }
 
-      expect(checkedCount, greaterThan(10));
+        expect(checkedCount, greaterThan(10));
+      }
     });
   });
 }

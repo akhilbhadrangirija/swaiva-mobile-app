@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_typography.dart';
+import '../../../../app/theme/swaiva_colors.dart';
 import '../../domain/models/structured_health_response.dart';
 
 /// Single consolidated Trend Insight Card displaying deterministic biomarker
@@ -16,15 +16,16 @@ class TrendInsightCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.sw;
     final isUp = trend.isIncrease;
     final isDown = trend.isDecrease;
 
-    // Subtle accent styling based on direction (restrained, clinical)
-    final Color tintColor = isUp
-        ? const Color(0xFF9A3F10)
+    // Direction chip: status fg on its own bg.
+    final (chipFg, chipBg) = isUp
+        ? (c.highFg, c.highBg)
         : isDown
-            ? const Color(0xFF4A3AA8)
-            : const Color(0xFF334E68);
+            ? (c.lowFg, c.lowBg)
+            : (c.neutralFg, c.neutralBg);
 
     final IconData trendIcon = isUp
         ? Icons.trending_up_rounded
@@ -35,87 +36,83 @@ class TrendInsightCard extends StatelessWidget {
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.symmetric(vertical: 6),
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
-        color: const Color(0x0D0284C7),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: const Color(0x260284C7),
-          width: 1.0,
-        ),
+        color: c.surfaceSub,
+        borderRadius: BorderRadius.circular(c.isLight ? 18 : 14),
+        border: c.cardBorder,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header: Comparison Period Title
           Row(
             children: [
-              Icon(
-                trendIcon,
-                size: 15,
-                color: tintColor,
+              Container(
+                width: 24,
+                height: 24,
+                decoration: BoxDecoration(
+                  color: chipBg,
+                  shape: c.isLight ? BoxShape.circle : BoxShape.rectangle,
+                  borderRadius: c.isLight ? null : BorderRadius.circular(8),
+                ),
+                child: Icon(trendIcon, size: 15, color: chipFg),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   trend.comparisonPeriod.toUpperCase(),
-                  style: const TextStyle(
-                    fontFamily: AppTypography.fontMono,
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.5,
-                    color: Color(0xFF0C4A6E),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.eyebrow.copyWith(
+                    color: c.textMuted,
+                    height: 1.3,
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
 
-          // Primary Metric: Large Delta
+          // Primary metric: the change
           Text(
             trend.formattedDelta,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: AppTypography.fontSans,
               fontSize: 20,
-              fontWeight: FontWeight.w800,
-              color: AppColors.paperStrong,
+              fontWeight: FontWeight.w700,
               letterSpacing: -0.5,
+              color: c.title,
             ),
           ),
           const SizedBox(height: 3),
 
-          // Secondary Metric: Previous → Latest · Percent Change
+          // Previous -> latest · percent change
           Text(
             trend.formattedComparison,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: AppTypography.fontMono,
               fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: Color(0xFF334E68),
+              fontWeight: FontWeight.w500,
+              color: c.textSoft,
             ),
           ),
 
-          // Overall Context (if >= 3 readings) to distinguish latest vs overall change
+          // Overall change when there are 3 or more readings
           if (trend.formattedOverall != null) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
-                color: const Color(0x0F1F3447),
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(
-                  color: const Color(0x1F1F3447),
-                  width: 0.8,
-                ),
+                color: c.neutralBg,
+                borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
                 trend.formattedOverall!,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: AppTypography.fontMono,
-                  fontSize: 10,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF334E68),
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
+                  color: c.neutralFg,
                 ),
               ),
             ),

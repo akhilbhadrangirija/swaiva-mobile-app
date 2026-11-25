@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../app/theme/app_colors.dart';
 
 /// A custom painter that draws a dashed or solid rounded rectangle border
 /// with support for solid colors and gradients matching Swaiva's primary tokens.
@@ -31,7 +30,7 @@ class DashedRRectPainter extends CustomPainter {
         gradient = const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [AppColors.blue, Color(0xFF8FB9F5)],
+          colors: [Color(0xFFB4D7FF), Color(0xFF8FB9F5)],
         );
 
   @override
@@ -48,7 +47,7 @@ class DashedRRectPainter extends CustomPainter {
     if (gradient != null) {
       paint.shader = gradient!.createShader(rect);
     } else {
-      paint.color = color ?? AppColors.blue;
+      paint.color = color ?? const Color(0xFFB4D7FF);
     }
 
     final rrect = RRect.fromRectAndRadius(rect, Radius.circular(borderRadius));

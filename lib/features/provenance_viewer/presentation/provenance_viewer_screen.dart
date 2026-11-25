@@ -5,18 +5,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
-import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_typography.dart';
+import '../../../app/theme/swaiva_colors.dart';
 import '../../../core/ai/local_document_extractor.dart';
 import '../../../core/database/models/document_entry.dart';
 import '../../../core/database/models/observation_entry.dart';
-import '../../../shared/widgets/swaiva_icon_button.dart';
+import '../../../shared/widgets/sw_components.dart';
 import '../../vault/presentation/vault_providers.dart';
 import '../../profiles/presentation/active_profile_provider.dart';
 
 /// Document Provenance Viewer matching the Swaiva HTML reference design.
-/// Includes interactive pinch-to-zoom canvas, electric blue bounding-box highlight (`.pg-hl`),
-/// multi-page switcher pills, and tap-to-locate citations.
+/// Pinch-to-zoom page, a box over photos where a value came from, page
+/// pills, and tap-to-locate result chips. Laid out like the design's
+/// `openDoc`: screen bar, the page on a darker well, results in the dock.
 class ProvenanceViewerScreen extends ConsumerStatefulWidget {
   final String documentId;
   final int initialPage;
@@ -116,9 +117,6 @@ class _ProvenanceViewerScreenState
                   ? '${summary.observations.length} facts extracted and linked to document!'
                   : 'No numeric lab facts identified in this document.',
             ),
-            backgroundColor: summary.observations.isNotEmpty
-                ? AppColors.soft
-                : AppColors.review,
           ),
         );
       }
@@ -126,10 +124,7 @@ class _ProvenanceViewerScreenState
       if (mounted) {
         setState(() => _isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Extraction notice: $e'),
-            backgroundColor: AppColors.high,
-          ),
+          SnackBar(content: Text('Extraction notice: $e')),
         );
       }
     }
@@ -176,349 +171,201 @@ class _ProvenanceViewerScreenState
         : 'Date not detected';
     final totalPages = doc?.pageCount ?? 1;
 
+    final c = context.sw;
+
     return Scaffold(
-      backgroundColor: AppColors.ink,
-      appBar: AppBar(
-        leading: Padding(
-          padding: const EdgeInsets.all(8.0),
-          child: SwaivaIconButton(
-            icon: const Icon(Icons.close_rounded, size: 18),
-            onPressed: () => Navigator.pop(context),
-          ),
-        ),
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      backgroundColor: c.ground,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontFamily: AppTypography.fontSans,
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: AppColors.bright,
-              ),
+            ScreenBar(
+              title: title,
+              subtitle: '$provider · $reportDate · Page $_currentPage',
+              close: true,
+              onBack: () => Navigator.pop(context),
+              actions: [_DeleteButton(onTap: () => _confirmDeleteDocument(doc))],
             ),
-            const SizedBox(height: 2),
-            Text(
-              '$provider · $reportDate · Page $_currentPage',
-              style: const TextStyle(
-                fontFamily: AppTypography.fontSans,
-                fontSize: 8.5,
-                color: AppColors.muted,
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: SwaivaIconButton(
-              icon: const Icon(
-                Icons.delete_outline,
-                size: 18,
-                color: Color(0xFFFFB0A0),
-              ),
-              onPressed: () => _confirmDeleteDocument(doc),
-            ),
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          // Page Switcher Row: P1, P2 ... + Zoom button
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            child: Row(
-              children: [
-                ...List.generate(totalPages, (i) {
-                  final p = i + 1;
-                  final isCurrent = _currentPage == p;
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: GestureDetector(
-                      onTap: () {
-                        setState(() {
-                          _currentPage = p;
-                          _currentBbox = null;
-                          _highlightedObservation = null;
-                        });
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 7,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isCurrent
-                              ? AppColors.blue
-                              : const Color(0x0AFFFFFF),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: isCurrent
-                                ? AppColors.blue
-                                : const Color(0x1FCADDEF),
-                          ),
-                        ),
-                        child: Text(
-                          'P$p',
-                          style: TextStyle(
-                            fontFamily: AppTypography.fontMono,
-                            fontSize: 9,
-                            fontWeight: FontWeight.w600,
-                            color: isCurrent
-                                ? AppColors.ink
-                                : const Color(0xFF869AA9),
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                }),
-                const Spacer(),
-                GestureDetector(
-                  onTap: _toggleZoom,
-                  child: Container(
-                    padding: const EdgeInsets.all(7),
-                    decoration: BoxDecoration(
-                      color: _isZoomed
-                          ? AppColors.blue
-                          : const Color(0x0AFFFFFF),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0x1FCADDEF)),
-                    ),
-                    child: Icon(
-                      Icons.zoom_in_rounded,
-                      size: 16,
-                      color: _isZoomed
-                          ? AppColors.ink
-                          : const Color(0xFF869AA9),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
 
-          // Main Page Canvas Area
-          Expanded(
-            child: _isLoading
-                ? const Center(
-                    child: CircularProgressIndicator(color: AppColors.electric),
-                  )
-                : _error != null
-                ? Center(
-                    child: Text(
-                      'Error decrypting document: $_error',
-                      style: const TextStyle(
-                        color: AppColors.high,
-                        fontSize: 12,
-                      ),
-                    ),
-                  )
-                : InteractiveViewer(
-                    transformationController: _transformController,
-                    minScale: 0.8,
-                    maxScale: 4.0,
-                    child: Center(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 8,
-                        ),
-                        child: AspectRatio(
-                          aspectRatio: 1 / 1.414, // A4 ratio
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFFBFCFD),
-                              borderRadius: BorderRadius.circular(6),
-                              boxShadow: const [
-                                BoxShadow(
-                                  color: Color(0x80000000),
-                                  blurRadius: 30,
-                                  offset: Offset(0, 10),
-                                ),
-                              ],
-                            ),
-                            child: _buildDocumentContent(
-                              doc,
-                              observations,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-          ),
-
-          // Bottom Extracted Facts & Citations List
-          SafeArea(
-            top: false,
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-              decoration: const BoxDecoration(
-                color: Color(0xFF0F1722),
-                border: Border(top: BorderSide(color: Color(0x1FCADDEF))),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
+            // Page switcher: P1, P2 ... and zoom
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
                 children: [
-                  const Text(
-                    'EXTRACTED FROM THIS DOCUMENT · TAP TO LOCATE',
-                    style: AppTypography.eyebrow,
+                  Expanded(
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          for (var p = 1; p <= totalPages; p++)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 6),
+                              child: _Pill(
+                                selected: _currentPage == p,
+                                onTap: () {
+                                  setState(() {
+                                    _currentPage = p;
+                                    _currentBbox = null;
+                                    _highlightedObservation = null;
+                                  });
+                                },
+                                child: Text('P$p'),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
                   ),
-                  const SizedBox(height: 10),
+                  Tooltip(
+                    message: _isZoomed ? 'Zoom out' : 'Zoom in',
+                    child: _Pill(
+                      selected: _isZoomed,
+                      onTap: _toggleZoom,
+                      child: const Icon(Icons.zoom_in_rounded, size: 16),
+                    ),
+                  ),
+                ],
+              ),
+            ),
 
-                  if (observations.isEmpty)
-                    Row(
-                      children: [
-                        const Text(
-                          'No facts extracted yet.',
-                          style: TextStyle(
-                            fontFamily: AppTypography.fontSans,
-                            fontSize: 10,
-                            color: AppColors.muted,
+            // The page, on a darker well
+            Expanded(
+              child: Container(
+                color: c.deep,
+                child: _isLoading
+                    ? Center(child: CircularProgressIndicator(color: c.link))
+                    : _error != null
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Text(
+                            'Error decrypting document: $_error',
+                            textAlign: TextAlign.center,
+                            style: AppTypography.bodySmall.copyWith(
+                              color: c.textSoft,
+                            ),
                           ),
                         ),
-                        const SizedBox(width: 10),
-                        if (doc != null)
-                          InkWell(
-                            onTap: () => _extractFactsNow(doc),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: const Color(0x266FB1FF),
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: AppColors.electric),
-                              ),
-                              child: const Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.auto_awesome,
-                                    size: 12,
-                                    color: AppColors.electric,
-                                  ),
-                                  SizedBox(width: 5),
-                                  Text(
-                                    'Extract Facts Now',
-                                    style: TextStyle(
-                                      fontFamily: AppTypography.fontSans,
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w600,
-                                      color: AppColors.electric,
+                      )
+                    : InteractiveViewer(
+                        transformationController: _transformController,
+                        minScale: 0.8,
+                        maxScale: 4.0,
+                        child: Center(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                            child: AspectRatio(
+                              aspectRatio: 1 / 1.414, // A4 ratio
+                              child: Container(
+                                // `.docpage`: a rendered document stays white
+                                // paper with dark ink in both themes.
+                                decoration: BoxDecoration(
+                                  color: _DocInk.paper,
+                                  borderRadius: BorderRadius.circular(6),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: c.shadow,
+                                      blurRadius: c.isLight ? 24 : 30,
+                                      offset: Offset(0, c.isLight ? 8 : 10),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
+                                clipBehavior: Clip.antiAlias,
+                                child: _buildDocumentContent(
+                                  doc,
+                                  observations,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+              ),
+            ),
+
+            // Results from this document; tap one to find it on the page
+            SwDock(
+              children: [
+                const Eyebrow('EXTRACTED FROM THIS DOCUMENT · TAP TO LOCATE'),
+                if (observations.isEmpty)
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'No facts extracted yet.',
+                          style: AppTypography.cardSub.copyWith(
+                            color: c.textMuted,
+                          ),
+                        ),
+                      ),
+                      if (doc != null)
+                        SwButton.ghost(
+                          'Extract Facts Now',
+                          icon: Icons.auto_awesome,
+                          small: true,
+                          expand: false,
+                          onPressed: () => _extractFactsNow(doc),
+                        ),
+                    ],
+                  )
+                else
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (final obs in observations)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: _Pill(
+                              selected: _isHighlighted(obs),
+                              onTap: () => _select(obs),
+                              child: Text(
+                                '${obs.rawTestName} ${obs.valueText}'
+                                '${obs.unit == null || obs.unit!.isEmpty ? '' : ' ${obs.unit}'}'
+                                ' · p${obs.pageNum}',
                               ),
                             ),
                           ),
                       ],
-                    )
-                  else
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: observations.map((obs) {
-                          final isHighlighted =
-                              _highlightedObservation?.id == obs.id ||
-                              (_currentTestName == obs.canonicalCode) ||
-                              (widget.testValue != null &&
-                                  widget.testValue!.contains(obs.valueText) &&
-                                  (_currentTestName == null ||
-                                      _currentTestName == obs.canonicalCode));
-
-                          return Padding(
-                            padding: const EdgeInsets.only(right: 8),
-                            child: GestureDetector(
-                              onTap: () {
-                                setState(() {
-                                  _currentPage = obs.pageNum;
-                                  _currentBbox = obs.boundingBox;
-                                  _currentTestName = obs.canonicalCode;
-                                  _highlightedObservation = obs;
-                                });
-                              },
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 8,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: isHighlighted
-                                      ? AppColors.blue
-                                      : const Color(0x146FB1FF),
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(
-                                    color: isHighlighted
-                                        ? AppColors.blue
-                                        : const Color(0x406FB1FF),
-                                    width: isHighlighted ? 1.5 : 1.0,
-                                  ),
-                                ),
-                                child: Text(
-                                  '${obs.rawTestName} ${obs.valueText}'
-                                  '${obs.unit == null || obs.unit!.isEmpty ? '' : ' ${obs.unit}'}'
-                                  ' · p${obs.pageNum}',
-                                  style: TextStyle(
-                                    fontFamily: AppTypography.fontMono,
-                                    fontSize: 11.0,
-                                    fontWeight: FontWeight.w600,
-                                    color: isHighlighted
-                                        ? AppColors.ink
-                                        : AppColors.blue,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          );
-                        }).toList(),
-                      ),
-                    ),
-
-                // "Correct this value" button when a fact is highlighted
-                if (_highlightedObservation != null) ...[
-                  const SizedBox(height: 10),
-                  ElevatedButton.icon(
-                    onPressed: () {
-                      context
-                          .push(
-                            '/review-screen',
-                            extra: _highlightedObservation,
-                          )
-                          .then((_) => ref.refresh(documentListProvider));
-                    },
-                    icon: const Icon(Icons.check_circle_outline, size: 14),
-                    label: const Text('Correct this value'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0x14FFFFFF),
-                      foregroundColor: AppColors.bright,
-                      minimumSize: const Size(double.infinity, 38),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        side: const BorderSide(color: Color(0x24CADDEF)),
-                      ),
-                      textStyle: const TextStyle(
-                        fontFamily: AppTypography.fontSans,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                      ),
                     ),
                   ),
-                ],
+
+                // "Correct this value" when a result is selected
+                if (_highlightedObservation != null)
+                  SwButton.ghost(
+                    'Correct this value',
+                    icon: Icons.edit_outlined,
+                    small: true,
+                    onPressed: () {
+                      context
+                          .push('/review-screen', extra: _highlightedObservation)
+                          .then((_) => ref.refresh(documentListProvider));
+                    },
+                  ),
               ],
             ),
-          ),
+          ],
         ),
-      ],
-    ),
-  );
-}
+      ),
+    );
+  }
+
+  bool _isHighlighted(ObservationEntry obs) =>
+      _highlightedObservation?.id == obs.id ||
+      (_currentTestName == obs.canonicalCode) ||
+      (widget.testValue != null &&
+          widget.testValue!.contains(obs.valueText) &&
+          (_currentTestName == null || _currentTestName == obs.canonicalCode));
+
+  void _select(ObservationEntry obs) {
+    setState(() {
+      _currentPage = obs.pageNum;
+      _currentBbox = obs.boundingBox;
+      _currentTestName = obs.canonicalCode;
+      _highlightedObservation = obs;
+    });
+  }
 
   Widget _buildDocumentContent(
     DocumentEntry? doc,
@@ -562,12 +409,9 @@ class _ProvenanceViewerScreenState
                 height: boxH,
                 child: Container(
                   decoration: BoxDecoration(
-                    color: const Color(0x336FB1FF),
+                    color: _DocInk.boxFill,
                     borderRadius: BorderRadius.circular(4),
-                    border: Border.all(
-                      color: AppColors.electric,
-                      width: 2.0,
-                    ),
+                    border: Border.all(color: _DocInk.hlBorder, width: 2.0),
                   ),
                 ),
               ),
@@ -580,6 +424,9 @@ class _ProvenanceViewerScreenState
     return content;
   }
 
+  /// The rebuilt page for PDFs and demo reports (`.docpage` + `.dtab`).
+  /// Laid out at a fixed width and scaled down to fit the page box, so long
+  /// tables never overflow.
   Widget _buildSimulatedPage(
     DocumentEntry? doc,
     List<ObservationEntry> observations,
@@ -588,374 +435,385 @@ class _ProvenanceViewerScreenState
     final pageObs = observations
         .where((o) => o.pageNum == _currentPage)
         .toList();
+    final date = doc?.reportDate != null
+        ? DateFormat('dd MMM yyyy')
+              .format(DateTime.fromMillisecondsSinceEpoch(doc!.reportDate!))
+        : '';
+    final labId = (docId != null && docId.length >= 8)
+        ? docId.substring(0, 8).toUpperCase()
+        : (docId ?? '').toUpperCase();
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      doc?.providerName ?? 'NABL ACCREDITED LABORATORY',
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontFamily: AppTypography.fontSans,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF1F4F7D),
-                      ),
-                    ),
-                    const Text(
-                      'Clinical Diagnostic Division',
-                      style: TextStyle(
-                        fontFamily: AppTypography.fontSans,
-                        fontSize: 6.5,
-                        color: Color(0xFF7A8A97),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                doc?.reportDate != null
-                    ? DateFormat('dd MMM yyyy').format(
-                        DateTime.fromMillisecondsSinceEpoch(doc!.reportDate!),
-                      )
-                    : '',
-                style: const TextStyle(
-                  fontFamily: AppTypography.fontMono,
-                  fontSize: 7,
-                  color: Color(0xFF7A8A97),
-                ),
-              ),
-            ],
-          ),
-          const Divider(color: Color(0xFF3479B9), thickness: 1.5, height: 12),
-
-          // Meta
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Expanded(
-                child: Text(
-                  'Patient: Alex R. · 34 Y / M',
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: AppTypography.fontSans,
-                    fontSize: 7.5,
-                    color: Color(0xFF4A5B69),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                'Lab ID: #${(docId != null && docId.length >= 8) ? docId.substring(0, 8).toUpperCase() : (docId ?? "").toUpperCase()}',
-                style: const TextStyle(
-                  fontFamily: AppTypography.fontMono,
-                  fontSize: 7,
-                  color: Color(0xFF4A5B69),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-
-          Text(
-            doc?.title.toUpperCase() ?? 'DIAGNOSTIC REPORT',
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.topCenter,
+      child: SizedBox(
+        width: 320,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 22, 18, 18),
+          child: DefaultTextStyle(
             style: const TextStyle(
               fontFamily: AppTypography.fontSans,
-              fontSize: 8.5,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.5,
-              color: Color(0xFF1D2A36),
+              fontSize: 11.5,
+              color: _DocInk.ink,
             ),
-          ),
-          const SizedBox(height: 8),
-
-          // Table Header
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 2),
-            decoration: const BoxDecoration(
-              border: Border(bottom: BorderSide(color: Color(0xFFE3E9EE))),
-            ),
-            child: const Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Expanded(flex: 3, child: Text('TEST', style: _tblHdrStyle)),
-                Expanded(flex: 2, child: Text('RESULT', style: _tblHdrStyle)),
-                Expanded(flex: 2, child: Text('UNIT', style: _tblHdrStyle)),
-                Expanded(
-                  flex: 2,
-                  child: Text('REF. RANGE', style: _tblHdrStyle),
-                ),
-              ],
-            ),
-          ),
-
-          // Table Rows
-          if (pageObs.isEmpty) ...[
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 20),
-              child: Center(
-                child: Text(
-                  'Encrypted clinical document page verified.',
-                  style: TextStyle(fontSize: 8, color: Color(0xFF7A8A97)),
-                ),
-              ),
-            ),
-          ] else ...[
-            ...pageObs.map((obs) {
-              final isHighlighted =
-                  _highlightedObservation?.id == obs.id ||
-                  (_currentTestName == obs.canonicalCode) ||
-                  (widget.testValue != null &&
-                      widget.testValue!.contains(obs.valueText) &&
-                      (_currentTestName == null ||
-                          _currentTestName == obs.canonicalCode));
-
-              final isAbnormal =
-                  obs.abnormalFlag == AbnormalFlag.high ||
-                  obs.abnormalFlag == AbnormalFlag.low;
-
-              return GestureDetector(
-                onTap: () {
-                  setState(() {
-                    _currentPage = obs.pageNum;
-                    _currentBbox = obs.boundingBox;
-                    _currentTestName = obs.canonicalCode;
-                    _highlightedObservation = obs;
-                  });
-                },
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 4,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: isHighlighted
-                        ? const Color(0x1F2F86E6)
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(4),
-                    border: isHighlighted
-                        ? Border.all(
-                            color: const Color(0x662F86E6),
-                            width: 1.0,
-                          )
-                        : const Border(
-                            bottom: BorderSide(color: Color(0xFFF0F4F8)),
-                          ),
+                // `.dh`: lab and date, patient on the right
+                Container(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  margin: const EdgeInsets.only(bottom: 10),
+                  decoration: const BoxDecoration(
+                    border: Border(
+                      bottom: BorderSide(color: _DocInk.rule, width: 2),
+                    ),
                   ),
                   child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(
-                        flex: 3,
-                        child: Text(
-                          obs.rawTestName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontFamily: AppTypography.fontSans,
-                            fontSize: 7.5,
-                            fontWeight: isHighlighted
-                                ? FontWeight.w700
-                                : FontWeight.normal,
-                            color: isHighlighted
-                                ? const Color(0xFF1F4F7D)
-                                : const Color(0xFF1D2A36),
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        flex: 2,
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: Container(
-                            key: isHighlighted
-                                ? const Key('provenance-highlight-box')
-                                : null,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 4,
-                              vertical: 1.5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: isHighlighted
-                                  ? const Color(0xFF2F86E6)
-                                  : (isAbnormal
-                                      ? const Color(0x1FB04A1C)
-                                      : Colors.transparent),
-                              borderRadius: BorderRadius.circular(3),
-                              boxShadow: isHighlighted
-                                  ? const [
-                                      BoxShadow(
-                                        color: Color(0x332F86E6),
-                                        blurRadius: 4,
-                                        spreadRadius: 1,
-                                      ),
-                                    ]
-                                  : null,
-                            ),
-                            child: Text(
-                              obs.valueText,
-                              style: TextStyle(
-                                fontFamily: AppTypography.fontSans,
-                                fontSize: 7.5,
-                                fontWeight: FontWeight.w800,
-                                color: isHighlighted
-                                    ? Colors.white
-                                    : (isAbnormal
-                                        ? const Color(0xFFB04A1C)
-                                        : const Color(0xFF1D2A36)),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              doc?.providerName ?? 'NABL ACCREDITED LABORATORY',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
-                          ),
+                            Text(
+                              date.isEmpty ? 'Clinical Diagnostic Division' : 'Report date $date',
+                              style: const TextStyle(
+                                fontSize: 10,
+                                color: _DocInk.muted,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      Expanded(
-                        flex: 2,
-                        child: Text(
-                          obs.unit ?? '',
-                          style: TextStyle(
-                            fontFamily: AppTypography.fontSans,
-                            fontSize: 7,
-                            color: isHighlighted
-                                ? const Color(0xFF1D2A36)
-                                : const Color(0xFF5D7080),
-                            fontWeight: isHighlighted
-                                ? FontWeight.w600
-                                : FontWeight.normal,
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        flex: 2,
-                        child: Text(
-                          obs.refRangeRaw ?? '',
-                          style: const TextStyle(
-                            fontFamily: AppTypography.fontSans,
-                            fontSize: 7,
-                            color: Color(0xFF5D7080),
-                          ),
-                        ),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Patient: Alex R. · 34 Y / M\nLab ID #$labId',
+                        textAlign: TextAlign.right,
+                        style: const TextStyle(fontSize: 10, height: 1.4),
                       ),
                     ],
                   ),
                 ),
-              );
-            }),
-          ],
-
-          const Spacer(),
-          // Footer
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Expanded(
-                child: Text(
-                  'Swaiva Source Render · AES-256 Vault',
+                Text(
+                  doc?.title ?? 'Diagnostic report',
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: AppTypography.fontSans,
-                    fontSize: 6.5,
-                    color: Color(0xFF9AA8B3),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                'Page $_currentPage of ${doc?.pageCount ?? 1}',
-                style: const TextStyle(
-                  fontFamily: AppTypography.fontSans,
-                  fontSize: 6.5,
-                  color: Color(0xFF9AA8B3),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  static const TextStyle _tblHdrStyle = TextStyle(
-    fontFamily: AppTypography.fontSans,
-    fontSize: 6.5,
-    fontWeight: FontWeight.w700,
-    letterSpacing: 0.5,
-    color: Color(0xFF7A8A97),
-  );
-
-  void _confirmDeleteDocument(DocumentEntry? doc) {
-    if (doc == null) return;
-    showModalBottomSheet<void>(
-      context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        return SafeArea(
-          top: false,
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
-            decoration: const BoxDecoration(
-              color: Color(0xFF10171F),
-              borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-              border: Border(top: BorderSide(color: Color(0x24CADDEF), width: 1)),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Delete this document?',
-                  style: TextStyle(
-                    fontFamily: AppTypography.fontSans,
-                    fontSize: 18,
+                  style: const TextStyle(
+                    fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.bright,
                   ),
                 ),
                 const SizedBox(height: 8),
-                Text(
-                  '“${doc.title}” will be removed from your encrypted vault and all citations deleted.',
-                  style: const TextStyle(
-                    fontFamily: AppTypography.fontSans,
-                    fontSize: 11,
-                    color: Color(0xFF8CA0B1),
+
+                // `.dtab th`
+                Container(
+                  padding: const EdgeInsets.symmetric(vertical: 5),
+                  decoration: const BoxDecoration(
+                    border: Border(bottom: BorderSide(color: _DocInk.thLine)),
+                  ),
+                  child: const Row(
+                    children: [
+                      Expanded(flex: 4, child: Text('TEST', style: _thStyle)),
+                      Expanded(flex: 2, child: Text('RESULT', style: _thStyle)),
+                      Expanded(flex: 2, child: Text('UNIT', style: _thStyle)),
+                      Expanded(
+                        flex: 3,
+                        child: Text('REF. RANGE', style: _thStyle),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 18),
-                ElevatedButton.icon(
-                  onPressed: () async {
-                    Navigator.pop(ctx);
-                    await ref
-                        .read(documentVaultRepositoryProvider)
-                        .deleteDocument(doc.id);
-                    ref.read(documentListProvider.notifier).refresh();
-                    if (mounted) Navigator.pop(context);
-                  },
-                  icon: const Icon(Icons.delete_forever, size: 16),
-                  label: const Text('Delete document'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0x33D9773F),
-                    foregroundColor: const Color(0xFFFFB0A0),
-                    minimumSize: const Size(double.infinity, 44),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
+
+                if (pageObs.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 20),
+                    child: Center(
+                      child: Text(
+                        'Encrypted clinical document page verified.',
+                        style: TextStyle(fontSize: 10, color: _DocInk.muted),
+                      ),
                     ),
-                  ),
+                  )
+                else
+                  for (final obs in pageObs) _docRow(obs),
+
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Swaiva Source Render · AES-256 Vault',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 9, color: _DocInk.muted),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Page $_currentPage of ${doc?.pageCount ?? 1}',
+                      style: const TextStyle(fontSize: 9, color: _DocInk.muted),
+                    ),
+                  ],
                 ),
               ],
             ),
           ),
-        );
-      },
+        ),
+      ),
+    );
+  }
+
+  /// One `.dtab` row; the selected one is `.hl` with a `.hltag`.
+  Widget _docRow(ObservationEntry obs) {
+    final hl = _isHighlighted(obs);
+    final flag = switch (obs.abnormalFlag) {
+      AbnormalFlag.high => ' H',
+      AbnormalFlag.low => ' L',
+      _ => '',
+    };
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => _select(obs),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 7),
+        decoration: BoxDecoration(
+          color: hl ? _DocInk.hlFill : null,
+          border: hl
+              ? Border.all(color: _DocInk.hlBorder)
+              : const Border(bottom: BorderSide(color: _DocInk.tdLine)),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              flex: 4,
+              child: Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      obs.rawTestName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  if (hl)
+                    Container(
+                      margin: const EdgeInsets.only(left: 5),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: 1,
+                      ),
+                      decoration: BoxDecoration(
+                        color: _DocInk.hlTagBg,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: const Text(
+                        'SOURCE',
+                        style: TextStyle(
+                          fontFamily: AppTypography.fontMono,
+                          fontSize: 8,
+                          fontWeight: FontWeight.w600,
+                          color: _DocInk.hlTagFg,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            Expanded(
+              flex: 2,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Container(
+                  key: hl ? const Key('provenance-highlight-box') : null,
+                  child: Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: obs.valueText,
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        if (flag.isNotEmpty)
+                          TextSpan(
+                            text: flag,
+                            style: const TextStyle(color: _DocInk.abnormal),
+                          ),
+                      ],
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: flag.isNotEmpty ? _DocInk.abnormal : _DocInk.ink,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Expanded(
+              flex: 2,
+              child: Text(
+                obs.unit ?? '',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            Expanded(
+              flex: 3,
+              child: Text(
+                obs.refRangeRaw ?? '',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static const TextStyle _thStyle = TextStyle(
+    fontFamily: AppTypography.fontMono,
+    fontSize: 9,
+    fontWeight: FontWeight.w600,
+    color: _DocInk.muted,
+  );
+
+  void _confirmDeleteDocument(DocumentEntry? doc) {
+    if (doc == null) return;
+    showSwSheet<void>(
+      context,
+      (ctx) => SwSheet(
+        title: 'Delete this document?',
+        subtitle:
+            '“${doc.title}” will be removed from your encrypted vault and all '
+            'citations deleted.',
+        children: [
+          const SizedBox(height: 4),
+          SwButton.danger(
+            'Delete document',
+            icon: Icons.delete_forever,
+            onPressed: () async {
+              Navigator.pop(ctx);
+              await ref
+                  .read(documentVaultRepositoryProvider)
+                  .deleteDocument(doc.id);
+              ref.read(documentListProvider.notifier).refresh();
+              if (mounted) Navigator.pop(context);
+            },
+          ),
+          const SizedBox(height: 8),
+          SwButton.ghost('Keep it', onPressed: () => Navigator.pop(ctx)),
+        ],
+      ),
+    );
+  }
+}
+
+/// Colours of the rendered document page. A document looks the same in
+/// both themes (white paper, dark ink), so these are fixed on purpose
+/// (brief exception), as in the design's `.docpage` / `.dtab` / `.hl`.
+class _DocInk {
+  _DocInk._();
+  static const paper = Color(0xFFFBFCFD);
+  static const ink = Color(0xFF243645);
+  static const muted = Color(0xFF60798D);
+  static const rule = Color(0xFF2A4A66);
+  static const thLine = Color(0xFFCFDBE5);
+  static const tdLine = Color(0xFFEDF1F4);
+  static const hlFill = Color(0x406FB1FF);
+  static const hlBorder = Color(0xFF6FB1FF);
+  static const hlTagBg = Color(0xFF6FB1FF);
+  static const hlTagFg = Color(0xFF08223C);
+  static const boxFill = Color(0x336FB1FF); // box drawn over a photo
+  static const abnormal = Color(0xFFB04A1C);
+}
+
+/// Pill used for pages, zoom and result chips: filled with the primary
+/// colour when selected; 44px tall tap area.
+class _Pill extends StatelessWidget {
+  final bool selected;
+  final VoidCallback onTap;
+  final Widget child;
+  const _Pill({
+    required this.selected,
+    required this.onTap,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sw;
+    final fg = selected ? c.onPrimary : c.infoFg;
+    final r = BorderRadius.circular(c.isLight ? 16 : 12);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+        child: Center(
+          widthFactor: 1,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: selected ? c.primary : c.infoBg,
+              borderRadius: r,
+              border: c.isLight
+                  ? null
+                  : Border.all(color: selected ? c.primary : c.line),
+            ),
+            child: IconTheme.merge(
+              data: IconThemeData(color: fg),
+              child: DefaultTextStyle.merge(
+                style: TextStyle(
+                  fontFamily: AppTypography.fontMono,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: fg,
+                ),
+                child: child,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Round 44px delete button for the screen bar.
+class _DeleteButton extends StatelessWidget {
+  final VoidCallback onTap;
+  const _DeleteButton({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sw;
+    return Tooltip(
+      message: 'Delete document',
+      child: Material(
+        color: c.isLight ? c.surface : c.tile,
+        shape: CircleBorder(
+          side: c.isLight ? BorderSide.none : BorderSide(color: c.line),
+        ),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Icon(Icons.delete_outline, size: 18, color: c.dangerFg),
+          ),
+        ),
+      ),
     );
   }
 }

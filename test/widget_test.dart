@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:swaiva_app/app/app.dart';
+import 'package:swaiva_app/app/theme/swaiva_colors.dart';
 import 'package:swaiva_app/core/database/app_database.dart';
 import 'package:swaiva_app/core/database/models/document_entry.dart';
 import 'package:swaiva_app/core/database/models/observation_entry.dart';
@@ -40,13 +41,13 @@ void main() {
     await tester.pumpAndSettle();
 
     // Verify Title and Privacy Shield Action in AppBar
-    expect(find.text('Swaiva'), findsOneWidget);
-    expect(find.byTooltip('Privacy & Vault Center'), findsOneWidget);
+    expect(find.text('swaiva'), findsOneWidget);
+    expect(find.byTooltip('Privacy Center'), findsOneWidget);
 
     // Verify Bottom Navigation Destinations
     expect(find.text('Timeline'), findsOneWidget);
     expect(find.text('Trends'), findsOneWidget);
-    expect(find.text('Ask & Prep'), findsOneWidget);
+    expect(find.text('Ask'), findsOneWidget);
 
     // Verify initial Timeline empty state
     expect(find.text('Your Health Timeline is Clean'), findsOneWidget);
@@ -58,9 +59,9 @@ void main() {
 
     // Verify Modal Bottom Sheet contains Scan document and Import PDF/image options
     expect(find.text('Add a record'), findsOneWidget);
-    expect(find.text('Scan document'), findsOneWidget);
-    expect(find.text('Import PDF or image'), findsOneWidget);
-    expect(find.text('AES-256-GCM VAULT · WORKS OFFLINE'), findsOneWidget);
+    expect(find.text('Scan a report'), findsOneWidget);
+    expect(find.text('Upload PDF or image'), findsOneWidget);
+    expect(find.text('AES-256 VAULT · OCR ON THIS PHONE'), findsOneWidget);
 
     // Dismiss sheet
     await tester.tapAt(const Offset(20, 20));
@@ -72,20 +73,20 @@ void main() {
     expect(find.text('Longitudinal Biomarker Trends'), findsOneWidget);
 
     // Tap Ask & Prep Tab
-    await tester.tap(find.text('Ask & Prep'));
+    await tester.tap(find.text('Ask'));
     await tester.pumpAndSettle();
-    expect(find.text('Prepare for Doctor Visit'), findsOneWidget);
-    expect(find.text('Ask About Your Health Records'), findsOneWidget);
+    expect(find.byTooltip('Visit brief'), findsOneWidget);
+    expect(find.text('Answers cite the report they came from'), findsOneWidget);
 
     // Close Ask & Prep screen to return to Home
     await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
 
     // Tap Privacy Shield Icon in AppBar to open Privacy & Vault Center
-    await tester.tap(find.byTooltip('Privacy & Vault Center'));
+    await tester.tap(find.byTooltip('Privacy Center'));
     await tester.pumpAndSettle();
-    expect(find.text('Privacy & Vault Center'), findsOneWidget);
-    expect(find.text('100% On-Device Encrypted Vault'), findsOneWidget);
+    expect(find.text('Private by design.'), findsOneWidget);
+    expect(find.text('Records stay\non this phone'), findsOneWidget);
     expect(find.text('Biometric App Lock'), findsOneWidget);
 
     // Verify "You" tab in bottom navigation is selected with title inside selection
@@ -139,13 +140,13 @@ void main() {
         selectedContainerFinder,
       );
       final BoxDecoration decoration = container.decoration as BoxDecoration;
-      expect(decoration.color, const Color(0x266FB1FF));
+      expect(decoration.color, SwaivaColors.light.navActiveBg);
 
       // Both the icon and title text are descendants of the selection container
       expect(
         find.descendant(
           of: selectedContainerFinder,
-          matching: find.byIcon(Icons.history_edu_rounded),
+          matching: find.byIcon(Icons.adjust_rounded),
         ),
         findsOneWidget,
       );
@@ -171,7 +172,7 @@ void main() {
       );
       final BoxDecoration youDecoration =
           youContainer.decoration as BoxDecoration;
-      expect(youDecoration.color, const Color(0x266FB1FF));
+      expect(youDecoration.color, SwaivaColors.light.navActiveBg);
 
       // Both 'You' icon and title are inside the selection container
       expect(
@@ -275,20 +276,20 @@ void main() {
 
       // On initial tab (Timeline), header and navbar are visible
       expect(find.text('Timeline'), findsOneWidget);
-      expect(find.text('Ask & Prep'), findsOneWidget);
+      expect(find.text('Ask'), findsOneWidget);
       expect(find.text('PRIVATE HEALTH MEMORY'), findsOneWidget);
-      expect(find.text('Good morning, Alex'), findsOneWidget);
+      expect(find.textContaining(', Alex'), findsOneWidget);
 
       // Navigate to Ask & Prep tab
-      await tester.tap(find.text('Ask & Prep'));
+      await tester.tap(find.text('Ask'));
       await tester.pumpAndSettle();
 
       // Verify Ask & Prep screen is displayed
-      expect(find.text('Health Q&A'), findsOneWidget);
+      expect(find.text('Ask your records'), findsOneWidget);
 
       // Verify Top Header and Greeting Bar are hidden on Ask & Prep
       expect(find.text('PRIVATE HEALTH MEMORY'), findsNothing);
-      expect(find.text('Good morning, Alex'), findsNothing);
+      expect(find.textContaining(', Alex'), findsNothing);
 
       // Verify Floating Bottom Navigation Bar is hidden (navigation labels gone)
       expect(find.text('Timeline'), findsNothing);
@@ -305,9 +306,9 @@ void main() {
       // Verify returned to Home screen and top header & bottom navigation bar are visible again
       expect(find.text('Timeline'), findsOneWidget);
       expect(find.text('Trends'), findsOneWidget);
-      expect(find.text('Ask & Prep'), findsOneWidget);
+      expect(find.text('Ask'), findsOneWidget);
       expect(find.text('PRIVATE HEALTH MEMORY'), findsOneWidget);
-      expect(find.text('Good morning, Alex'), findsOneWidget);
+      expect(find.textContaining(', Alex'), findsOneWidget);
 
       testDb.dispose();
     },
@@ -386,8 +387,10 @@ void main() {
       expect(markerPillFinder, findsOneWidget);
 
       // Verify font size is increased (11.0)
-      final textWidget = tester.widget<Text>(markerPillFinder);
-      expect(textWidget.style?.fontSize, 11.0);
+      final pillStyle = DefaultTextStyle.of(
+        tester.element(markerPillFinder),
+      ).style;
+      expect(pillStyle.fontSize, 11.0);
 
       // Tap the marker pill to locate and highlight on document
       await tester.tap(markerPillFinder);

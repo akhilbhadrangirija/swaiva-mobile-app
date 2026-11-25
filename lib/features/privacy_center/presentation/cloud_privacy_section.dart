@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_typography.dart';
+import '../../../app/theme/swaiva_colors.dart';
 import '../../../core/cloud/cloud_config.dart';
 import '../../../core/database/models/consent_record.dart';
 import '../../../core/database/models/send_log_entry.dart';
@@ -14,6 +14,7 @@ import '../../consent/presentation/consent_notice_sheet.dart';
 import '../../consent/presentation/consent_providers.dart';
 import '../../profiles/presentation/active_profile_provider.dart';
 import '../../vault/presentation/vault_providers.dart';
+import '../../../shared/widgets/sw_components.dart';
 
 /// Until the Gemini data-use terms for the chosen tier are confirmed, the
 /// app is for fictional data only (open point O2).
@@ -37,108 +38,120 @@ class CloudPrivacySection extends ConsumerWidget {
     final log = db.getSendLog(profileId: profileId);
     final name = profile?.displayName ?? '';
 
+    final c = context.sw;
+    final agreedFmt = DateFormat('d MMM');
+
+    String subtitleOf(ConsentPurpose purpose, bool on) {
+      final whatFor = PurposeCopy.of(purpose).whatFor;
+      if (!on) return whatFor;
+      final latest = db.getLatestConsent(
+        profileId: profileId,
+        purpose: purpose,
+      );
+      if (latest == null) return whatFor;
+      final when = agreedFmt.format(
+        DateTime.fromMillisecondsSinceEpoch(latest.changedAt),
+      );
+      return '$whatFor\nAgreed $when · notice ${latest.noticeVersion}';
+    }
+
+    Future<void> flip(ConsentPurpose purpose, bool on) async {
+      if (on) {
+        // Turning on always goes through the notice.
+        await ConsentNoticeSheet.show(
+          context,
+          profileId: profileId,
+          purpose: purpose,
+        );
+      } else {
+        // Off takes effect immediately, queued calls included.
+        repo.revoke(profileId, purpose);
+      }
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('CLOUD AI · ${name.toUpperCase()}', style: AppTypography.eyebrow),
-        const SizedBox(height: 6),
-        // Material (not a decorated Container) so the switch tiles' ink
-        // shows on this surface.
-        Material(
-          color: AppColors.soft,
-          borderRadius: BorderRadius.circular(24),
-          clipBehavior: Clip.antiAlias,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _StatusLine(availability: availability, config: config),
-                if (kFictionalDataOnly)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 6, right: 8),
-                    child: Text(
-                      'Test build: use fictional reports only until the AI '
-                      'provider terms are confirmed.',
-                      key: ValueKey('fictional-data-banner'),
-                      style: TextStyle(
-                        fontFamily: AppTypography.fontSans,
-                        fontSize: 12,
-                        color: AppColors.review,
-                      ),
-                    ),
-                  ),
-                const SizedBox(height: 4),
-                for (final purpose in ConsentPurpose.gemini)
-                  SwitchListTile(
-                    key: ValueKey('consent-switch-${purpose.value}'),
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(
-                      PurposeCopy.of(purpose).switchLabel,
-                      style: const TextStyle(
-                        fontFamily: AppTypography.fontSans,
-                        fontSize: 14,
-                        color: AppColors.bright,
-                      ),
-                    ),
-                    subtitle: Text(
-                      PurposeCopy.of(purpose).whatFor,
-                      style: const TextStyle(
-                        fontFamily: AppTypography.fontSans,
-                        fontSize: 12,
-                        color: AppColors.softText,
-                      ),
-                    ),
-                    value: repo.isGranted(profileId, purpose),
-                    onChanged: (on) async {
-                      if (on) {
-                        // Turning on always goes through the notice.
-                        await ConsentNoticeSheet.show(
-                          context,
-                          profileId: profileId,
-                          purpose: purpose,
-                        );
-                      } else {
-                        // Off takes effect immediately, queued calls included.
-                        repo.revoke(profileId, purpose);
-                      }
-                    },
-                  ),
-              ],
+        GroupTitle(
+          name.isEmpty ? 'Cloud permissions' : 'Cloud permissions · $name',
+        ),
+        if (kFictionalDataOnly)
+          Container(
+            key: const ValueKey('fictional-data-banner'),
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            decoration: BoxDecoration(
+              color: c.warnBg,
+              borderRadius: BorderRadius.circular(c.isLight ? 16 : 12),
+              border: c.isLight ? null : Border.all(color: c.warnBorder),
+            ),
+            child: Text(
+              'Test build: use fictional reports only until the AI '
+              'provider terms are confirmed.',
+              style: TextStyle(fontSize: 12, height: 1.4, color: c.warnFg),
             ),
           ),
-        ),
-        const SizedBox(height: 12),
-        Text(
-          'SEND LOG · ${log.length} ${log.length == 1 ? 'CALL' : 'CALLS'}',
-          style: AppTypography.eyebrow,
-        ),
-        const SizedBox(height: 6),
-        Container(
-          key: const ValueKey('send-log'),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          decoration: BoxDecoration(
-            color: AppColors.soft,
-            borderRadius: BorderRadius.circular(24),
-          ),
-          child: log.isEmpty
-              ? const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 10),
-                  child: Text(
-                    'No cloud calls yet. Nothing has left this phone.',
-                    style: TextStyle(
-                      fontFamily: AppTypography.fontSans,
-                      fontSize: 13,
-                      color: AppColors.softText,
+        SettingsGroup(
+          children: [
+            for (final purpose in ConsentPurpose.gemini)
+              Builder(
+                builder: (context) {
+                  final on = repo.isGranted(profileId, purpose);
+                  return SettingRow(
+                    icon: _purposeIcon(purpose),
+                    title: PurposeCopy.of(purpose).switchLabel,
+                    subtitle: subtitleOf(purpose, on),
+                    onTap: () => flip(purpose, !on),
+                    trailing: SwToggle(
+                      key: ValueKey('consent-switch-${purpose.value}'),
+                      value: on,
+                      semanticLabel: PurposeCopy.of(purpose).switchLabel,
+                      onChanged: (v) => flip(purpose, v),
                     ),
-                  ),
-                )
-              : Column(children: [for (final e in log) _SendLogRow(entry: e)]),
+                  );
+                },
+              ),
+          ],
+        ),
+        _StatusLine(availability: availability, config: config),
+        GroupTitle(
+          'Send log · ${log.length} ${log.length == 1 ? 'call' : 'calls'}',
+        ),
+        KeyedSubtree(
+          key: const ValueKey('send-log'),
+          child: SettingsGroup(
+            children: log.isEmpty
+                ? [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      child: Text(
+                        'No cloud calls yet. Nothing has left this phone.',
+                        style: AppTypography.cardSub.copyWith(
+                          color: c.textMuted,
+                        ),
+                      ),
+                    ),
+                  ]
+                : [for (final e in log) _SendLogRow(entry: e)],
+          ),
         ),
       ],
     );
   }
 }
+
+IconData _purposeIcon(ConsentPurpose p) => switch (p) {
+  ConsentPurpose.readReport => Icons.description_outlined,
+  ConsentPurpose.explain => Icons.auto_awesome_outlined,
+  ConsentPurpose.visitBrief => Icons.assignment_outlined,
+  _ => Icons.cloud_outlined,
+};
+
+IconChipTone _purposeTone(ConsentPurpose p) => switch (p) {
+  ConsentPurpose.explain => IconChipTone.violet,
+  ConsentPurpose.visitBrief => IconChipTone.green,
+  _ => IconChipTone.blue,
+};
 
 class _StatusLine extends StatelessWidget {
   final FirebaseBootstrapResult availability;
@@ -147,38 +160,32 @@ class _StatusLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (text, color) = !availability.isReady
-        ? (
-            'Cloud AI is not set up in this build. Nothing can be sent.',
-            AppColors.muted,
-          )
+    final c = context.sw;
+    final text = !availability.isReady
+        ? 'Cloud AI is not set up in this build. Nothing can be sent.'
         : !config.cloudEnabled
-        ? ('Cloud AI is paused for everyone right now.', AppColors.muted)
-        : (
-            'Sent only for switches that are on, to ${PurposeCopy.provider}.',
-            AppColors.softText,
-          );
+        ? 'Cloud AI is paused for everyone right now.'
+        : 'Sent only for switches that are on, to ${PurposeCopy.provider}. '
+              'Turning a switch off stops calls at once.';
     return Padding(
-      padding: const EdgeInsets.only(right: 8),
+      padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
       child: Text(
         text,
         key: const ValueKey('cloud-status'),
-        style: TextStyle(
-          fontFamily: AppTypography.fontSans,
-          fontSize: 12,
-          color: color,
-        ),
+        style: TextStyle(fontSize: 12, height: 1.45, color: c.textMuted),
       ),
     );
   }
 }
 
+/// `.logrow`: icon chip, purpose, counts, and the time in mono at the right.
 class _SendLogRow extends StatelessWidget {
   final SendLogEntry entry;
   const _SendLogRow({required this.entry});
 
   @override
   Widget build(BuildContext context) {
+    final c = context.sw;
     final when = DateFormat('d MMM, h:mm a')
         .format(DateTime.fromMillisecondsSinceEpoch(entry.sentAt));
     final facts = entry.factCount == 0
@@ -186,46 +193,48 @@ class _SendLogRow extends StatelessWidget {
         : '${entry.factCount} ${entry.factCount == 1 ? 'fact' : 'facts'}';
     return Padding(
       key: ValueKey('send-log-row-${entry.id}'),
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.symmetric(vertical: 12),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(
-            Icons.cloud_upload_outlined,
-            size: 18,
-            color: AppColors.blue,
+          IconChip(
+            _purposeIcon(entry.purpose),
+            tone: _purposeTone(entry.purpose),
+            size: 32,
+            iconSize: 16,
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 11),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   PurposeCopy.of(entry.purpose).switchLabel,
-                  style: const TextStyle(
-                    fontFamily: AppTypography.fontSans,
-                    fontSize: 13,
+                  style: TextStyle(
+                    fontSize: 13.5,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.bright,
+                    color: c.text,
                   ),
                 ),
+                const SizedBox(height: 3),
                 Text(
                   '$facts · ${entry.charsSent} characters · ${entry.model}',
-                  style: const TextStyle(
-                    fontFamily: AppTypography.fontMono,
-                    fontSize: 11,
-                    color: AppColors.softText,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    height: 1.4,
+                    color: c.textMuted,
                   ),
                 ),
               ],
             ),
           ),
+          const SizedBox(width: 8),
           Text(
             when,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: AppTypography.fontMono,
               fontSize: 11,
-              color: AppColors.muted,
+              color: c.textMuted,
             ),
           ),
         ],

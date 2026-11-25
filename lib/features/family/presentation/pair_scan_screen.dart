@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
-import '../../../app/theme/app_colors.dart';
-import '../../../app/theme/app_typography.dart';
+import '../../../app/theme/swaiva_colors.dart';
+import '../../../shared/widgets/sw_components.dart';
 
 /// Scans a pairing QR and returns its text (or null if closed).
 class PairScanScreen extends StatefulWidget {
@@ -40,31 +40,36 @@ class _PairScanScreenState extends State<PairScanScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.sw;
     return Scaffold(
-      backgroundColor: AppColors.ink,
-      appBar: AppBar(
-        backgroundColor: AppColors.ink,
-        foregroundColor: AppColors.bright,
-        title: const Text('Scan the family code'),
-      ),
-      body: Column(
-        children: [
-          Expanded(
-            child: MobileScanner(controller: _controller, onDetect: _onDetect),
-          ),
-          const Padding(
-            padding: EdgeInsets.all(20),
-            child: Text(
-              "Point the camera at the QR code on your family member's phone.",
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontFamily: AppTypography.fontSans,
-                fontSize: 14,
-                color: AppColors.bright,
+      backgroundColor: c.ground,
+      body: SafeArea(
+        child: Column(
+          children: [
+            const ScreenBar(title: 'Scan the family code', close: true),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(c.radiusCard),
+                  child: MobileScanner(
+                    controller: _controller,
+                    onDetect: _onDetect,
+                  ),
+                ),
               ),
             ),
-          ),
-        ],
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+              child: Text(
+                "Point the camera at the QR code on your family member's "
+                'phone.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 13.5, height: 1.5, color: c.textSoft),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

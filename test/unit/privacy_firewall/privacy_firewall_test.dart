@@ -187,6 +187,7 @@ void main() {
 
     // Toggle to view raw technical data
     expect(find.text('View raw technical data'), findsOneWidget);
+    await tester.ensureVisible(find.text('View raw technical data'));
     await tester.tap(find.text('View raw technical data'));
     await tester.pumpAndSettle();
 
@@ -195,6 +196,7 @@ void main() {
     expect(find.textContaining('raw'), findsOneWidget);
 
     // Toggle back
+    await tester.ensureVisible(find.text('Show readable text'));
     await tester.tap(find.text('Show readable text'));
     await tester.pumpAndSettle();
     expect(find.textContaining('HbA1c (Blood Sugar Average): 6.8'), findsOneWidget);

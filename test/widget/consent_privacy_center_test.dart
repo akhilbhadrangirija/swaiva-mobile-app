@@ -8,6 +8,7 @@ import 'package:swaiva_app/core/firebase/firebase_providers.dart';
 import 'package:swaiva_app/features/consent/presentation/consent_notice_sheet.dart';
 import 'package:swaiva_app/features/privacy_center/presentation/cloud_privacy_section.dart';
 import 'package:swaiva_app/features/vault/presentation/vault_providers.dart';
+import 'package:swaiva_app/shared/widgets/sw_components.dart';
 
 void main() {
   late AppDatabase db;
@@ -102,7 +103,7 @@ void main() {
       expect(find.byKey(const ValueKey('consent-switch-share_alerts')),
           findsNothing);
       for (final p in ConsentPurpose.gemini) {
-        final tile = tester.widget<SwitchListTile>(
+        final tile = tester.widget<SwToggle>(
             find.byKey(ValueKey('consent-switch-${p.value}')));
         expect(tile.value, isFalse, reason: p.value);
       }
@@ -120,7 +121,7 @@ void main() {
       await tester.ensureVisible(find.byKey(const ValueKey('consent-agree')));
       await tester.tap(find.byKey(const ValueKey('consent-agree')));
       await tester.pumpAndSettle();
-      final tile = tester.widget<SwitchListTile>(
+      final tile = tester.widget<SwToggle>(
           find.byKey(const ValueKey('consent-switch-explain')));
       expect(tile.value, isTrue);
     });
@@ -136,7 +137,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('consent-switch-explain')));
       await tester.pumpAndSettle();
-      final tile = tester.widget<SwitchListTile>(
+      final tile = tester.widget<SwToggle>(
           find.byKey(const ValueKey('consent-switch-explain')));
       expect(tile.value, isFalse);
       expect(db.getConsentHistory(profileId: 1).map((c) => c.granted),

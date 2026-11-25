@@ -1,22 +1,26 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
-import '../../../app/theme/app_colors.dart';
 import '../../../app/theme/app_typography.dart';
+import '../../../app/theme/swaiva_colors.dart';
 import '../../../core/database/models/document_entry.dart';
 import '../../../core/database/models/observation_entry.dart';
 import '../../../shared/widgets/dashed_rrect_painter.dart';
 import '../../../shared/widgets/paper_card.dart';
 import '../../../shared/widgets/sparkline_chart.dart';
 import '../../../shared/widgets/swaiva_badge.dart';
+import '../../../shared/widgets/sw_components.dart';
 import '../../../shared/widgets/swaiva_logo.dart';
 import '../../trends/domain/trend_calculator.dart';
 import '../../vault/presentation/document_ingestion_service.dart';
 import '../../family/presentation/family_home_card.dart';
 import '../../vault/presentation/vault_providers.dart';
 import '../../profiles/presentation/active_profile_provider.dart';
+import '../../qa/presentation/visit_brief_request.dart';
 
 /// Primary Destination: Home View matching the Swaiva HTML reference design.
 class HomeScreen extends ConsumerStatefulWidget {
@@ -106,221 +110,146 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
+  void _openVisitBrief() {
+    ref.read(visitBriefRequestProvider.notifier).state++;
+    context.go('/ask-prep');
+  }
+
   @override
   Widget build(BuildContext context) {
     final documents = ref.watch(documentListProvider);
     final db = ref.watch(databaseProvider);
     final profileId = ref.watch(activeProfileIdProvider);
 
-    // Compute longitudinal observations
-    final allObservations = documents
-        .expand((d) => db.getObservationsForDocument(d.id, profileId: profileId))
-        .toList();
+    final observationsByDoc = {
+      for (final d in documents)
+        d.id: db.getObservationsForDocument(d.id, profileId: profileId),
+    };
+    final allObservations = observationsByDoc.values.expand((o) => o).toList();
     final trends = TrendCalculator.computeTrends(allObservations, minCount: 2);
 
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(14, 0, 14, 110),
+        padding: const EdgeInsets.fromLTRB(14, 0, 14, 100),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // 1. Hero Card: "Your health has a memory."
             _buildHeroCard(context),
-            const SizedBox(height: 10),
-            // Pairing demo: pair status and family alerts.
-            const FamilyHomeCard(),
-            const SizedBox(height: 10),
-
-            // 2. Import Card: "Add a report"
-            _buildImportCard(context),
-            const SizedBox(height: 10),
-
-            // 3. Ask Card: "Ask your health history"
+            _buildQuickActions(context),
             _buildAskCard(context),
-            const SizedBox(height: 10),
-
-            // 4. Paper Card: "The shape of change - Your health story"
-            _buildHealthStoryCard(context, trends, allObservations),
-            const SizedBox(height: 10),
-
-            // 5. Paper Card: "Recently connected - Health timeline"
-            _buildRecentTimelineCard(context, documents, db),
+            const FamilyHomeCard(),
+            _buildHealthStoryCard(context, trends),
+            _buildRecentTimelineCard(context, documents, observationsByDoc),
           ],
         ),
       ),
     );
   }
 
+  /// `.hero`: eyebrow, title with the highlighted word, lede, privacy chips
+  /// and the orbit mark.
   Widget _buildHeroCard(BuildContext context) {
+    final c = context.sw;
     return Container(
-      constraints: const BoxConstraints(minHeight: 250),
+      constraints: const BoxConstraints(minHeight: 200),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(30),
-        border: Border.all(color: const Color(0x218FC5FF), width: 1),
-        gradient: const LinearGradient(
+        borderRadius: BorderRadius.circular(c.radiusHero),
+        border: c.isLight ? null : Border.all(color: c.heroBorder),
+        gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF101923), Color(0xFF0D1721), Color(0xFF10233A)],
-          stops: [0.0, 0.56, 1.0],
+          colors: c.heroGradient,
+          stops: const [0.0, 0.56, 1.0],
         ),
       ),
       child: Stack(
-        clipBehavior: Clip.none,
         children: [
-          // Background radial glow
           Positioned(
-            right: -30,
-            top: -30,
-            child: Container(
-              width: 200,
-              height: 200,
-              decoration: const BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    Color(0x336FB1FF),
-                    Color(0x0DB6A2FF),
-                    Colors.transparent,
-                  ],
-                  stops: [0.0, 0.5, 0.7],
+            right: c.isLight ? -30 : -40,
+            top: c.isLight ? -30 : -40,
+            child: IgnorePointer(
+              child: Container(
+                width: c.isLight ? 180 : 220,
+                height: c.isLight ? 180 : 220,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      c.heroGlow,
+                      c.heroGlow.withValues(alpha: 0.04),
+                      Colors.transparent,
+                    ],
+                    stops: const [0.0, 0.5, 0.7],
+                  ),
                 ),
               ),
             ),
           ),
-
-          // Planetary Orbit Graphic with Center Logo
-          Positioned(
-            right: -16,
-            bottom: -11,
-            child: SizedBox(
-              width: 157,
-              height: 157,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  Container(
-                    width: 157,
-                    height: 157,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: const Color(0x336FB1FF),
-                        width: 1,
+          Positioned(right: -18, bottom: -14, child: _orbit(c)),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 22, 20, 22),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Eyebrow(
+                  'Your private health memory',
+                  color: c.isLight ? c.textSoft : null,
+                ),
+                const SizedBox(height: 10),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 240),
+                  child: Text.rich(
+                    TextSpan(
+                      style: AppTypography.h1.copyWith(
+                        color: c.title,
+                        fontSize: c.isLight ? 36 : 32,
+                        letterSpacing: c.isLight ? -1.8 : -1.76,
                       ),
-                    ),
-                  ),
-                  Transform.rotate(
-                    angle: 45 * 3.14159 / 180,
-                    child: Container(
-                      width: 120,
-                      height: 96,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(60),
-                        border: Border.all(
-                          color: const Color(0x3DB6A2FF),
-                          width: 1,
-                        ),
-                      ),
-                    ),
-                  ),
-                  Transform.rotate(
-                    angle: -35 * 3.14159 / 180,
-                    child: Container(
-                      width: 85,
-                      height: 110,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(55),
-                        border: Border.all(
-                          color: const Color(0x526FB1FF),
-                          width: 1,
-                        ),
-                      ),
-                    ),
-                  ),
-                  Container(
-                    width: 54,
-                    height: 54,
-                    decoration: const BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Color(0x246FB1FF),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Color(0x406FB1FF),
-                          blurRadius: 30,
-                          spreadRadius: 2,
+                      children: [
+                        const TextSpan(text: 'Your health has a '),
+                        TextSpan(
+                          text: 'memory.',
+                          style: TextStyle(
+                            color: c.heroEm,
+                            fontWeight: c.isLight
+                                ? FontWeight.w500
+                                : FontWeight.w400,
+                            background: c.heroEmUnderline == null
+                                ? null
+                                : (Paint()..color = c.heroEmUnderline!),
+                          ),
                         ),
                       ],
                     ),
-                    child: const Center(
-                      child: SwaivaLogo(size: 30, color: AppColors.blue),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          // Hero Copy
-          Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text(
-                  'YOUR PRIVATE HEALTH MEMORY',
-                  style: AppTypography.eyebrow,
-                ),
-                const SizedBox(height: 12),
-                RichText(
-                  text: const TextSpan(
-                    style: AppTypography.h1,
-                    children: [
-                      TextSpan(text: 'Your health has a '),
-                      TextSpan(
-                        text: 'memory.',
-                        style: TextStyle(
-                          color: Color(0xFF89C6FF),
-                          fontStyle: FontStyle.italic,
-                          fontWeight: FontWeight.w400,
-                        ),
-                      ),
-                    ],
                   ),
                 ),
-                const SizedBox(height: 10),
-                const SizedBox(
-                  width: 250,
+                const SizedBox(height: 8),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 210),
                   child: Text(
-                    'Records become one connected story, kept private on your device.',
+                    'Records become one connected story, kept on this phone.',
                     style: TextStyle(
-                      fontFamily: AppTypography.fontSans,
-                      fontSize: 14,
-                      height: 1.5,
-                      color: AppColors.softText,
+                      fontSize: 13,
+                      height: 1.55,
+                      color: c.textSoft,
                     ),
                   ),
                 ),
-                const SizedBox(height: 28),
-                // Privacy Chip
-                const Row(
-                  mainAxisSize: MainAxisSize.min,
+                const SizedBox(height: 16),
+                const Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
                   children: [
-                    Icon(
-                      Icons.lock_outline_rounded,
-                      size: 13,
-                      color: Color(0xFF8CA0B1),
+                    SwChip(
+                      'Records stay here',
+                      icon: Icons.lock_outline_rounded,
                     ),
-                    SizedBox(width: 7),
-                    Text(
-                      'On-device by default',
-                      style: TextStyle(
-                        fontFamily: AppTypography.fontMono,
-                        fontSize: 9,
-                        fontWeight: FontWeight.w500,
-                        color: Color(0xFF8CA0B1),
-                      ),
+                    SwChip(
+                      'Gemini · only with consent',
+                      icon: Icons.cloud_outlined,
+                      tone: PathTone.cloud,
                     ),
                   ],
                 ),
@@ -332,259 +261,72 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
-  Widget _buildImportCard(BuildContext context) {
-    return CustomPaint(
-      painter: const DashedRRectPainter.primary(
-        strokeWidth: 1.2,
-        dashWidth: 6,
-        dashSpace: 4,
-        borderRadius: 22,
-      ),
-      child: Container(
-        padding: const EdgeInsets.all(15),
-        decoration: BoxDecoration(
-          color: const Color(0x12B4D7FF), // subtle primary tint
-          borderRadius: BorderRadius.circular(22),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            InkWell(
-              onTap: _isIngesting ? null : _openAddRecordSheet,
-              borderRadius: BorderRadius.circular(12),
-              child: const Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Add a report',
-                    style: TextStyle(
-                      fontFamily: AppTypography.fontSans,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.bright,
-                    ),
-                  ),
-                  SizedBox(height: 3),
-                  Text(
-                    'Lab PDFs, prescriptions, discharge notes · encrypted on arrival',
-                    style: TextStyle(
-                      fontFamily: AppTypography.fontSans,
-                      fontSize: 12,
-                      color: Color(0xFF71899C),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (_isIngesting) ...[
-              const SizedBox(height: 10),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(0x1FB4D7FF),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppColors.blue),
-                ),
-                child: Row(
-                  children: [
-                    const SizedBox(
-                      width: 14,
-                      height: 14,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: AppColors.blue,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        _ingestStatus.isNotEmpty
-                            ? _ingestStatus
-                            : 'Processing document…',
-                        style: const TextStyle(
-                          fontFamily: AppTypography.fontSans,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.bright,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: _isIngesting ? null : _handleScan,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.transparent,
-                      shadowColor: Colors.transparent,
-                      disabledBackgroundColor: Colors.transparent,
-                      padding: EdgeInsets.zero,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(15),
-                      ),
-                    ),
-                    child: Ink(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(15),
-                        gradient: _isIngesting
-                            ? LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: [
-                                  AppColors.blue.withValues(alpha: 0.4),
-                                  const Color(0xFF8FB9F5)
-                                      .withValues(alpha: 0.4),
-                                ],
-                              )
-                            : const LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: [AppColors.blue, Color(0xFF8FB9F5)],
-                              ),
-                        boxShadow: _isIngesting
-                            ? null
-                            : const [
-                                BoxShadow(
-                                  color: Color(0x336FB1FF),
-                                  blurRadius: 16,
-                                  offset: Offset(0, 4),
-                                ),
-                              ],
-                      ),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        alignment: Alignment.center,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.camera_alt_outlined,
-                              size: 15,
-                              color: _isIngesting
-                                  ? AppColors.ink.withValues(alpha: 0.4)
-                                  : AppColors.ink,
-                            ),
-                            const SizedBox(width: 7),
-                            Text(
-                              'Scan report',
-                              style: TextStyle(
-                                fontFamily: AppTypography.fontSans,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: _isIngesting
-                                    ? AppColors.ink.withValues(alpha: 0.4)
-                                    : AppColors.ink,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _isIngesting ? null : _handleUpload,
-                    icon: const Icon(Icons.upload_file_outlined, size: 15),
-                    label: const Text('Upload PDF/image'),
-                    style: OutlinedButton.styleFrom(
-                      backgroundColor: const Color(0x0AFFFFFF),
-                      foregroundColor: AppColors.bright,
-                      disabledForegroundColor:
-                          AppColors.bright.withValues(alpha: 0.4),
-                      side: const BorderSide(color: Color(0x33CADDEF)),
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(15),
-                      ),
-                      textStyle: const TextStyle(
-                        fontFamily: AppTypography.fontSans,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildAskCard(BuildContext context) {
-    return GestureDetector(
-      onTap: () => context.go('/ask-prep'),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: const Color(0x21CADDEF)),
-          gradient: const LinearGradient(
-            colors: [Color(0x80274A68), Color(0x73182B3D)],
-          ),
-        ),
-        child: Row(
+  /// `.orbit`: three rings around the logo mark.
+  Widget _orbit(SwaivaColors c) {
+    final ring = c.isLight ? const Color(0x240B0E12) : null;
+    return IgnorePointer(
+      child: SizedBox(
+        width: 140,
+        height: 140,
+        child: Stack(
+          alignment: Alignment.center,
           children: [
             Container(
-              width: 42,
-              height: 42,
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(14),
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [Color(0xFF27578E), Color(0xFF55497E)],
-                ),
+                shape: BoxShape.circle,
+                border: Border.all(color: ring ?? const Color(0x336FB1FF)),
               ),
-              child: const Center(
-                child: Icon(
-                  Icons.auto_awesome,
-                  color: Color(0xFFD8CCFF),
-                  size: 20,
+            ),
+            Transform.rotate(
+              angle: math.pi / 4,
+              child: Transform.scale(
+                scaleY: 0.8,
+                child: Container(
+                  width: 108,
+                  height: 108,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: ring ?? const Color(0x3DB6A2FF),
+                    ),
+                  ),
                 ),
               ),
             ),
-            const SizedBox(width: 13),
-            const Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Ask your health history',
-                    style: TextStyle(
-                      fontFamily: AppTypography.fontSans,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.bright,
+            Transform.rotate(
+              angle: -35 * math.pi / 180,
+              child: Transform.scale(
+                scaleX: 0.7,
+                child: Container(
+                  width: 76,
+                  height: 76,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: ring ?? const Color(0x526FB1FF),
                     ),
                   ),
-                  SizedBox(height: 3),
-                  Text(
-                    'Every answer links to original evidence',
-                    style: TextStyle(
-                      fontFamily: AppTypography.fontSans,
-                      fontSize: 12,
-                      color: Color(0xFF71899C),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
-            const Icon(
-              Icons.arrow_forward_rounded,
-              color: AppColors.muted,
-              size: 16,
+            Container(
+              width: 50,
+              height: 50,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: c.isLight ? c.highlight : const Color(0x246FB1FF),
+                boxShadow: c.isLight
+                    ? null
+                    : const [
+                        BoxShadow(color: Color(0x406FB1FF), blurRadius: 30),
+                      ],
+              ),
+              child: Center(
+                child: SwaivaLogo(
+                  size: 28,
+                  color: c.isLight ? c.onHighlight : c.primary,
+                ),
+              ),
             ),
           ],
         ),
@@ -592,60 +334,254 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
+  /// `.quick`: "Add a report" and "Visit brief" tiles.
+  Widget _buildQuickActions(BuildContext context) {
+    final c = context.sw;
+    Widget copy(String title, String sub, {Color? color}) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: AppTypography.cardTitle.copyWith(color: color ?? c.text),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          sub,
+          style: TextStyle(
+            fontSize: 11.5,
+            height: 1.35,
+            color: color ?? (c.isLight ? c.textSoft : c.textMuted),
+          ),
+        ),
+      ],
+    );
+    final minHeight = c.isLight ? 130.0 : 0.0;
+    final gap = c.isLight ? 10.0 : 9.0;
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: SwAddTile(
+                key: const ValueKey('home-add-report'),
+                onTap: _isIngesting ? null : _openAddRecordSheet,
+                padding: EdgeInsets.all(c.isLight ? 16 : 14),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: minHeight),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      _isIngesting
+                          ? SizedBox(
+                              width: c.isLight ? 44 : 36,
+                              height: c.isLight ? 44 : 36,
+                              child: Padding(
+                                padding: const EdgeInsets.all(9),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: c.isLight ? c.onHighlight : c.primary,
+                                ),
+                              ),
+                            )
+                          : const IconChip(Icons.add_rounded),
+                      SizedBox(height: c.isLight ? 12 : 9),
+                      copy(
+                        'Add a report',
+                        _isIngesting
+                            ? (_ingestStatus.isNotEmpty
+                                  ? _ingestStatus
+                                  : 'Processing document…')
+                            : 'To your records · photo or PDF',
+                        color: c.isLight ? c.onHighlight : null,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            SizedBox(width: gap),
+            Expanded(
+              child: SwTile(
+                key: const ValueKey('home-visit-brief'),
+                onTap: _openVisitBrief,
+                radius: c.radiusTile,
+                color: c.isLight ? c.tile : null,
+                padding: EdgeInsets.all(c.isLight ? 16 : 14),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: minHeight),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const IconChip(
+                        Icons.assignment_outlined,
+                        tone: IconChipTone.violet,
+                      ),
+                      SizedBox(height: c.isLight ? 12 : 9),
+                      copy('Visit brief', '1-page PDF to share with the doctor'),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// `.ask-card`: entry to Ask.
+  Widget _buildAskCard(BuildContext context) {
+    final c = context.sw;
+    final r = BorderRadius.circular(c.isLight ? 28 : 20);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Material(
+        color: Colors.transparent,
+        child: Ink(
+          decoration: BoxDecoration(
+            borderRadius: r,
+            color: c.isLight ? c.surface : null,
+            border: c.isLight ? null : Border.all(color: c.line),
+            gradient: c.isLight
+                ? null
+                : const LinearGradient(
+                    colors: [Color(0x80274A68), Color(0x73182B3D)],
+                  ),
+          ),
+          child: InkWell(
+            borderRadius: r,
+            onTap: () => context.go('/ask-prep'),
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: c.isLight ? 14 : 13,
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      shape: c.isLight ? BoxShape.circle : BoxShape.rectangle,
+                      borderRadius: c.isLight
+                          ? null
+                          : BorderRadius.circular(14),
+                      color: c.isLight ? c.primary : null,
+                      gradient: c.isLight
+                          ? null
+                          : const LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [Color(0xFF27578E), Color(0xFF55497E)],
+                            ),
+                    ),
+                    child: Icon(
+                      Icons.auto_awesome,
+                      size: 20,
+                      color: c.isLight ? c.highlight : const Color(0xFFD8CCFF),
+                    ),
+                  ),
+                  const SizedBox(width: 13),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Ask your health history',
+                          style: AppTypography.cardTitle.copyWith(
+                            color: c.text,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          'Every answer cites the report it came from',
+                          style: TextStyle(fontSize: 12, color: c.textMuted),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(
+                    Icons.arrow_forward_rounded,
+                    size: 18,
+                    color: c.textMuted,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _paperHeader(
+    BuildContext context, {
+    required String eyebrow,
+    required String title,
+    required Widget action,
+  }) {
+    final c = context.sw;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Eyebrow(eyebrow, onPaper: true),
+              const SizedBox(height: 5),
+              Text(title, style: AppTypography.h2.copyWith(color: c.paperStrong)),
+            ],
+          ),
+        ),
+        action,
+      ],
+    );
+  }
+
+  /// `.paper` "The shape of change": featured trend, chart and insight.
   Widget _buildHealthStoryCard(
     BuildContext context,
     List<BiomarkerTrendSummary> trends,
-    List<ObservationEntry> allObservations,
   ) {
-    // If no trends exist yet
+    final c = context.sw;
+    final openTrends = IconButton(
+      tooltip: 'Open trends',
+      icon: Icon(Icons.trending_up_rounded, size: 20, color: c.paperAccent),
+      onPressed: () => context.go('/trends'),
+    );
+
     if (trends.isEmpty) {
       return PaperCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'THE SHAPE OF CHANGE',
-                      style: AppTypography.eyebrowDark,
-                    ),
-                    SizedBox(height: 5),
-                    Text('Your health story', style: AppTypography.h2),
-                  ],
-                ),
-                IconButton(
-                  icon: const Icon(
-                    Icons.north_east,
-                    size: 18,
-                    color: AppColors.accent,
-                  ),
-                  onPressed: () => context.go('/trends'),
-                ),
-              ],
+            _paperHeader(
+              context,
+              eyebrow: 'The shape of change',
+              title: 'Your health story',
+              action: openTrends,
             ),
-            const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: const Color(0x261F3447),
-                  style: BorderStyle.solid,
-                ),
+            const SizedBox(height: 12),
+            CustomPaint(
+              painter: DashedRRectPainter(
+                color: c.paperStrong.withValues(alpha: 0.25),
+                borderRadius: 16,
               ),
-              child: const Center(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
                 child: Text(
-                  'Add a lipid or blood report to see how your biomarkers change over time.',
-                  textAlign: TextAlign.center,
+                  'Add two reports with the same test to see how it changes '
+                  'over time.',
                   style: TextStyle(
-                    fontFamily: AppTypography.fontSans,
-                    fontSize: 14,
-                    color: AppColors.paperBody,
+                    fontSize: 13,
                     height: 1.5,
+                    color: c.paperBody,
                   ),
                 ),
               ),
@@ -655,222 +591,185 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       );
     }
 
-    // Pick primary featured trend (e.g. LDL or first out-of-range trend)
     final trend = trends.firstWhere(
-      (BiomarkerTrendSummary t) =>
-          t.canonicalCode == 'LDL' || t.canonicalCode == 'HBA1C',
+      (t) => t.canonicalCode == 'CHOL_LDL' || t.canonicalCode == 'HBA1C',
       orElse: () => trends.first,
     );
-
-    final values = trend.points
-        .map((ObservationEntry p) => p.valueNumeric ?? 0.0)
-        .where((double v) => v > 0)
+    final cutoff = DateTime.now().subtract(Duration(days: _storyMonths * 31));
+    final windowed = trend.points
+        .where(
+          (p) =>
+              DateTime.fromMillisecondsSinceEpoch(p.observedAt).isAfter(cutoff),
+        )
+        .toList();
+    final points = windowed.length >= 2 ? windowed : trend.points;
+    final values = points
+        .map((p) => p.valueNumeric ?? 0.0)
+        .where((v) => v > 0)
         .toList();
 
-    final isDeltaNegative = (trend.deltaFromPrevious ?? 0) < 0;
-    final deltaPctText = trend.percentChangeFromPrevious != null
-        ? '${isDeltaNegative ? "↘" : "↗"} ${trend.percentChangeFromPrevious!.abs().toStringAsFixed(1)}%'
-        : 'TRENDING';
+    final delta = trend.percentChangeFromPrevious;
+    final up = (trend.deltaFromPrevious ?? 0) > 0;
+    final deltaText = delta == null
+        ? 'Trend'
+        : '${up ? '↗' : '↘'} ${delta.abs().toStringAsFixed(1)}%';
+    final latest = trend.latestObservation;
 
     return PaperCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('THE SHAPE OF CHANGE', style: AppTypography.eyebrowDark),
-                  SizedBox(height: 5),
-                  Text('Your health story', style: AppTypography.h2),
-                ],
-              ),
-              GestureDetector(
-                onTap: () => context.go('/trends'),
-                child: const Padding(
-                  padding: EdgeInsets.all(4),
-                  child: Text(
-                    '↗',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.accent,
-                    ),
-                  ),
-                ),
-              ),
-            ],
+          _paperHeader(
+            context,
+            eyebrow: 'The shape of change',
+            title: 'Your health story',
+            action: openTrends,
           ),
-          const SizedBox(height: 18),
-
-          // Metric
+          const SizedBox(height: 16),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    trend.testName,
-                    style: const TextStyle(
-                      fontFamily: AppTypography.fontSans,
-                      fontSize: 12,
-                      color: AppColors.paperBody,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      trend.testName,
+                      style: TextStyle(fontSize: 12, color: c.paperBody),
                     ),
-                  ),
-                  const SizedBox(height: 2),
-                  RichText(
-                    text: TextSpan(
-                      style: AppTypography.metricLarge,
-                      children: [
-                        TextSpan(
-                          text:
-                              trend.latestObservation.valueNumeric
-                                  ?.toStringAsFixed(1) ??
-                              trend.latestObservation.valueText,
+                    const SizedBox(height: 2),
+                    Text.rich(
+                      TextSpan(
+                        style: AppTypography.metricLarge.copyWith(
+                          color: c.paperStrong,
                         ),
-                        TextSpan(
-                          text: ' ${trend.unit}',
-                          style: AppTypography.metricUnit,
-                        ),
-                      ],
+                        children: [
+                          TextSpan(
+                            text:
+                                latest.valueNumeric?.toStringAsFixed(
+                                  latest.valueNumeric! % 1 == 0 ? 0 : 1,
+                                ) ??
+                                latest.valueText,
+                          ),
+                          TextSpan(
+                            text: ' ${trend.unit}',
+                            style: AppTypography.metricUnit.copyWith(
+                              color: c.paperMuted,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
                 decoration: BoxDecoration(
-                  color: const Color(0x2B6FB1FF), // rgba(111, 177, 255, 0.17)
+                  color: up ? c.highBg : c.infoBg,
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
-                  deltaPctText,
-                  style: const TextStyle(
-                    fontFamily: AppTypography.fontMono,
-                    fontSize: 9,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.accent,
+                  deltaText,
+                  style: AppTypography.chip.copyWith(
+                    color: up ? c.paperHighFg : c.paperAccent,
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 14),
-
-          // Chart
+          const SizedBox(height: 8),
           SparklineChart(
             values: values,
             width: double.infinity,
-            height: 80,
+            height: 84,
             showGradientFill: true,
           ),
           const SizedBox(height: 10),
-
-          // Range selector buttons (3M, 6M, 1Y)
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
-            children: [3, 6, 12].map((m) {
-              final isSelected = _storyMonths == m;
-              return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 2),
-                child: GestureDetector(
-                  onTap: () => setState(() => _storyMonths = m),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isSelected
-                          ? AppColors.paperStrong
-                          : const Color(0x0F1F3447),
-                      borderRadius: BorderRadius.circular(15),
-                    ),
-                    child: Text(
-                      m == 12 ? '1Y' : '${m}M',
-                      style: TextStyle(
-                        fontFamily: AppTypography.fontMono,
-                        fontSize: 8,
-                        fontWeight: FontWeight.w500,
-                        color: isSelected
-                            ? Colors.white
-                            : const Color(0xFF6C8395),
+            children: [
+              for (final m in const [3, 6, 12])
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                  child: _rangePill(context, m),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Material(
+            color: Colors.transparent,
+            child: Ink(
+              decoration: BoxDecoration(
+                color: c.paperTint,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => context.go('/trends'),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 11,
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 29,
+                        height: 29,
+                        decoration: BoxDecoration(
+                          color: c.isLight
+                              ? c.surface
+                              : const Color(0x386FB1FF),
+                          shape: c.isLight
+                              ? BoxShape.circle
+                              : BoxShape.rectangle,
+                          borderRadius: c.isLight
+                              ? null
+                              : BorderRadius.circular(10),
+                        ),
+                        child: Icon(
+                          Icons.auto_awesome,
+                          size: 14,
+                          color: c.isLight ? c.paperStrong : c.paperAccent,
+                        ),
                       ),
-                    ),
+                      const SizedBox(width: 9),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Worth reviewing',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: c.paperStrong,
+                              ),
+                            ),
+                            const SizedBox(height: 1),
+                            Text(
+                              '${trend.testName} changed by '
+                              '${trend.deltaFromPrevious?.abs().toStringAsFixed(1) ?? ''} '
+                              '${trend.unit} since the previous test.',
+                              style: TextStyle(
+                                fontSize: 12,
+                                height: 1.4,
+                                color: c.paperBody,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      SwaivaBadge(
+                        text: '${trend.points.length} SOURCES',
+                        type: BadgeType.blue,
+                        onPaper: true,
+                      ),
+                    ],
                   ),
                 ),
-              );
-            }).toList(),
-          ),
-          const SizedBox(height: 12),
-
-          // Insight Button
-          GestureDetector(
-            onTap: () => context.go('/trends'),
-            child: Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: const Color(0x2EB4D7FF), // rgba(180, 215, 255, 0.18)
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0x263479B9)),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 29,
-                    height: 29,
-                    decoration: BoxDecoration(
-                      color: const Color(0x386FB1FF),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Center(
-                      child: Icon(
-                        Icons.auto_awesome,
-                        color: AppColors.accent,
-                        size: 14,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 9),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Worth reviewing',
-                          style: TextStyle(
-                            fontFamily: AppTypography.fontSans,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.paperStrong,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${trend.testName} changed by ${trend.deltaFromPrevious?.abs().toStringAsFixed(1) ?? ""} ${trend.unit} vs previous test.',
-                          style: const TextStyle(
-                            fontFamily: AppTypography.fontSans,
-                            fontSize: 12,
-                            color: AppColors.paperBody,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Text(
-                    '${trend.points.length} SOURCES',
-                    style: const TextStyle(
-                      fontFamily: AppTypography.fontMono,
-                      fontSize: 7.5,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.accent,
-                    ),
-                  ),
-                ],
               ),
             ),
           ),
@@ -879,194 +778,225 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
+  Widget _rangePill(BuildContext context, int months) {
+    final c = context.sw;
+    final selected = _storyMonths == months;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(15),
+        onTap: () => setState(() => _storyMonths = months),
+        child: Container(
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 32),
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          decoration: BoxDecoration(
+            color: selected ? c.paperStrong : c.paperTint,
+            borderRadius: BorderRadius.circular(15),
+          ),
+          child: Text(
+            months == 12 ? '1Y' : '${months}M',
+            style: AppTypography.chip.copyWith(
+              color: selected ? c.paper : c.paperBody,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// `.paper` "Recently added": the three newest records.
   Widget _buildRecentTimelineCard(
     BuildContext context,
     List<DocumentEntry> documents,
-    dynamic db,
+    Map<String, List<ObservationEntry>> observationsByDoc,
   ) {
-    final recentDocs = documents.take(3).toList();
-    final monthFormat = DateFormat('MMM');
+    final c = context.sw;
+    final recent = documents.take(3).toList();
 
     return PaperCard(
+      margin: const EdgeInsets.only(top: 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('RECENTLY CONNECTED', style: AppTypography.eyebrowDark),
-                  SizedBox(height: 5),
-                  Text('Health timeline', style: AppTypography.h2),
-                ],
-              ),
-              GestureDetector(
-                onTap: () => context.go('/timeline'),
-                child: const Text(
-                  'View all',
-                  style: TextStyle(
-                    fontFamily: AppTypography.fontSans,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.accent,
-                  ),
-                ),
-              ),
-            ],
+          _paperHeader(
+            context,
+            eyebrow: 'Recently added',
+            title: 'Your timeline',
+            action: TextButton(
+              onPressed: () => context.go('/timeline'),
+              style: TextButton.styleFrom(foregroundColor: c.paperAccent),
+              child: const Text('View all'),
+            ),
           ),
-          const SizedBox(height: 10),
-
-          if (recentDocs.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 20),
-              child: Center(
+          const SizedBox(height: 8),
+          if (recent.isEmpty)
+            CustomPaint(
+              painter: DashedRRectPainter(
+                color: c.paperStrong.withValues(alpha: 0.25),
+                borderRadius: 16,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
                 child: Text(
-                  'Your vault is empty. Scan or upload a report to start your timeline.',
-                  textAlign: TextAlign.center,
+                  'Nothing here yet. Add a report to start your timeline.',
                   style: TextStyle(
-                    fontFamily: AppTypography.fontSans,
-                    fontSize: 14,
-                    color: AppColors.paperBody,
+                    fontSize: 13,
+                    height: 1.5,
+                    color: c.paperBody,
                   ),
                 ),
               ),
             )
           else
-            ...recentDocs.map((doc) {
-              final date = doc.reportDate != null
-                  ? DateTime.fromMillisecondsSinceEpoch(doc.reportDate!)
-                  : DateTime.fromMillisecondsSinceEpoch(doc.importedAt);
-              final dayStr = DateFormat('dd').format(date);
-              final monthStr = monthFormat.format(date).toUpperCase();
+            for (final doc in recent)
+              _recordRow(context, doc, observationsByDoc[doc.id] ?? const []),
+        ],
+      ),
+    );
+  }
 
-              final isRx = doc.docType == DocType.prescription;
-              final isLab = doc.docType == DocType.labReport;
+  /// `.record`: date, icon, title and provider, and a flag badge.
+  Widget _recordRow(
+    BuildContext context,
+    DocumentEntry doc,
+    List<ObservationEntry> observations,
+  ) {
+    final c = context.sw;
+    final date = DateTime.fromMillisecondsSinceEpoch(
+      doc.reportDate ?? doc.importedAt,
+    );
+    final isRx = doc.docType == DocType.prescription;
+    final isLab = doc.docType == DocType.labReport;
+    final high = observations
+        .where((o) => o.abnormalFlag == AbnormalFlag.high)
+        .length;
+    final low = observations
+        .where((o) => o.abnormalFlag == AbnormalFlag.low)
+        .length;
 
-              return InkWell(
-                onTap: () {
-                  context.push(
-                    '/provenance-viewer',
-                    extra: {'documentId': doc.id, 'initialPage': 1},
-                  );
-                },
-                child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  decoration: const BoxDecoration(
-                    border: Border(
-                      top: BorderSide(color: Color(0x171F3447), width: 1),
+    final Widget badge;
+    if (doc.processingStatus == ProcessingStatus.needsReview) {
+      badge = const SwaivaBadge(
+        text: 'REVIEW',
+        type: BadgeType.review,
+        onPaper: true,
+      );
+    } else if (isRx) {
+      badge = const SwaivaBadge(
+        text: 'PRESCRIPTION',
+        type: BadgeType.blue,
+        onPaper: true,
+      );
+    } else if (high > 0) {
+      badge = SwaivaBadge(
+        text: '$high HIGH',
+        type: BadgeType.high,
+        onPaper: true,
+      );
+    } else if (low > 0) {
+      badge = SwaivaBadge(text: '$low LOW', type: BadgeType.low, onPaper: true);
+    } else if (observations.isNotEmpty) {
+      badge = const SwaivaBadge(
+        text: 'IN RANGE',
+        type: BadgeType.ok,
+        onPaper: true,
+      );
+    } else {
+      badge = const SizedBox.shrink();
+    }
+
+    return InkWell(
+      onTap: () => context.push(
+        '/provenance-viewer',
+        extra: {'documentId': doc.id, 'initialPage': 1},
+      ),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 58),
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: c.paperLine)),
+        ),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 30,
+              child: Column(
+                children: [
+                  Text(
+                    DateFormat('MMM').format(date).toUpperCase(),
+                    style: AppTypography.eyebrow.copyWith(
+                      fontSize: 11,
+                      letterSpacing: 0.6,
+                      color: c.paperMuted,
                     ),
                   ),
-                  child: Row(
-                    children: [
-                      // Date Box
-                      SizedBox(
-                        width: 28,
-                        child: Column(
-                          children: [
-                            Text(
-                              monthStr,
-                              style: const TextStyle(
-                                fontFamily: AppTypography.fontSans,
-                                fontSize: 7,
-                                color: Color(0xFF869AA9),
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            Text(
-                              dayStr,
-                              style: const TextStyle(
-                                fontFamily: AppTypography.fontMono,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w500,
-                                color: AppColors.paperBody,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-
-                      // Document Icon Box
-                      Container(
-                        width: 34,
-                        height: 34,
-                        decoration: BoxDecoration(
-                          color: isRx
-                              ? const Color(0x38B6A2FF)
-                              : const Color(0x336FB1FF),
-                          borderRadius: BorderRadius.circular(11),
-                        ),
-                        child: Center(
-                          child: Icon(
-                            isRx
-                                ? Icons.medication_outlined
-                                : isLab
-                                ? Icons.science_outlined
-                                : Icons.description_outlined,
-                            size: 16,
-                            color: isRx
-                                ? const Color(0xFF6F59A0)
-                                : AppColors.accent,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-
-                      // Title & Subtitle
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              doc.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontFamily: AppTypography.fontSans,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.paperStrong,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              doc.providerName ?? 'Clinical Document',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontFamily: AppTypography.fontSans,
-                                fontSize: 12,
-                                color: AppColors.muted,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      // Status or Flag Badge
-                      if (doc.processingStatus == ProcessingStatus.needsReview)
-                        const SwaivaBadge(
-                          text: 'REVIEW',
-                          type: BadgeType.review,
-                        )
-                      else
-                        Text(
-                          doc.docType.name.toUpperCase(),
-                          style: const TextStyle(
-                            fontFamily: AppTypography.fontMono,
-                            fontSize: 8,
-                            fontWeight: FontWeight.w500,
-                            color: Color(0xFF3C586C),
-                          ),
-                        ),
-                    ],
+                  const SizedBox(height: 2),
+                  Text(
+                    DateFormat('dd').format(date),
+                    style: TextStyle(
+                      fontFamily: AppTypography.fontMono,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
+                      color: c.paperBody,
+                    ),
                   ),
-                ),
-              );
-            }),
-        ],
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: c.isLight
+                    ? (isRx ? c.lowBg : c.paperTint)
+                    : (isRx
+                          ? const Color(0x38B6A2FF)
+                          : const Color(0x336FB1FF)),
+                shape: c.isLight ? BoxShape.circle : BoxShape.rectangle,
+                borderRadius: c.isLight ? null : BorderRadius.circular(11),
+              ),
+              child: Icon(
+                isRx
+                    ? Icons.medication_outlined
+                    : isLab
+                    ? Icons.science_outlined
+                    : Icons.description_outlined,
+                size: 17,
+                color: isRx ? c.paperLowFg : c.paperAccent,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    doc.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      color: c.paperStrong,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    doc.providerName ?? 'Clinical document',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, color: c.paperMuted),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            badge,
+          ],
+        ),
       ),
     );
   }

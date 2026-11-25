@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
-import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_typography.dart';
+import '../../../../app/theme/swaiva_colors.dart';
 import '../../../../core/database/models/document_entry.dart';
 import '../../../../core/database/models/observation_entry.dart';
+import '../../../../shared/widgets/sw_components.dart';
 import '../../../../shared/widgets/swaiva_badge.dart';
 
-/// Memory Record Card matching `.memory-record` from the Swaiva HTML reference.
-/// Features a dedicated date column, glowing timeline connector, and interactive card.
+/// Timeline row matching `.mrec` in the design: a date column, the dot-and-
+/// line rail, and an `.mcard` with icon chip, title, provider and badges.
 class TimelineDocumentCard extends StatelessWidget {
   final DocumentEntry document;
   final List<ObservationEntry> observations;
@@ -49,13 +50,20 @@ class TimelineDocumentCard extends StatelessWidget {
         )
         .toList();
 
+    final c = context.sw;
+    final titleStyle = AppTypography.cardTitle.copyWith(
+      fontSize: 13.5,
+      color: c.text,
+    );
+
+    // `.mrec`: 42px date column, 15px rail, `.mcard`.
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: IntrinsicHeight(
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // 1. Date Column (42px)
+            // `.mdate`
             SizedBox(
               width: 42,
               child: Padding(
@@ -64,22 +72,22 @@ class TimelineDocumentCard extends StatelessWidget {
                   children: [
                     Text(
                       dayStr,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: AppTypography.fontMono,
                         fontSize: 16,
                         fontWeight: FontWeight.w500,
-                        color: AppColors.bright,
+                        color: c.text,
                         height: 1.0,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       monthStr,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: AppTypography.fontMono,
-                        fontSize: 7.5,
+                        fontSize: 11,
                         fontWeight: FontWeight.w500,
-                        color: AppColors.muted,
+                        color: c.textMuted,
                       ),
                     ),
                   ],
@@ -87,119 +95,92 @@ class TimelineDocumentCard extends StatelessWidget {
               ),
             ),
 
-            // 2. Timeline Line & Glowing Node (15px)
+            // `.mline`: dot and connecting rail
             SizedBox(
               width: 15,
               child: Stack(
                 clipBehavior: Clip.none,
                 alignment: Alignment.topCenter,
                 children: [
-                  // Connecting vertical line
-                  Positioned(
-                    top: 26,
-                    bottom: isLastInGroup ? 20 : -10,
-                    child: Container(
-                      width: 1,
-                      color: const Color(0x336FB1FF), // rgba(111, 177, 255, 0.2)
+                  if (!isLastInGroup)
+                    Positioned(
+                      top: 30,
+                      bottom: -18,
+                      child: Container(
+                        width: 1,
+                        color: c.isLight
+                            ? c.line
+                            : c.link.withValues(alpha: 0.2),
+                      ),
                     ),
-                  ),
-                  // Glowing Node
                   Positioned(
-                    top: 20,
+                    top: c.isLight ? 19 : 22,
                     child: Container(
-                      width: 6,
-                      height: 6,
-                      decoration: const BoxDecoration(
+                      width: c.isLight ? 12 : 6,
+                      height: c.isLight ? 12 : 6,
+                      decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: AppColors.electric,
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppColors.electric,
-                            blurRadius: 10,
-                            spreadRadius: 1,
-                          ),
-                        ],
+                        color: c.isLight ? c.primary : c.link,
+                        border: c.isLight
+                            ? Border.all(color: c.highlight, width: 3)
+                            : null,
+                        boxShadow: c.isLight
+                            ? null
+                            : [BoxShadow(color: c.link, blurRadius: 10)],
                       ),
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(width: 4),
 
-            // 3. Memory Card
+            // `.mcard`
             Expanded(
-              child: InkWell(
-              onTap: onTap,
-              borderRadius: BorderRadius.circular(18),
-              child: Container(
-                constraints: const BoxConstraints(minHeight: 72),
-                padding: const EdgeInsets.all(13),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceGlass,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: AppColors.borderCard, width: 1),
-                ),
+              child: SwTile(
+                onTap: onTap,
+                padding: const EdgeInsets.fromLTRB(13, 13, 4, 13),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Document Icon in rounded box
-                    Container(
-                      width: 34,
-                      height: 34,
-                      decoration: BoxDecoration(
-                        color: isRx
-                            ? const Color(0x38B6A2FF) // violet tint
-                            : const Color(0x336FB1FF), // blue tint
-                        borderRadius: BorderRadius.circular(11),
-                      ),
-                      child: Center(
-                        child: Icon(
-                          isRx
-                              ? Icons.medication_outlined
-                              : isLab
-                              ? Icons.science_outlined
-                              : Icons.description_outlined,
-                          size: 16,
-                          color: isRx
-                              ? const Color(0xFFB6A2FF)
-                              : AppColors.blue,
-                        ),
-                      ),
+                    IconChip(
+                      isRx
+                          ? Icons.medication_outlined
+                          : isLab
+                          ? Icons.science_outlined
+                          : Icons.description_outlined,
+                      tone: isRx ? IconChipTone.violet : IconChipTone.blue,
+                      size: 34,
+                      iconSize: 16,
                     ),
                     const SizedBox(width: 10),
 
-                    // Copy & Chips
+                    // `.rcopy` and `.brow`
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
                             document.title,
-                            style: const TextStyle(
-                              fontFamily: AppTypography.fontSans,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.bright,
-                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: titleStyle,
                           ),
                           const SizedBox(height: 2),
                           Text(
                             '${document.providerName ?? "Provider not stated"} · ${document.pageCount} page${document.pageCount > 1 ? "s" : ""}',
-                            style: const TextStyle(
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
                               fontFamily: AppTypography.fontSans,
                               fontSize: 12,
-                              color: AppColors.muted,
+                              color: c.textMuted,
                             ),
                           ),
-                          const SizedBox(height: 6),
-
-                          // Badges Row
+                          const SizedBox(height: 8),
                           Wrap(
-                            spacing: 4,
-                            runSpacing: 4,
+                            spacing: 5,
+                            runSpacing: 5,
                             children: [
-                              // Doc Type
                               SwaivaBadge(
                                 text: _formatDocType(document.docType),
                                 type: BadgeType.blue,
@@ -212,48 +193,14 @@ class TimelineDocumentCard extends StatelessWidget {
                                   type: BadgeType.neutral,
                                 )
                               else
-                                InkWell(
-                                  onTap: onExtractTap,
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 3,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0x266FB1FF),
-                                      borderRadius: BorderRadius.circular(10),
-                                      border: Border.all(
-                                        color: AppColors.electric,
-                                      ),
-                                    ),
-                                    child: const Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          Icons.auto_awesome,
-                                          size: 10,
-                                          color: AppColors.electric,
-                                        ),
-                                        SizedBox(width: 4),
-                                        Text(
-                                          'EXTRACT FACTS',
-                                          style: TextStyle(
-                                            fontFamily: AppTypography.fontMono,
-                                            fontSize: 8,
-                                            fontWeight: FontWeight.w700,
-                                            color: AppColors.electric,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
+                                _ExtractChip(onTap: onExtractTap),
 
-                              // Abnormal observation badges
+                              // Out-of-range values, named by rawTestName
                               ...abnormalObs.take(2).map((obs) {
                                 final isHigh =
                                     obs.abnormalFlag == AbnormalFlag.high;
                                 return InkWell(
+                                  borderRadius: BorderRadius.circular(7),
                                   onTap: onObservationTap != null
                                       ? () => onObservationTap!(obs)
                                       : null,
@@ -267,7 +214,6 @@ class TimelineDocumentCard extends StatelessWidget {
                                 );
                               }),
 
-                              // Needs Review Badge
                               if (document.processingStatus ==
                                   ProcessingStatus.needsReview)
                                 const SwaivaBadge(
@@ -280,53 +226,63 @@ class TimelineDocumentCard extends StatelessWidget {
                       ),
                     ),
 
-                    // Trailing Status or Actions
+                    // Actions
                     PopupMenuButton<String>(
-                      icon: const Icon(
+                      tooltip: 'Document actions',
+                      icon: Icon(
                         Icons.more_vert,
-                        size: 16,
-                        color: AppColors.muted,
+                        size: 18,
+                        color: c.textMuted,
                       ),
                       padding: EdgeInsets.zero,
-                      color: AppColors.soft,
+                      color: c.sheet,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        side: c.isLight
+                            ? BorderSide.none
+                            : BorderSide(color: c.line),
+                      ),
                       onSelected: (action) {
                         if (action == 'extract') onExtractTap?.call();
                         if (action == 'delete') onDeleteTap?.call();
                       },
                       itemBuilder: (context) => [
                         if (observations.isEmpty)
-                          const PopupMenuItem(
+                          PopupMenuItem(
                             value: 'extract',
                             child: Row(
                               children: [
                                 Icon(
                                   Icons.auto_awesome,
                                   size: 16,
-                                  color: AppColors.blue,
+                                  color: c.link,
                                 ),
-                                SizedBox(width: 8),
+                                const SizedBox(width: 8),
                                 Text(
                                   'Extract Facts',
-                                  style: TextStyle(fontSize: 12),
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: c.text,
+                                  ),
                                 ),
                               ],
                             ),
                           ),
-                        const PopupMenuItem(
+                        PopupMenuItem(
                           value: 'delete',
                           child: Row(
                             children: [
                               Icon(
                                 Icons.delete_outline,
                                 size: 16,
-                                color: AppColors.high,
+                                color: c.dangerFg,
                               ),
-                              SizedBox(width: 8),
+                              const SizedBox(width: 8),
                               Text(
                                 'Delete Document',
                                 style: TextStyle(
-                                  fontSize: 12,
-                                  color: AppColors.high,
+                                  fontSize: 13,
+                                  color: c.dangerFg,
                                 ),
                               ),
                             ],
@@ -338,9 +294,8 @@ class TimelineDocumentCard extends StatelessWidget {
                 ),
               ),
             ),
-          ),
-        ],
-      ),
+          ],
+        ),
       ),
     );
   }
@@ -358,5 +313,38 @@ class TimelineDocumentCard extends StatelessWidget {
       case DocType.other:
         return 'CLINICAL NOTE';
     }
+  }
+}
+
+/// "Extract facts" action in the badge row, styled as an info badge.
+class _ExtractChip extends StatelessWidget {
+  final VoidCallback? onTap;
+  const _ExtractChip({this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sw;
+    return Material(
+      color: c.infoBg,
+      borderRadius: BorderRadius.circular(7),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(7),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.auto_awesome, size: 10, color: c.infoFg),
+              const SizedBox(width: 4),
+              Text(
+                'EXTRACT FACTS',
+                style: AppTypography.badge.copyWith(color: c.infoFg),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

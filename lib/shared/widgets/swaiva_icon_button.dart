@@ -1,36 +1,41 @@
 import 'package:flutter/material.dart';
 
-import '../../app/theme/app_colors.dart';
+import '../../app/theme/swaiva_colors.dart';
 
-/// Circular icon button matching `.icon-button` from the HTML reference:
-/// 39x39 circular container, 1px border `rgba(202, 221, 239, 0.13)`, background `rgba(255, 255, 255, 0.035)`.
+/// `.icon-button`: 39px circle with a hairline on dark; 44px filled circle
+/// on light. The tap target is at least 44px either way.
 class SwaivaIconButton extends StatelessWidget {
   final Widget icon;
   final VoidCallback? onPressed;
   final String? tooltip;
-  final double size;
+  final double? size;
 
   const SwaivaIconButton({
     super.key,
     required this.icon,
     this.onPressed,
     this.tooltip,
-    this.size = 39,
+    this.size,
   });
 
   @override
   Widget build(BuildContext context) {
+    final c = context.sw;
+    final d = size ?? (c.isLight ? 44.0 : 39.0);
     Widget button = Container(
-      width: size,
-      height: size,
+      width: d,
+      height: d,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: AppColors.surfaceGlass,
-        border: Border.all(color: AppColors.borderLight, width: 1),
+        color: c.isLight ? c.sheet : c.tile,
+        border: c.isLight ? null : Border.all(color: c.line),
       ),
       child: Center(
         child: IconTheme(
-          data: const IconThemeData(color: Color(0xFFBFD3E3), size: 18),
+          data: IconThemeData(
+            color: c.isLight ? c.text : c.textSoft,
+            size: 18,
+          ),
           child: icon,
         ),
       ),
@@ -48,11 +53,12 @@ class SwaivaIconButton extends StatelessWidget {
         ),
       );
     }
-
-    if (tooltip != null) {
-      button = Tooltip(message: tooltip!, child: button);
-    }
-
-    return button;
+    button = SizedBox(
+      width: d < 44 ? 44 : d,
+      height: d < 44 ? 44 : d,
+      child: Center(child: button),
+    );
+    if (tooltip != null) button = Tooltip(message: tooltip!, child: button);
+    return Semantics(button: true, label: tooltip, child: button);
   }
 }

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_typography.dart';
+import '../../../../app/theme/swaiva_colors.dart';
 import '../../domain/models/structured_health_response.dart';
 
 /// Compact, expandable source citations section eliminating duplicated lab values
@@ -35,97 +35,94 @@ class _SourceCitationSectionState extends State<SourceCitationSection> {
   @override
   Widget build(BuildContext context) {
     if (widget.sources.isEmpty) return const SizedBox.shrink();
+    final c = context.sw;
+    final radius = BorderRadius.circular(c.isLight ? 18 : 14);
 
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.symmetric(vertical: 6),
       decoration: BoxDecoration(
-        color: const Color(0x0A155E9F),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: const Color(0x1F155E9F),
-          width: 1.0,
-        ),
+        color: c.surfaceSub,
+        borderRadius: radius,
+        border: c.cardBorder,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Header Row with count and Expand/Collapse toggle
+          // Header: count and Show / Collapse
           InkWell(
-            onTap: () {
-              setState(() {
-                _isExpanded = !_isExpanded;
-              });
-            },
-            borderRadius: BorderRadius.circular(14),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.description_outlined,
-                    size: 15,
-                    color: AppColors.accent,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Sources (${widget.sources.length})',
-                      style: const TextStyle(
-                        fontFamily: AppTypography.fontSans,
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.paperStrong,
+            onTap: () => setState(() => _isExpanded = !_isExpanded),
+            borderRadius: radius,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.description_outlined,
+                      size: 15,
+                      color: c.textSoft,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Sources (${widget.sources.length})',
+                        style: TextStyle(
+                          fontFamily: AppTypography.fontSans,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: c.text,
+                        ),
                       ),
                     ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: const Color(0x141F3447),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          _isExpanded ? 'Collapse' : 'Show',
-                          style: const TextStyle(
-                            fontFamily: AppTypography.fontSans,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF334E68),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: c.neutralBg,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            _isExpanded ? 'Collapse' : 'Show',
+                            style: TextStyle(
+                              fontFamily: AppTypography.fontSans,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: c.neutralFg,
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 2),
-                        Icon(
-                          _isExpanded
-                              ? Icons.keyboard_arrow_up_rounded
-                              : Icons.keyboard_arrow_down_rounded,
-                          size: 14,
-                          color: const Color(0xFF334E68),
-                        ),
-                      ],
+                          const SizedBox(width: 2),
+                          Icon(
+                            _isExpanded
+                                ? Icons.keyboard_arrow_up_rounded
+                                : Icons.keyboard_arrow_down_rounded,
+                            size: 14,
+                            color: c.neutralFg,
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
 
-          // Collapsible List of Sources
+          // Collapsible list of sources
           if (_isExpanded) ...[
-            const Divider(
-              height: 1,
-              thickness: 0.5,
-              color: Color(0x1F1F3447),
-            ),
+            Divider(height: 1, thickness: 1, color: c.lineSoft),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
               child: Column(
-                children: widget.sources.map((src) {
-                  return _buildSourceTile(src);
-                }).toList(),
+                children: [
+                  for (final src in widget.sources) _buildSourceTile(c, src),
+                ],
               ),
             ),
           ],
@@ -134,89 +131,83 @@ class _SourceCitationSectionState extends State<SourceCitationSection> {
     );
   }
 
-  Widget _buildSourceTile(SourceCitationModel src) {
+  Widget _buildSourceTile(SwaivaColors c, SourceCitationModel src) {
     return InkWell(
-      onTap: () {
-        if (widget.onSourceTap != null) {
-          widget.onSourceTap!(src);
-        }
-      },
-      borderRadius: BorderRadius.circular(8),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            // Citation badge [1]
-            Container(
-              width: 18,
-              height: 18,
-              decoration: BoxDecoration(
-                color: const Color(0x1F155E9F),
-                borderRadius: BorderRadius.circular(5),
-              ),
-              child: Center(
+      onTap: () => widget.onSourceTap?.call(src),
+      borderRadius: BorderRadius.circular(10),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+          child: Row(
+            children: [
+              // `.cite` number, matching the [n] links in the answer
+              Container(
+                constraints: const BoxConstraints(minWidth: 22),
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                decoration: BoxDecoration(
+                  color: c.citeBg,
+                  borderRadius: BorderRadius.circular(8),
+                ),
                 child: Text(
                   '${src.index}',
-                  style: const TextStyle(
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
                     fontFamily: AppTypography.fontMono,
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.accent,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                    color: c.citeFg,
                   ),
                 ),
               ),
-            ),
-            const SizedBox(width: 8),
+              const SizedBox(width: 9),
 
-            // Source description: Lab Name · Date · Page N
-            Expanded(
-              child: Text(
-                src.formattedCitation,
-                style: const TextStyle(
-                  fontFamily: AppTypography.fontSans,
-                  fontSize: 12,
-                  color: AppColors.paperStrong,
-                  height: 1.3,
+              // Lab name · date · page
+              Expanded(
+                child: Text(
+                  src.formattedCitation,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: AppTypography.fontSans,
+                    fontSize: 12.5,
+                    height: 1.35,
+                    color: c.text,
+                  ),
                 ),
               ),
-            ),
+              const SizedBox(width: 6),
 
-            const SizedBox(width: 6),
-
-            // Open document action pill
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
-              decoration: BoxDecoration(
-                color: const Color(0x14155E9F),
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(
-                  color: const Color(0x26155E9F),
-                  width: 0.8,
+              // Opens the page in the report viewer
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                decoration: BoxDecoration(
+                  color: c.citeBg,
+                  borderRadius: BorderRadius.circular(8),
                 ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'Page ${src.pageNum}',
-                    style: const TextStyle(
-                      fontFamily: AppTypography.fontMono,
-                      fontSize: 8.5,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.accent,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Page ${src.pageNum}',
+                      style: TextStyle(
+                        fontFamily: AppTypography.fontMono,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                        color: c.citeFg,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 3),
-                  const Icon(
-                    Icons.arrow_forward_rounded,
-                    size: 9,
-                    color: AppColors.accent,
-                  ),
-                ],
+                    const SizedBox(width: 3),
+                    Icon(
+                      Icons.arrow_forward_rounded,
+                      size: 11,
+                      color: c.citeFg,
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

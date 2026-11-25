@@ -314,54 +314,48 @@ class QaToolDispatcher {
   // Intent & Parameter Matchers
   // ---------------------------------------------------------------------------
 
+  /// Whole-word match, so "low" does not match "follow" or "below" and
+  /// "pp" does not match "supplement". [pattern] is a regex alternation.
+  static bool _has(String q, String pattern) =>
+      RegExp('\\b(?:$pattern)\\b').hasMatch(q);
+
   bool _isOutOfRangeQuery(String q) {
-    return q.contains('outside') ||
-        q.contains('out of range') ||
-        q.contains('abnormal') ||
-        q.contains('high') && (q.contains('test') || q.contains('result')) ||
-        q.contains('low') && (q.contains('test') || q.contains('result')) ||
-        q.contains('flagged') ||
-        q.contains('range');
+    final aboutResults = _has(q, 'tests?|results?|values?|readings?');
+    return _has(q, 'outside|abnormal|flagged') ||
+        _has(q, r'(?:out\s+of|not\s+in)(?:\s+the)?(?:\s+normal)?\s+range') ||
+        _has(q, 'high|low') && aboutResults;
   }
 
   bool _isRecentReportQuery(String q) {
-    return q.contains('recent report') ||
-        q.contains('last report') ||
-        q.contains('latest report') ||
-        q.contains('latest test') ||
-        q.contains('recent test') ||
-        q.contains('last lab');
+    return _has(
+      q,
+      r'(?:recent|last|latest)\s+(?:reports?|tests?)|last\s+lab',
+    );
   }
 
   bool _isBiomarkerQuery(String q) {
-    return q.contains('sugar') ||
-        q.contains('glucose') ||
-        q.contains('hba1c') ||
-        q.contains('cholesterol') ||
-        q.contains('lipid') ||
-        q.contains('thyroid') ||
-        q.contains('tsh') ||
-        q.contains('creatinine') ||
-        q.contains('hemoglobin') ||
-        q.contains('platelet') ||
-        q.contains('wbc') ||
-        q.contains('vitamin d') ||
-        q.contains('b12');
+    return _has(
+      q,
+      r'sugar|glucose|hba1c|cholesterol|lipids?|thyroid|tsh|creatinine|'
+      r'ha?emoglobin|platelets?|wbc|vitamin\s+d|b12',
+    );
   }
 
   String? _resolveBiomarkerSynonym(String q) {
-    if (q.contains('sugar') || q.contains('glucose')) {
-      if (q.contains('pp') || q.contains('post')) return 'GLUCOSE_PP';
+    if (_has(q, 'sugar|glucose')) {
+      if (_has(q, r'pp|ppbs|post|post[\s-]?prandial|after\s+(?:a\s+)?meals?')) {
+        return 'GLUCOSE_PP';
+      }
       return 'GLUCOSE_FASTING';
     }
-    if (q.contains('hba1c') || q.contains('glycated')) return 'HBA1C';
-    if (q.contains('cholesterol') || q.contains('lipid')) return 'CHOLESTEROL_TOTAL';
-    if (q.contains('thyroid') || q.contains('tsh')) return 'TSH';
-    if (q.contains('creatinine')) return 'CREATININE';
-    if (q.contains('hemoglobin') || q.contains('hb')) return 'HEMOGLOBIN';
-    if (q.contains('platelet')) return 'PLATELET_COUNT';
-    if (q.contains('vitamin d')) return 'VITAMIN_D';
-    if (q.contains('b12')) return 'VITAMIN_B12';
+    if (_has(q, 'hba1c|glycated')) return 'HBA1C';
+    if (_has(q, 'cholesterol|lipids?')) return 'CHOLESTEROL_TOTAL';
+    if (_has(q, 'thyroid|tsh')) return 'TSH';
+    if (_has(q, 'creatinine')) return 'CREATININE';
+    if (_has(q, 'ha?emoglobin|hb|hgb')) return 'HEMOGLOBIN';
+    if (_has(q, 'platelets?')) return 'PLATELET_COUNT';
+    if (_has(q, r'vitamin\s+d')) return 'VITAMIN_D';
+    if (_has(q, 'b12')) return 'VITAMIN_B12';
     return null;
   }
 
@@ -370,9 +364,9 @@ class QaToolDispatcher {
     if (match != null) {
       return int.tryParse(match.group(1)!);
     }
-    if (q.contains('last') || q.contains('latest') || q.contains('recent')) {
+    if (_has(q, 'last|latest|recent')) {
       // If user specifically says "last 3", regex caught it; if user says "my last glucose", default 1
-      if (!q.contains('reports') && !q.contains('tests') && !q.contains('times')) {
+      if (!_has(q, 'reports|tests|times')) {
         return 1;
       }
     }
