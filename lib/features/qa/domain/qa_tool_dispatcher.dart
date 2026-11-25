@@ -46,19 +46,19 @@ class QaToolDispatcher {
   QaToolResult? tryDispatch(String query) {
     final qLower = query.toLowerCase().trim();
 
-    // 1. Tool: get_out_of_range_tests
-    if (_isOutOfRangeQuery(qLower)) {
-      return _executeGetOutOfRangeTests();
+    // 1. Tool: get_test_history (trends, compare, last N values). A named
+    // test comes first: "Is my glucose test high?" is about glucose, not
+    // every flagged result. The history carries each reading's flag.
+    final code = dictionary.matchCanonicalCode(query) ??
+        (_isBiomarkerQuery(qLower) ? _resolveBiomarkerSynonym(qLower) : null);
+    if (code != null) {
+      final lastN = _extractLastN(qLower);
+      return _executeGetTestHistory(code, lastN: lastN, originalQuery: query);
     }
 
-    // 2. Tool: get_test_history (trends, compare, last N values)
-    final canonicalCode = dictionary.matchCanonicalCode(query);
-    if (canonicalCode != null || _isBiomarkerQuery(qLower)) {
-      final code = canonicalCode ?? _resolveBiomarkerSynonym(qLower);
-      if (code != null) {
-        final lastN = _extractLastN(qLower);
-        return _executeGetTestHistory(code, lastN: lastN, originalQuery: query);
-      }
+    // 2. Tool: get_out_of_range_tests
+    if (_isOutOfRangeQuery(qLower)) {
+      return _executeGetOutOfRangeTests();
     }
 
     // 3. Tool: get_recent_report_summary

@@ -178,6 +178,19 @@ void main() {
       expect(result?.arguments['test'], 'GLUCOSE_FASTING');
     });
 
+    test('a named test with "high" gets that test, not every flagged result',
+        () {
+      final result = dispatcher.tryDispatch('Is my glucose test high?');
+      expect(result?.toolName, 'get_test_history');
+      expect(result?.arguments['test'], 'GLUCOSE_FASTING');
+    });
+
+    test('"Is my TSH abnormal?" gets the TSH history', () {
+      final result = dispatcher.tryDispatch('Is my TSH abnormal?');
+      expect(result?.toolName, 'get_test_history');
+      expect(result?.arguments['test'], 'TSH');
+    });
+
     test('"pp sugar" picks post-meal sugar', () {
       final result = dispatcher.tryDispatch('What is my pp sugar?');
       expect(result?.arguments['test'], 'GLUCOSE_PP');
