@@ -99,7 +99,7 @@ class MlKitOcrReader implements OcrReader {
         localRows: OnDeviceDrafts.fromObservations(
           observations,
           ocrText: text,
-          standardizeUnit: extractor.dictionary.standardizeUnit,
+          dictionary: extractor.dictionary,
         ),
       );
     } finally {

@@ -29,14 +29,15 @@ const _fixtureRoot = 'test/benchmark/fixtures/draft_reports';
 
 /// Floors for the committed synthetic set. Raise them when extraction gets
 /// better; never lower them to make a change pass.
-/// Baseline 25 Nov 2026: recall 34/42, values 33/42, units 31/33,
-/// ranges 33/33, 2 extra rows.
+/// Baseline 25 Nov 2026 (2daaf4d): recall 34/42, values 33/42, units
+/// 31/33, ranges 33/33, 2 extra rows. After D-044: recall 37/42, values
+/// 36/42, units 34/36, ranges 36/36, no extra rows.
 const _syntheticFloors = (
-  recall: 0.80,
-  valueAccuracy: 0.78,
-  unitAccuracy: 0.93,
+  recall: 0.88,
+  valueAccuracy: 0.85,
+  unitAccuracy: 0.94,
   rangeAccuracy: 1.0,
-  maxExtraRows: 2,
+  maxExtraRows: 0,
 );
 
 void main() {

@@ -1,6 +1,8 @@
 import '../../../core/ai/local_document_extractor.dart';
 import '../../../core/database/models/observation_entry.dart';
+import '../../../core/normalizer/biomarker_dictionary.dart';
 import 'draft_result.dart';
+import 'draft_saver.dart';
 
 /// Turns rows read by the on-device extractor into draft rows for the review
 /// screen (issue 001, D-042). Nothing here touches the network or the
@@ -15,22 +17,30 @@ class OnDeviceDrafts {
   /// Draft rows from extractor [observations], checked against [ocrText].
   /// One row per test (first wins); rows whose value is not printed are
   /// dropped; range text is the printed range only; a unit is kept only
-  /// when it is printed, as written or in a spelling that [standardizeUnit]
-  /// maps to it (`uIU/ml` → `μIU/mL`).
+  /// when it is printed, as written or in a spelling the [dictionary]'s
+  /// `standardizeUnit` maps to it (`uIU/ml` → `μIU/mL`).
+  ///
+  /// With a [dictionary], a row's name always leads back to the extractor's
+  /// test when it is saved (`DraftSaver.codeFor`). The extractor's cleaned
+  /// name can point elsewhere ("Non-HDL Cholesterol" becomes "NonHDL
+  /// Cholesterol", which matches total cholesterol); then the dictionary's
+  /// name for the test is shown instead (D-044).
   static List<DraftResult> fromObservations(
     Iterable<ObservationEntry> observations, {
     required String ocrText,
-    String Function(String raw)? standardizeUnit,
+    BiomarkerDictionary? dictionary,
   }) {
     final seen = <String>{};
     final out = <DraftResult>[];
     final compactText = _compact(ocrText);
-    final printedUnits = standardizeUnit == null
+    final printedUnits = dictionary == null
         ? const <String>{}
         : {
             for (final token in ocrText.split(RegExp(r'\s+')))
               if (token.isNotEmpty)
-                standardizeUnit(token.replaceAll(RegExp(r'[,;:()\[\]]'), '')),
+                dictionary.standardizeUnit(
+                  token.replaceAll(RegExp(r'[,;:()\[\]]'), ''),
+                ),
           };
     bool printed(String unit) =>
         compactText.contains(_compact(unit)) || printedUnits.contains(unit);
@@ -41,7 +51,7 @@ class OnDeviceDrafts {
       final unit = (o.unit ?? '').trim();
       out.add(
         DraftResult(
-          testName: o.rawTestName.trim(),
+          testName: _nameFor(o, dictionary),
           valueText: value,
           unit: unit.isNotEmpty && printed(unit) ? unit : '',
           refText: (o.refRangeRaw ?? '').trim(),
@@ -63,8 +73,19 @@ class OnDeviceDrafts {
     return fromObservations(
       summary.observations,
       ocrText: ocrText,
-      standardizeUnit: extractor.dictionary.standardizeUnit,
+      dictionary: extractor.dictionary,
     );
+  }
+
+  static String _nameFor(ObservationEntry o, BiomarkerDictionary? dict) {
+    final printed = o.rawTestName.trim();
+    if (dict == null) return printed;
+    if (DraftSaver.codeFor(dict, printed) == o.canonicalCode) return printed;
+    final name = dict.getDefinition(o.canonicalCode)?.name;
+    if (name != null && DraftSaver.codeFor(dict, name) == o.canonicalCode) {
+      return name;
+    }
+    return printed;
   }
 
   static String _compact(String s) =>

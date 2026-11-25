@@ -5,6 +5,7 @@ import 'package:swaiva_app/core/ai/local_document_extractor.dart';
 import 'package:swaiva_app/core/database/models/observation_entry.dart';
 import 'package:swaiva_app/core/normalizer/biomarker_dictionary.dart';
 import 'package:swaiva_app/features/extraction/domain/draft_result.dart';
+import 'package:swaiva_app/features/extraction/domain/draft_saver.dart';
 import 'package:swaiva_app/features/extraction/domain/on_device_drafts.dart';
 
 ObservationEntry _obs({
@@ -96,7 +97,7 @@ void main() {
         ocrText:
             'TSH 3.1\nVitamin B12 245 pg / ml\n'
             'Platelet Count 2.5 lakh/cumm\nHbA1c 6.1 %',
-        standardizeUnit: dict.standardizeUnit,
+        dictionary: dict,
       );
       expect(rows.map((r) => r.unit), ['', 'pg/mL', 'lakh/μL', '%']);
     });
@@ -143,6 +144,30 @@ void main() {
       expect(r.testName, isNot(contains('Ravi')));
       expect(r.valueText, isNot(contains('2026')));
     }
+  });
+
+  test('a hyphenated name is saved under the test it was read as (D-044)', () {
+    // The extractor strips hyphens from the printed name: "Non-HDL
+    // Cholesterol" became "NonHDL Cholesterol", which DraftSaver filed
+    // under total cholesterol.
+    const text =
+        'Total Cholesterol 212 mg/dL < 200\n'
+        'Non-HDL Cholesterol 174 mg/dL < 130\n'
+        'RDW-CV 13.4 % 11.6 - 14.0\n'
+        'RDW-SD 44.1 fL 39 - 46\n';
+    final rows = OnDeviceDrafts.fromText(
+      text,
+      LocalDocumentExtractor(dictionary: dict),
+    );
+    final saved = {
+      for (final r in rows) DraftSaver.codeFor(dict, r.testName): r.valueText,
+    };
+    expect(saved, {
+      'CHOL_TOTAL': '212',
+      'CHOL_NON_HDL': '174',
+      'RDW_CV': '13.4',
+      'RDW_SD': '44.1',
+    });
   });
 
   test('fromText on empty text gives no rows', () {

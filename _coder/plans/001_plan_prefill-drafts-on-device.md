@@ -1,7 +1,7 @@
 ---
 title: Pre-fill the review screen from on-device extraction, widen the dictionary, measure drafts
 description: Plan for issue 001. Everyday phones get rows read on the phone instead of an empty manual form; the dictionary gains the missing common tests; a benchmark measures draft quality.
-status: wip
+status: closed
 createdDate: 2026-11-25
 modifiedDate: 2026-11-25
 ---
@@ -52,4 +52,10 @@ Answers [issue 001](../issues/001_issue_read-reports-without-typing.md).
   - `test/unit/normalizer/dictionary_coverage_test.dart` (71): integrity, new names, the six misfiled rows, 20 existing names unchanged, everyday questions match nothing, a CBC with absolute counts keeps percent and count apart.
   - Golden benchmark unchanged (100% extraction on its generated fixtures, Q&A 19/20, same as before). `flutter analyze` clean; `flutter test` 569 passed.
   - Not done: moving already-stored misfiled rows (no real data yet; see D-043).
-- **Open:** step 7 (draft benchmark; real layouts need the owner's de-identified OCR text).
+- **Step 6 commit `090fc10`.**
+- **Step 7 done (25 Nov 2026).** Harness commit `2daaf4d`: `test/benchmark/draft_quality_benchmark_test.dart`, six synthetic fixtures, git-ignored `real/` folder with a README on how to add de-identified reports, optional JSON output (`SWAIVA_DRAFT_BENCH_JSON`).
+  - First run found a bug in the pre-fill feature: the extractor's cleaned name ("NonHDL Cholesterol") was re-matched to another test when saved. Fixed in `OnDeviceDrafts` (D-044), with a unit test.
+  - Synthetic set: rows found 81% → 88%, values 79% → 86%, units 94%, ranges 100%, extra rows 2 → 0. Floors raised to these numbers. [Report 001](../reports/001_report_draft-quality-baseline.md).
+  - Other findings are extractor bugs that also hit the flagship path: [issue 006](../issues/006_issue_extractor-bugs-found-by-the-draft-benchmark.md).
+  - `flutter analyze` clean; `flutter test` 574 passed.
+- **Closed.** Left in issue 001: measuring real report layouts (owner's de-identified fixtures). Left in issue 006: the extractor bugs.
