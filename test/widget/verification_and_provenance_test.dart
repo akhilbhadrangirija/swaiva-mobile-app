@@ -82,18 +82,20 @@ void main() {
         await tester.pumpAndSettle();
 
         // 1. Verify AppBar displays flagged warning
-        expect(find.text('Review extracted facts'), findsOneWidget);
-        expect(
-          find.text('Flagged: value needs your verification'),
-          findsOneWidget,
-        );
+        expect(find.text('Check value'), findsOneWidget);
+        expect(find.text('Check · 40%'), findsOneWidget);
 
-        // 2. Verify Low Confidence warning banner is shown
-        expect(find.text('Needs Human-in-the-Loop Review'), findsOneWidget);
+        // 2. Verify the low-confidence chip is shown, with the reason
+        // behind the info button
+        expect(find.text('Check this value'), findsOneWidget);
+        await tester.tap(find.byTooltip('More info'));
+        await tester.pumpAndSettle();
         expect(
-          find.textContaining('did not match OCR tokens with high confidence'),
+          find.textContaining('did not match the report text'),
           findsOneWidget,
         );
+        await tester.tap(find.text('Got it'));
+        await tester.pumpAndSettle();
 
         // 3. Verify Form fields are populated
         expect(find.text('HbA1c Glycated'), findsOneWidget);
@@ -164,9 +166,9 @@ void main() {
         await tester.pumpAndSettle();
 
         // Verify AppBar shows Confidence: 95%
-        expect(find.text('Confidence: 95%'), findsOneWidget);
-        // Verify Warning banner is NOT shown
-        expect(find.text('Needs Human-in-the-Loop Review'), findsNothing);
+        expect(find.text('95% match'), findsOneWidget);
+        // Verify Warning chip is NOT shown
+        expect(find.text('Check this value'), findsNothing);
 
         testDb.dispose();
       },

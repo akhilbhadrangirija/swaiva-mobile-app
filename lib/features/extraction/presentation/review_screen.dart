@@ -4,8 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/theme/app_typography.dart';
 import '../../../app/theme/swaiva_colors.dart';
 import '../../../core/database/models/observation_entry.dart';
-import '../../../shared/widgets/paper_card.dart';
 import '../../../shared/widgets/swaiva_badge.dart';
+import '../../../shared/widgets/sw_cards.dart';
 import '../../../shared/widgets/sw_components.dart';
 import '../../vault/presentation/vault_providers.dart';
 import '../domain/observation_edit.dart';
@@ -70,10 +70,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ScreenBar(
-              title: 'Review extracted facts',
-              subtitle: isLowConfidence
-                  ? 'Flagged: value needs your verification'
-                  : 'Confidence: $pct%',
+              title: 'Check value',
               close: true,
               onBack: () => Navigator.pop(context),
             ),
@@ -81,52 +78,66 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                 children: [
-                  const PathBanner(
-                    icon: Icons.lock_outline,
-                    tone: PathTone.local,
-                    text:
-                        'Read entirely on this phone. Every value is linked to '
-                        'the exact spot on the page it came from.',
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      SwStatusChip(
+                        isLowConfidence ? 'Check · $pct%' : '$pct% match',
+                        icon: isLowConfidence
+                            ? Icons.visibility_outlined
+                            : Icons.check_circle_outline,
+                        tone: isLowConfidence ? SwTone.review : SwTone.ok,
+                      ),
+                      const SwChip(
+                        'On this phone',
+                        icon: Icons.lock_outline,
+                        tone: PathTone.local,
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 4),
-                  Container(
-                    margin: const EdgeInsets.only(top: 9),
+                  const SizedBox(height: 10),
+                  SwTile(
                     padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: isLowConfidence
-                          ? c.warnBg
-                          : (c.isLight ? c.surface : c.tile),
-                      borderRadius: BorderRadius.circular(c.isLight ? 22 : 16),
-                      border: c.isLight
-                          ? null
-                          : Border.all(
-                              color: isLowConfidence ? c.warnBorder : c.line,
-                            ),
-                    ),
+                    color: isLowConfidence ? c.warnBg : null,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Eyebrow(
-                                obs.canonicalCode,
-                                color: labelColor,
+                        if (isLowConfidence) ...[
+                          Row(
+                            children: [
+                              const SwStatusChip(
+                                'Check this value',
+                                icon: Icons.warning_amber_rounded,
+                                tone: SwTone.review,
                               ),
-                            ),
-                            SwaivaBadge(
-                              text: isLowConfidence
-                                  ? 'CHECK · $pct%'
-                                  : '$pct% MATCH',
-                              type: isLowConfidence
-                                  ? BadgeType.review
-                                  : BadgeType.ok,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
+                              SwInfoButton(
+                                onTap: () => showSwInfo(
+                                  context,
+                                  title: 'Check this value',
+                                  points: [
+                                    SwInfoPoint(
+                                      icon: Icons.warning_amber_rounded,
+                                      text:
+                                          'The number "${obs.valueText}" did '
+                                          'not match the report text with '
+                                          'high confidence.',
+                                    ),
+                                    const SwInfoPoint(
+                                      icon: Icons.edit_outlined,
+                                      text:
+                                          'Compare it with your report and '
+                                          'adjust if needed.',
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                        ],
                         ReviewField(
-                          label: 'TEST NAME (AUTO-DETECTED)',
+                          label: 'Test',
                           labelColor: labelColor,
                           controller: _testNameController,
                         ),
@@ -135,18 +146,9 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Expanded(
-                              flex: 16,
-                              child: ReviewField(
-                                label: 'RANGE ON REPORT',
-                                labelColor: labelColor,
-                                controller: _refRangeController,
-                              ),
-                            ),
-                            const SizedBox(width: 7),
-                            Expanded(
                               flex: 9,
                               child: ReviewField(
-                                label: 'VALUE',
+                                label: 'Value',
                                 labelColor: labelColor,
                                 controller: _valueController,
                                 isNumeric: true,
@@ -156,78 +158,40 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                             Expanded(
                               flex: 9,
                               child: ReviewField(
-                                label: 'UNIT',
+                                label: 'Unit',
                                 labelColor: labelColor,
                                 controller: _unitController,
                               ),
                             ),
+                            const SizedBox(width: 7),
+                            Expanded(
+                              flex: 12,
+                              child: ReviewField(
+                                label: 'Range',
+                                labelColor: labelColor,
+                                controller: _refRangeController,
+                              ),
+                            ),
                           ],
                         ),
-                        if (isLowConfidence) ...[
-                          const SizedBox(height: 10),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Icon(
-                                Icons.warning_amber_rounded,
-                                size: 16,
-                                color: c.warnFg,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Needs Human-in-the-Loop Review',
-                                      style: AppTypography.cardTitle.copyWith(
-                                        fontSize: 13,
-                                        color: c.warnFg,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      'The extracted number “${obs.valueText}” '
-                                      'did not match OCR tokens with high '
-                                      'confidence. Compare with your report '
-                                      'and adjust if needed.',
-                                      style: AppTypography.cardSub.copyWith(
-                                        color: c.warnFg,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
                       ],
                     ),
                   ),
-
                   // Where the value came from.
-                  PaperCard(
-                    padding: const EdgeInsets.all(16),
+                  const SizedBox(height: 10),
+                  SwTile(
+                    padding: const EdgeInsets.all(12),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const Eyebrow('Extracted provenance', onPaper: true),
-                        const SizedBox(height: 8),
                         Row(
                           children: [
-                            Expanded(
-                              child: Text(
-                                'Page ${obs.pageNum} · Bounding box verified',
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTypography.cardSub.copyWith(
-                                  color: c.paperBody,
-                                ),
-                              ),
+                            SwChip(
+                              'Page ${obs.pageNum}',
+                              icon: Icons.description_outlined,
                             ),
-                            const SizedBox(width: 8),
+                            const Spacer(),
                             SwaivaBadge(
-                              onPaper: true,
                               text: obs.abnormalFlag.name.toUpperCase(),
                               type: obs.abnormalFlag == AbnormalFlag.high
                                   ? BadgeType.high
@@ -243,14 +207,12 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                           borderRadius: BorderRadius.circular(3),
                           child: Container(
                             height: 4,
-                            color: c.paperLine,
+                            color: c.line,
                             child: FractionallySizedBox(
                               alignment: Alignment.centerLeft,
                               widthFactor: obs.confidence.clamp(0.0, 1.0),
                               child: Container(
-                                color: isLowConfidence
-                                    ? c.paperReviewFg
-                                    : c.paperOkFg,
+                                color: isLowConfidence ? c.reviewFg : c.okFg,
                               ),
                             ),
                           ),
@@ -290,11 +252,8 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     final profileId = ref.read(activeProfileIdProvider);
     db.updateObservation(updatedObservation, profileId: profileId);
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Fact verified and saved to encrypted vault.'),
-      ),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Saved')));
 
     Navigator.pop(context, true);
   }

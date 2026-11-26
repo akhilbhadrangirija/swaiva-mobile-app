@@ -203,9 +203,12 @@ class _FamilyScreenState extends ConsumerState<FamilyScreen> {
             doc.reportDate!,
           ),
           reportTitle: doc.title,
-          banner:
-              'Fictional demo report. Check the rows, then save. Saving '
-              'sends a family alert if "Share alerts" is on.',
+          banner: const DraftBanner(
+            label: 'Demo report',
+            detail:
+                'Fictional demo report. Check the rows, then save. Saving '
+                'sends a family alert if "Share alerts" is on.',
+          ),
         ),
       ),
     );

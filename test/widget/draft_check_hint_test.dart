@@ -25,7 +25,10 @@ void main() {
                     initialRows: rows,
                     initialReportDate: DateTime(2026, 11, 20),
                     reportTitle: 'Kidney panel',
-                    banner: 'Read on this phone.',
+                    banner: const DraftBanner(
+                      label: 'Read on this phone',
+                      detail: 'Read on this phone.',
+                    ),
                   ),
                 ),
               ),
@@ -49,7 +52,7 @@ void main() {
     check: check,
   );
 
-  const hint = 'Check this value against the report';
+  const hint = 'Check';
 
   testWidgets('shows the hint only on flagged rows', (tester) async {
     await pump(tester, [

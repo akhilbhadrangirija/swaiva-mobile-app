@@ -534,7 +534,11 @@ void main() {
         ],
         initialReportDate: DateTime(2026, 11, 20),
         reportTitle: 'Riverside Clinical Lab',
-        banner: 'Check each row against your report before saving.',
+        banner: const DraftBanner(
+          label: 'Google AI · names removed',
+          tone: PathTone.cloud,
+          detail: 'Check each row against your report before saving.',
+        ),
       ),
       m,
     ),
