@@ -166,6 +166,39 @@ void main() {
     expect(dict.matchCanonicalCode('What do lipoprotein and fat mean?'), 'LPA');
   });
 
+  group('issue 007: rows filed under another test (plan 002)', () {
+    const cases = {
+      'IMMUNOGLOBULIN IgE, SERUM': 'IGE_TOTAL',
+      'Total IgE': 'IGE_TOTAL',
+      'Serum IgE': 'IGE_TOTAL',
+      'Globulin': 'GLOBULIN',
+      'Serum Globulin': 'GLOBULIN',
+      'IONIC CALCIUM': 'CALCIUM_IONIZED',
+      'Ionized Calcium': 'CALCIUM_IONIZED',
+      'Serum Calcium': 'CALCIUM',
+      'PDW-CV': 'PDW_CV',
+      'PDW (CV)': 'PDW_CV',
+      'PDW-SD': 'PDW_SD',
+      'PDW': 'PDW',
+      'Platelet Distribution Width': 'PDW',
+    };
+    for (final MapEntry(key: printed, value: code) in cases.entries) {
+      test('"$printed" -> $code', () {
+        expect(dict.matchCanonicalCode(printed), code);
+      });
+    }
+
+    test('a word left after cleaning a symbol alias is not a test name', () {
+      // "sat %" cleans to "sat"; it matched any line with the word "sat",
+      // and an age became Transferrin Saturation 33 %.
+      expect(
+        dict.matchCanonicalCode('Received Date : 1:36 AM rate sat'),
+        isNull,
+      );
+      expect(dict.matchCanonicalCode('Sat %'), 'TRANSFERRIN_SAT');
+    });
+  });
+
   test('a CBC with absolute counts keeps percent and count apart', () {
     const text =
         'Complete Blood Count\n'

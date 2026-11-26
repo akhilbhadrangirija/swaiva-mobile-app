@@ -66,7 +66,7 @@ class LocalDocumentExtractor {
   /// wins, so longer spellings come first.
   static final _unitRegex = RegExp(
     r'(?<![A-Za-zµμ])('
-    r'[µμu]IU\/mL|mIU\/mL|mIU\/L|IU\/mL|IU\/L|U\/L|'
+    r'[µμu]IU\/mL|mIU\/mL|mIU\/L|IU\/mL|IU\/L|kUA\/L|kU\/L|U\/L|'
     r'[µμu]g\/dL|mcg\/dL|[µμu]g\/L|ng\/dL|ng\/mL|pg\/mL|'
     r'mg\/dL|mg\/L|mg\/g|gm\/dL|g\/dL|gm%|'
     r'[µμu]mol\/L|nmol\/L|mmol\/L|mEq\/L|'
@@ -100,6 +100,52 @@ class LocalDocumentExtractor {
   /// A digit inside the name ("Free T4") does not count (issue 006).
   static bool _hasValueAfterName(String text, BiomarkerDefinition? def) =>
       RegExp(r'\d').hasMatch(text.substring(_nameEnd(text, def)));
+
+  /// Labels of patient and report details: name, age, sex, "33 Years/Male",
+  /// referrer, registered/collected/received/reported dates, phone, patient
+  /// and sample IDs, barcode, lab, bill and invoice numbers.
+  static final _patientDetail = RegExp(
+    r'\b(?:'
+    r'(?:patient\s*)?name\s*(?:of\s*patient\s*)?[:>=\-]|'
+    r'age\s*(?:/\s*(?:sex|gender)\s*)?[:>=\-]|'
+    r'(?:sex|gender)\s*(?:/\s*age\s*)?[:>=\-]|'
+    r'\d{1,3}\s*(?:years?|yrs?|y)\b[\s/,\-]*(?:male|female|m|f)\b|'
+    r'ref(?:erred|\.)?\s*by\b|'
+    r'(?:registered|registration|collected|collection|received|reported|'
+    r'reporting|report|printed|generated)\s*(?:on|at|date)\b|'
+    r'(?:phone|mobile|mob|contact)\s*(?:no\.?)?\s*[:.>]|'
+    r'uhid\b|patient\s*(?:id|code|uid)\b|pid\b|mrn\b|'
+    r'sample\s*(?:id|no)\b|barcode\b|lab\s*no\b|(?:bill|invoice)\s*no\b|'
+    r'report\s*(?:id|no)\b'
+    r')',
+    caseSensitive: false,
+  );
+
+  /// True when [line] carries a patient or report detail label. Such a line
+  /// is never a result row, even when a word in it looks like a test name:
+  /// an age was read as Transferrin Saturation 33 % (issue 007).
+  static bool isPatientDetail(String line) => _patientDetail.hasMatch(line);
+
+  /// What the line after a test name with no value is to that row
+  /// (issue 007): its value ([_Next.join]); the same test's own row under a
+  /// section header ([_Next.replace]: read it alone, so its printed name
+  /// wins); or not part of it ([_Next.none]: another test's row with its own
+  /// value, a patient detail, or a line with no number).
+  _Next _nextRole(
+    String text,
+    BiomarkerDefinition? def,
+    String code,
+    String? next,
+  ) {
+    if (next == null || _hasValueAfterName(text, def)) return _Next.none;
+    if (isPatientDetail(next)) return _Next.none;
+    final nextCode = dictionary.matchCanonicalCode(next);
+    if (nextCode != null &&
+        _hasValueAfterName(next, dictionary.getDefinition(nextCode))) {
+      return nextCode == code ? _Next.replace : _Next.none;
+    }
+    return RegExp(r'\d').hasMatch(next) ? _Next.join : _Next.none;
+  }
 
   /// Extracts clinical facts from an encrypted document (Image or PDF)
   Future<LocalExtractionSummary> extractAndSaveDocument({
@@ -389,6 +435,7 @@ class LocalDocumentExtractor {
       final row = spatialRows[i];
       final rowText = row.text.trim();
       if (rowText.length < 3) continue;
+      if (isPatientDetail(rowText)) continue;
 
       // Check if row matches a known biomarker in the dictionary
       final canonicalCode = dictionary.matchCanonicalCode(rowText);
@@ -396,12 +443,14 @@ class LocalDocumentExtractor {
       if (canonicalCode != null &&
           !processedCanonicalCodes.contains(canonicalCode)) {
         final def = dictionary.getDefinition(canonicalCode);
+        final nextRow = i + 1 < spatialRows.length ? spatialRows[i + 1] : null;
+        final next = _nextRole(rowText, def, canonicalCode, nextRow?.text);
         final obs = _extractObservationFromRow(
           docId: docId,
           canonicalCode: canonicalCode,
           def: def,
-          row: row,
-          nextRow: (i + 1 < spatialRows.length) ? spatialRows[i + 1] : null,
+          row: next == _Next.replace ? nextRow! : row,
+          nextRow: next == _Next.join ? nextRow : null,
           fullOcrText: fullText,
           imageWidth: imageWidth,
           imageHeight: imageHeight,
@@ -411,6 +460,8 @@ class LocalDocumentExtractor {
         if (obs != null) {
           observations.add(obs);
           processedCanonicalCodes.add(canonicalCode);
+          // The header's own row is read; not again as a generic row.
+          if (next == _Next.replace) i++;
           continue;
         }
       }
@@ -442,17 +493,20 @@ class LocalDocumentExtractor {
         final line = allLines[i];
         final lineText = line.text.trim();
         if (lineText.length < 3) continue;
+        if (isPatientDetail(lineText)) continue;
 
         final canonicalCode = dictionary.matchCanonicalCode(lineText);
         if (canonicalCode != null &&
             !processedCanonicalCodes.contains(canonicalCode)) {
           final def = dictionary.getDefinition(canonicalCode);
+          final nextLine = i + 1 < allLines.length ? allLines[i + 1] : null;
+          final next = _nextRole(lineText, def, canonicalCode, nextLine?.text);
           final obs = _extractObservationFromLine(
             docId: docId,
             canonicalCode: canonicalCode,
             def: def,
-            line: line,
-            nextLine: (i + 1 < allLines.length) ? allLines[i + 1] : null,
+            line: next == _Next.replace ? nextLine! : line,
+            nextLine: next == _Next.join ? nextLine : null,
             fullOcrText: fullText,
             imageWidth: imageWidth,
             imageHeight: imageHeight,
@@ -462,6 +516,7 @@ class LocalDocumentExtractor {
           if (obs != null) {
             observations.add(obs);
             processedCanonicalCodes.add(canonicalCode);
+            if (next == _Next.replace) i++;
             continue;
           }
         }
@@ -567,22 +622,28 @@ class LocalDocumentExtractor {
     for (int i = 0; i < lines.length; i++) {
       final lineText = lines[i].trim();
       if (lineText.length < 3) continue;
+      if (isPatientDetail(lineText)) continue;
 
       final canonicalCode = dictionary.matchCanonicalCode(lineText);
       if (canonicalCode != null &&
           !processedCanonicalCodes.contains(canonicalCode)) {
         final def = dictionary.getDefinition(canonicalCode);
+        // Under another test name with no value, this is a table read
+        // column by column: the next line is that table's first value,
+        // not this test's (issue 006). `_pairColumns` handles it.
+        final nextText = i + 1 < lines.length && !_isBareName(lines, i - 1)
+            ? lines[i + 1].trim()
+            : null;
+        final next = _nextRole(lineText, def, canonicalCode, nextText);
         final obs = _parseObservationFromTextLine(
           docId: docId,
           canonicalCode: canonicalCode,
           def: def,
-          lineText: lineText,
-          // Under another test name with no value, this is a table read
-          // column by column: the next line is that table's first value,
-          // not this test's (issue 006). `_pairColumns` handles it.
-          nextLineText: i + 1 < lines.length && !_isBareName(lines, i - 1)
-              ? lines[i + 1].trim()
-              : null,
+          lineText: switch (next) {
+            _Next.join => '$lineText $nextText',
+            _Next.replace => nextText!,
+            _Next.none => lineText,
+          },
           fullOcrText: rawText,
           reportDate: detectedDate,
         );
@@ -733,10 +794,8 @@ class LocalDocumentExtractor {
     String textToSearch = row.text;
     Rect boundingBox = row.boundingBox;
 
-    final hasNumber = _hasValueAfterName(textToSearch, def);
-    if (!hasNumber &&
-        nextRow != null &&
-        RegExp(r'\d+(?:\.\d+)?').hasMatch(nextRow.text)) {
+    // [nextRow] is given only when it holds this row's value (`_nextRole`).
+    if (nextRow != null) {
       textToSearch = '${row.text} ${nextRow.text}';
       boundingBox = Rect.fromLTRB(
         row.boundingBox.left < nextRow.boundingBox.left
@@ -883,11 +942,8 @@ class LocalDocumentExtractor {
     String textToSearch = line.text;
     Rect boundingBox = line.boundingBox;
 
-    // If current line has no number, check if next line has the number
-    final hasNumber = _hasValueAfterName(textToSearch, def);
-    if (!hasNumber &&
-        nextLine != null &&
-        RegExp(r'\d+(?:\.\d+)?').hasMatch(nextLine.text)) {
+    // [nextLine] is given only when it holds this line's value (`_nextRole`).
+    if (nextLine != null) {
       textToSearch = '${line.text} ${nextLine.text}';
       boundingBox = Rect.fromLTRB(
         line.boundingBox.left < nextLine.boundingBox.left
@@ -1027,18 +1083,10 @@ class LocalDocumentExtractor {
     required String canonicalCode,
     required BiomarkerDefinition? def,
     required String lineText,
-    String? nextLineText,
     required String fullOcrText,
     required int reportDate,
   }) {
-    String textToSearch = lineText;
-    if (!_hasValueAfterName(textToSearch, def) &&
-        nextLineText != null &&
-        RegExp(r'\d+(?:\.\d+)?').hasMatch(nextLineText)) {
-      textToSearch = '$lineText $nextLineText';
-    }
-
-    final parsed = _parseObservationValues(textToSearch, def);
+    final parsed = _parseObservationValues(lineText, def);
     if (parsed == null) return null;
 
     return ObservationEntry(
@@ -1358,3 +1406,6 @@ class _ParsedLineValues {
     this.refRangeRaw,
   });
 }
+
+/// See `LocalDocumentExtractor._nextRole`.
+enum _Next { join, replace, none }

@@ -1,0 +1,17 @@
+{
+  "source": "synthetic",
+  "layout": "Patient lines with an age, sex and a stray 'sat'; IgE next to globulin; ionic calcium next to total calcium; a section header above another test's row; PDW-SD and PDW-CV; 'Male' and a date inside real rows.",
+  "report_date": "2026-09-14",
+  "rows": [
+    {"code": "IGE_TOTAL", "value": "160.50", "unit": "kUA/L", "range": "< 64.00"},
+    {"code": "GLOBULIN", "value": "2.9", "unit": "g/dL", "range": "2.0 - 3.5"},
+    {"code": "CALCIUM_IONIZED", "value": "1.14", "unit": "mmol/L", "range": "1.13 - 1.33"},
+    {"code": "CALCIUM", "value": "9.4", "unit": "mg/dL", "range": "8.8 - 10.6"},
+    {"code": "HEMOGLOBIN", "value": "13.6", "unit": "g/dL", "range": "13 - 17"},
+    {"code": "RBC_COUNT", "value": "4.9", "unit": "million/µL", "range": "4.5 - 5.5"},
+    {"code": "PDW_SD", "value": "11.2", "unit": "fL", "range": "9.9 - 17.0"},
+    {"code": "PDW_CV", "value": "15.4", "unit": "%", "range": "10.0 - 17.9"},
+    {"code": "TESTOSTERONE_TOTAL", "value": "512", "unit": "ng/dL", "range": "264 - 916"},
+    {"code": "HBA1C", "value": "6.1", "unit": "%", "range": "4.0 - 5.6"}
+  ]
+}

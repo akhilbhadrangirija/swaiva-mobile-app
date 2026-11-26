@@ -1,0 +1,16 @@
+Riverside Clinical Laboratory
+Patient Name : Mr. Arjun Rao Report Date : 14/09/2026
+Age/Gender : 33 Years/Male Received Date : 14/09/2026 1:36 AM rate sat
+Ref. By : Self Sample ID : 40021
+Test Result Unit Reference
+IMMUNOGLOBULIN IgE, SERUM 160.50 kUA/L < 64.00
+Serum Globulin 2.9 g/dL 2.0 - 3.5
+IONIC CALCIUM 1.14 mmol/L 1.13 - 1.33
+Serum Calcium 9.4 mg/dL 8.8 - 10.6
+Erythrocytes Count (RBC)
+Hemoglobin 13.6 g/dL 13 - 17
+Total RBC Count 4.9 million/µL 4.5 - 5.5
+PDW-SD 11.2 fL 9.9 - 17.0
+PDW-CV 15.4 % 10.0 - 17.9
+Testosterone, Total (Male) 512 ng/dL 264 - 916
+HbA1c 6.1 % 4.0 - 5.6 Method: HPLC, calibrated 01/09/2026

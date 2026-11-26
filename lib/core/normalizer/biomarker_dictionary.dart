@@ -42,6 +42,22 @@ class BiomarkerDefinition {
   }
 }
 
+/// A cleaned alias with its matching patterns, compiled once.
+class _AliasKey {
+  final String key;
+  final BiomarkerDefinition def;
+
+  /// The key as whole words.
+  final RegExp word;
+
+  /// The key at the start of a word.
+  final RegExp wordStart;
+
+  _AliasKey(this.key, this.def)
+    : word = RegExp('(^|\\s)${RegExp.escape(key)}(\$|\\s)'),
+      wordStart = RegExp('(^|\\s)${RegExp.escape(key)}');
+}
+
 /// Parsed reference range bounds
 class ParsedRefRange {
   final double? low;
@@ -56,19 +72,36 @@ class BiomarkerDictionary {
   final List<BiomarkerDefinition> _definitions;
   final Map<String, BiomarkerDefinition> _aliasMap = {};
   final Map<String, BiomarkerDefinition> _codeMap = {};
-  late final List<MapEntry<String, BiomarkerDefinition>> _sortedAliases;
+
+  /// Keys that may match inside a longer line, longest first. Keys that
+  /// match only a whole cell are left out (see the constructor).
+  late final List<_AliasKey> _sortedAliases;
 
   BiomarkerDictionary(this._definitions) {
+    // An alias that loses a symbol when cleaned and ends up under four
+    // characters ("sat %" -> "sat") matches only a cell that holds nothing
+    // else: as a word it turned up in patient lines, and an age became
+    // Transferrin Saturation 33 % (issue 007). A key that some other alias,
+    // name or code spells plainly still matches inside lines.
+    final exactOnly = <String>{};
+    final plain = <String>{};
     for (final def in _definitions) {
       _codeMap[def.code] = def;
       for (final alias in def.aliases) {
-        _aliasMap[_cleanString(alias)] = def;
+        final key = _cleanString(alias);
+        _aliasMap[key] = def;
+        (key != alias.trim() && key.length < 4 ? exactOnly : plain).add(key);
       }
-      _aliasMap[_cleanString(def.name)] = def;
-      _aliasMap[_cleanString(def.code)] = def;
+      for (final key in [_cleanString(def.name), _cleanString(def.code)]) {
+        _aliasMap[key] = def;
+        plain.add(key);
+      }
     }
-    _sortedAliases = _aliasMap.entries.toList()
-      ..sort((a, b) => b.key.length.compareTo(a.key.length));
+    _sortedAliases = [
+      for (final e in _aliasMap.entries)
+        if (plain.contains(e.key) || !exactOnly.contains(e.key))
+          _AliasKey(e.key, e.value),
+    ]..sort((a, b) => b.key.length.compareTo(a.key.length));
   }
 
   /// Factory constructor loading bundled JSON asset
@@ -105,16 +138,15 @@ class BiomarkerDictionary {
     // Substring match for compound lab report headers & rows with boundary check
     for (final entry in _sortedAliases) {
       if (entry.key.length < 3) continue;
-      final pattern = RegExp('(^|\\s)${RegExp.escape(entry.key)}(\$|\\s)');
-      if (pattern.hasMatch(cleaned)) {
-        return entry.value.code;
-      }
+      if (entry.word.hasMatch(cleaned)) return entry.def.code;
     }
 
-    // Fallback: substring contains if key is at least 4 chars
+    // Fallback: a key of 4+ characters at the start of a word, for a value
+    // glued to the name ("hemoglobin13 5"). Not inside a word, so
+    // "immunoglobulin" is not read as "globulin" (issue 007).
     for (final entry in _sortedAliases) {
-      if (entry.key.length >= 4 && cleaned.contains(entry.key)) {
-        return entry.value.code;
+      if (entry.key.length >= 4 && entry.wordStart.hasMatch(cleaned)) {
+        return entry.def.code;
       }
     }
 

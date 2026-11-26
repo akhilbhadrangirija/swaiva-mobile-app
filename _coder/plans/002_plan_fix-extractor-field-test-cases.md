@@ -99,3 +99,12 @@ Answers [issue 007](../issues/007_issue_extractor-cases-from-the-image-field-tes
     - `10_bands_and_names` 10 rows: ranges 7/10 (bands read as ranges), names 4/10 ("HEMOGLOBIN Hemoglobin (Hb)", "©", "[sm", "a", "|", "ro)" kept).
     - `11_cbc_spellings` 12 rows: found 2/12.
   - Full suite before any change: 587 passed, 1 failed: `test/dod/pairing_done_test.dart` "Phase 4" checks that the alert's text has no "110", and its `expireAt` timestamp that run was `…11:44:22.110984`. A flaky test, not caused by this plan; left alone.
+- **Step 1 done (26 Nov 2026).** D-046 started.
+  - 1a `LocalDocumentExtractor.isPatientDetail` (one regex of labels), used in the text loop, the layout rows and the layout lines fallback; a patient line is never joined as a value.
+  - 1b/1c in `BiomarkerDictionary`: symbol-losing short keys are exact-only; the fallback is `(^|\s)key`; patterns compiled once per key.
+  - 1d one rule, `_nextRole` (join / replace / none), shared by the three loops; the layout loops skip the replaced row so it is not read again as a generic row (that duplicate also happened before, after a join).
+  - 1e/1f dictionary: `PDW_CV`, `PDW_SD`, `IGE_TOTAL`, "ionic calcium" (105 tests; version bump in step 4).
+  - Pulled forward from 3b: `kUA/L` and `kU/L` in `_unitRegex`, so fixture 08's IgE row keeps its unit and the unit floor (0.98) holds.
+  - Tests: `test/unit/ai/extractor_issue007_test.dart` (written first, failed to compile without `isPatientDetail`), `dictionary_coverage_test.dart` +14 (9 failed before). Fixture 08 committed: 10/10 rows, values, ranges; units 10/10.
+  - Synthetic 62/62 rows and values, units 60/61, ranges 61/61. Real: rows 105/134, values 91/134 (was 87), units 67/105, ranges 90/105, extra rows 0 (was 2).
+  - `flutter analyze` clean; `flutter test` 617 passed.

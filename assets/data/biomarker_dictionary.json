@@ -916,6 +916,30 @@
       "description": "Spread of platelet sizes in the blood sample."
     },
     {
+      "code": "PDW_CV",
+      "name": "Platelet Distribution Width (CV)",
+      "category": "Complete Blood Count",
+      "canonical_unit": "%",
+      "ref_low": null,
+      "ref_high": null,
+      "aliases": [
+        "pdw-cv", "pdw cv", "pdw (cv)", "platelet distribution width cv"
+      ],
+      "description": "Spread of platelet sizes, reported as a percentage of their average size."
+    },
+    {
+      "code": "PDW_SD",
+      "name": "Platelet Distribution Width (SD)",
+      "category": "Complete Blood Count",
+      "canonical_unit": "fL",
+      "ref_low": null,
+      "ref_high": null,
+      "aliases": [
+        "pdw-sd", "pdw sd", "pdw (sd)", "platelet distribution width sd"
+      ],
+      "description": "Spread of platelet sizes, reported as a width in femtolitres."
+    },
+    {
       "code": "EAG",
       "name": "Estimated Average Glucose",
       "category": "Diabetes",
@@ -983,7 +1007,8 @@
       "ref_low": 1.12,
       "ref_high": 1.32,
       "aliases": [
-        "ionized calcium", "ionised calcium", "calcium ionized", "calcium ionised", "ica", "free calcium"
+        "ionized calcium", "ionised calcium", "calcium ionized", "calcium ionised", "ica", "free calcium",
+        "ionic calcium", "calcium ionic"
       ],
       "description": "Calcium in the blood that is not bound to proteins; reported separately from total calcium."
     },
@@ -1238,6 +1263,18 @@
         "uibc", "unsaturated iron binding capacity"
       ],
       "description": "Part of transferrin's iron-carrying capacity not yet holding iron."
+    },
+    {
+      "code": "IGE_TOTAL",
+      "name": "Total IgE",
+      "category": "Allergy",
+      "canonical_unit": "IU/mL",
+      "ref_low": null,
+      "ref_high": null,
+      "aliases": [
+        "ige", "total ige", "serum ige", "ige total", "immunoglobulin e", "immunoglobulin ige"
+      ],
+      "description": "Antibody that rises in allergies and some infections; the cut-off depends on the lab and the person's age."
     }
   ]
 }
