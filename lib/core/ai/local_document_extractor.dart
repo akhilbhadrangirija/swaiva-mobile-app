@@ -80,16 +80,58 @@ class LocalDocumentExtractor {
   /// wins, so longer spellings come first.
   static final _unitRegex = RegExp(
     r'(?<![A-Za-zµμ])('
+    // Powers of ten first, so they win over the "/µL" inside them; OCR reads
+    // the caret as "°" or "*" and µ as "p" (issue 007).
+    r'(?:x\s*)?10\s*(?:[\^°*]\s*[3569]|[³⁵⁶⁹])\s*(?:cells?\s*)?\/\s*'
+    r'(?:[µμup]L|mcL|cumm|cmm|cu\.?\s?mm|L)|'
     r'[µμu]IU\/mL|mIU\/mL|mIU\/L|IU\/mL|IU\/L|kUA\/L|kU\/L|U\/L|'
     r'[µμu]g\/dL|mcg\/dL|[µμu]g\/L|ng\/dL|ng\/mL|pg\/mL|'
-    r'mg\/dL|mg\/L|mg\/g|gm\/dL|g\/dL|gm%|'
+    r'mg\/dL|mg\/L|mg\/g|gms?\/dL|g\/dL|gm%|g%|'
     r'[µμu]mol\/L|nmol\/L|mmol\/L|mEq\/L|'
-    r'lakhs?\/cumm|lakhs?\/[µμu]L|millions?\/cumm|millions?\/[µμu]L|'
-    r'cells\/cumm|cells\/[µμu]L|cells\/mcL|\/cumm|\/[µμu]L|\/hpf|'
+    r'(?:lakhs?|lacs?)\/(?:cumm|cmm|cu\.?\s?mm|[µμu]L)|'
+    r'(?:millions?|mill?)\/(?:cumm|cmm|cu\.?\s?mm|[µμu]L)|'
+    r'thou(?:sands?)?\/(?:cumm|cmm|cu\.?\s?mm|[µμu]L)|'
+    r'cells?\/(?:cumm|cmm|cu\.?\s?mm|[µμu]L|mcL)|'
+    // Not glued to digits: "1045/uL" is a garbled 10^5/µL, not /µL.
+    r'(?<!\d)\/(?:cumm|cmm|cu\.?\s?mm|[µμu]L)|cumm|\/hpf|'
     r'mm\/hr|fL|pg|%|percent'
     r')(?![A-Za-z])',
     caseSensitive: false,
   );
+
+  /// Every unit printed in [text], as written (whole tokens only).
+  static Iterable<String> printedUnits(String text) =>
+      _unitRegex.allMatches(text).map((m) => m.group(1)!);
+
+  /// Words that label an interpretation band, not a reference range.
+  static const _bandWords =
+      r'desirable|borderline|near\s+optimal|optimal|risk|deficient|'
+      r'insufficient|sufficient|toxic|pre-?diabet(?:es|ic)|diabet(?:es|ic)';
+
+  /// Band words that are also status flags ("12.5 Low 13.0-17.0", "0-41
+  /// High"): a band label only with ':' or '-' between it and the range.
+  static const _statusWords = r'normal|high|low';
+
+  static final _bandBefore = RegExp(
+    '\\b(?:(?:$_bandWords)\\s*[:\\-]?|(?:$_statusWords)\\s*[:\\-])\\s*\$',
+    caseSensitive: false,
+  );
+  static final _bandAfter = RegExp(
+    '^\\s*(?:[:\\-]?\\s*(?:$_bandWords)|[:\\-]\\s*(?:$_statusWords))\\b',
+    caseSensitive: false,
+  );
+
+  /// True when range [m] in [text] is an interpretation band: a category
+  /// word before it ("Optimal: <100") or after it ("40-59 - Borderline
+  /// High"). A word after it that ends in ':' labels the next range
+  /// ("0 - 200 Desirable: <200"), not this one (issue 007).
+  static bool _isBand(String text, Match m) {
+    if (_bandBefore.hasMatch(text.substring(0, m.start))) return true;
+    final after = text.substring(m.end);
+    final word = _bandAfter.firstMatch(after);
+    return word != null &&
+        !RegExp(r'^[^\d<>:]*:').hasMatch(after.substring(word.end));
+  }
 
   /// Where the matched test name ends in [text], so digits in the name
   /// (HbA1c, Free T4, Vitamin B12, 25-OH) are not read as the result.
@@ -1149,10 +1191,29 @@ class LocalDocumentExtractor {
         ? text.substring(testNameEnd)
         : text;
 
-    // 1. Detect Reference Range in valueAndRangeText if present
+    // 1. Detect Reference Range in valueAndRangeText if present.
+    // Interpretation bands are not the range: a row that prints only bands
+    // has no printed range (issue 007).
     final rangeRegex = RegExp('($_num)\\s*(?:-|to)\\s*($_num)');
     final ltRegex = RegExp('(?:<|<=)\\s*($_num)');
     final gtRegex = RegExp('(?:>|>=)\\s*($_num)');
+
+    final bands = <Match>[];
+    Match? firstRange(RegExp re) {
+      Match? found;
+      for (final m in re.allMatches(valueAndRangeText)) {
+        if (_isBand(valueAndRangeText, m)) {
+          bands.add(m);
+        } else {
+          found ??= m;
+        }
+      }
+      return found;
+    }
+
+    final rangeMatch = firstRange(rangeRegex);
+    final ltMatch = firstRange(ltRegex);
+    final gtMatch = firstRange(gtRegex);
 
     int rangeStart = -1;
     int rangeEnd = -1;
@@ -1160,42 +1221,38 @@ class LocalDocumentExtractor {
     double? refHigh;
     String? refRaw;
 
-    final rangeMatch = rangeRegex.firstMatch(valueAndRangeText);
     if (rangeMatch != null) {
       rangeStart = rangeMatch.start;
       rangeEnd = rangeMatch.end;
       refLow = _parseNum(rangeMatch.group(1)!);
       refHigh = _parseNum(rangeMatch.group(2)!);
       refRaw = rangeMatch.group(0);
-    } else {
-      final ltMatch = ltRegex.firstMatch(valueAndRangeText);
-      if (ltMatch != null) {
-        rangeStart = ltMatch.start;
-        rangeEnd = ltMatch.end;
-        refLow = 0.0;
-        refHigh = _parseNum(ltMatch.group(1)!);
-        refRaw = ltMatch.group(0);
-      } else {
-        final gtMatch = gtRegex.firstMatch(valueAndRangeText);
-        if (gtMatch != null) {
-          rangeStart = gtMatch.start;
-          rangeEnd = gtMatch.end;
-          refLow = _parseNum(gtMatch.group(1)!);
-          refHigh = null;
-          refRaw = gtMatch.group(0);
-        }
-      }
+    } else if (ltMatch != null) {
+      rangeStart = ltMatch.start;
+      rangeEnd = ltMatch.end;
+      refLow = 0.0;
+      refHigh = _parseNum(ltMatch.group(1)!);
+      refRaw = ltMatch.group(0);
+    } else if (gtMatch != null) {
+      rangeStart = gtMatch.start;
+      rangeEnd = gtMatch.end;
+      refLow = _parseNum(gtMatch.group(1)!);
+      refHigh = null;
+      refRaw = gtMatch.group(0);
     }
 
-    // 2. Find numbers in valueAndRangeText that are NOT inside the reference range
-    final allNumbers = _numRegex.allMatches(valueAndRangeText).toList();
+    // 2. The value: the first number outside the range, the bands and the
+    // units ("10^6/µL" holds digits).
+    final units = _unitRegex.allMatches(valueAndRangeText).toList();
+    final skip = [
+      if (rangeStart != -1) (rangeStart, rangeEnd),
+      for (final b in bands) (b.start, b.end),
+      for (final u in units) (u.start, u.end),
+    ];
     Match? valueMatch;
-
-    for (final numMatch in allNumbers) {
-      if (rangeStart != -1 &&
-          numMatch.start >= rangeStart &&
-          numMatch.end <= rangeEnd) {
-        continue; // part of reference range
+    for (final numMatch in _numRegex.allMatches(valueAndRangeText)) {
+      if (skip.any((r) => numMatch.start >= r.$1 && numMatch.end <= r.$2)) {
+        continue;
       }
       valueMatch = numMatch;
       break;
@@ -1216,14 +1273,18 @@ class LocalDocumentExtractor {
     if (valNumeric == null) return null;
 
     // 3. Extract Unit if present
-    final unitMatch = _unitRegex.firstMatch(valueAndRangeText);
+    final unitMatch = units.isEmpty ? null : units.first;
 
     // Two or more bare numbers between the name and the unit or range: a
     // stray digit ("MCHC 3 328 %") or a previous result. The first is kept,
     // as layouts with "result, previous result" need, but the row is marked
     // so the review screen asks for a check (issue 007).
     var end = -1;
-    for (final e in [rangeStart, unitMatch?.start ?? -1]) {
+    for (final e in [
+      rangeStart,
+      unitMatch?.start ?? -1,
+      for (final b in bands) b.start,
+    ]) {
       if (e > valueMatch.start && (end == -1 || e < end)) end = e;
     }
     final ambiguous =

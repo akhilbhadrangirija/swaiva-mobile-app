@@ -41,6 +41,9 @@ class OnDeviceDrafts {
                 dictionary.standardizeUnit(
                   token.replaceAll(RegExp(r'[,;:()\[\]]'), ''),
                 ),
+            // Units with spaces inside ("10^6 /µL", "mill/cu mm").
+            for (final unit in LocalDocumentExtractor.printedUnits(ocrText))
+              dictionary.standardizeUnit(unit),
           };
     // Whole tokens only: "g/dL" is not printed just because "µg/dL" is
     // (issue 006). Spaces around '/' are ignored ("mg / dl" = "mg/dl").

@@ -33,9 +33,14 @@ const _fixtureRoot = 'test/benchmark/fixtures/draft_reports';
 /// 31/33, ranges 33/33, 2 extra rows. After D-044: 37/42, 36/42, 34/36,
 /// 36/36, none. After issue 006 (D-045), with fixture 07 added: recall
 /// 52/52, values 52/52, units 50/51, ranges 51/51, no extra rows.
+/// Issue 007 (plan 002) adds fixtures 08-11. Fixture 09 has one row that
+/// cannot be read right by design ("Lymphocytes 2 31 %": a stray digit
+/// before the value; the first number is kept and the row is marked for a
+/// check, D-046), so values are 71/72 with it, not a regression: the value
+/// floor is 0.98 from step 3 on.
 const _syntheticFloors = (
   recall: 1.0,
-  valueAccuracy: 1.0,
+  valueAccuracy: 0.98,
   unitAccuracy: 0.98,
   rangeAccuracy: 1.0,
   nameAccuracy: 1.0,

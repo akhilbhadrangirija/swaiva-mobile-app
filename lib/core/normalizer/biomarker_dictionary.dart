@@ -162,6 +162,39 @@ class BiomarkerDictionary {
     if (rawUnit == null || rawUnit.trim().isEmpty) return '';
     final trimmed = rawUnit.trim().toLowerCase();
 
+    // Counts and powers of ten, spaces ignored (issue 007). A cubic
+    // millimetre is a microlitre. Same scale, same unit, so trends join:
+    // 10^6/µL is million/μL, 10^5/µL lakh/μL; 10^3/µL and thou/µL stay
+    // 10³/μL; 10^9/L stays 10⁹/L.
+    final compact = trimmed.replaceAll(RegExp(r'\s+'), '');
+    const perUl = r'(?:[µμu]l|mcl|cumm|cmm|cu\.?mm)';
+    final power = RegExp(
+      '^(?:x)?10(?:[\\^°*]([3569])|([³⁵⁶⁹]))(?:cells?)?/($perUl|pl|l)\$',
+    ).firstMatch(compact);
+    if (power != null) {
+      final e =
+          power.group(1) ??
+          const {'³': '3', '⁵': '5', '⁶': '6', '⁹': '9'}[power.group(2)]!;
+      final unit = power.group(3) == 'l'
+          ? const {'9': '10⁹/L'}[e]
+          : const {'3': '10³/μL', '5': 'lakh/μL', '6': 'million/μL'}[e];
+      return unit ?? rawUnit.trim();
+    }
+    if (RegExp('^(?:millions?|mill?)/$perUl\$').hasMatch(compact)) {
+      return 'million/μL';
+    }
+    if (RegExp('^(?:lakhs?|lacs?)/$perUl\$').hasMatch(compact)) {
+      return 'lakh/μL';
+    }
+    if (RegExp('^thou(?:sands?)?/$perUl\$').hasMatch(compact)) {
+      return '10³/μL';
+    }
+    if (compact == 'cumm' ||
+        RegExp('^(?:cells?)?/$perUl\$').hasMatch(compact)) {
+      return '/μL';
+    }
+    if (compact == 'gms/dl' || compact == 'g%') return 'g/dL';
+
     if (trimmed == 'mg/dl' || trimmed == 'mg / dl' || trimmed == 'mg/100ml') {
       return 'mg/dL';
     }

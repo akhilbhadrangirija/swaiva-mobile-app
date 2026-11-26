@@ -6,6 +6,7 @@ import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart
 import 'package:swaiva_app/core/ai/local_document_extractor.dart';
 import 'package:swaiva_app/core/database/models/observation_entry.dart';
 import 'package:swaiva_app/core/normalizer/biomarker_dictionary.dart';
+import 'package:swaiva_app/features/extraction/domain/on_device_drafts.dart';
 
 /// Extractor cases from the image field test
 /// (`_coder/issues/007_issue_extractor-cases-from-the-image-field-test.md`,
@@ -316,6 +317,171 @@ void main() {
       for (final o in rows.values) {
         expect(o.confidence, greaterThan(0.9), reason: o.canonicalCode);
       }
+    });
+  });
+
+  group('3a: power-of-ten units keep their scale', () {
+    test('units are read whole, not as the trailing /µL', () {
+      final rows = extract(
+        'Total Red Blood Cell (RBC) 5.5 10°6 /uL 4.0-5.40\n'
+        'WBC Count 7.20 10^3/µL 4.0- 11.0\n'
+        'Basophils - Absolute Count 105 10*3cells/uL 0-0.2\n'
+        'Platelet Count 4.55 10^5/µL 1.50 - 4.50\n'
+        'Absolute Neutrophil Count 4.2 10^9 /L 2.0 - 7.0\n'
+        'MCV 88 fL 83-101\n',
+      );
+      expect(rows['RBC_COUNT']!.unit, 'million/μL');
+      expect(rows['WBC_COUNT']!.unit, '10³/μL');
+      expect(rows['BASOPHILS_ABS']!.unit, '10³/μL');
+      expect(rows['PLATELET_COUNT']!.unit, 'lakh/μL');
+      expect(rows['NEUTROPHILS_ABS']!.unit, '10⁹/L');
+      expect(rows['RBC_COUNT']!.valueText, '5.5');
+      expect(rows['NEUTROPHILS_ABS']!.valueText, '4.2');
+      for (final o in rows.values) {
+        expect(o.confidence, greaterThan(0.9), reason: o.canonicalCode);
+      }
+    });
+
+    test('standardizeUnit maps the spellings', () {
+      const cases = {
+        '10^6/µL': 'million/μL',
+        '10°6 /uL': 'million/μL',
+        'x10⁶/µL': 'million/μL',
+        '10°6 /pL': 'million/μL',
+        '10^6/cumm': 'million/μL',
+        '10^3/µL': '10³/μL',
+        '10³/µL': '10³/μL',
+        '10*3cells/uL': '10³/μL',
+        '10^3 cells/µL': '10³/μL',
+        'thou/µl': '10³/μL',
+        '10^5/µL': 'lakh/μL',
+        '10^9/L': '10⁹/L',
+        '10 ^ 9 / L': '10⁹/L',
+        'mil/cu.mm': 'million/μL',
+        'mill/cumm': 'million/μL',
+        'mill/cu mm': 'million/μL',
+        'million/cu.mm': 'million/μL',
+        'cell/cu.mm': '/μL',
+        'cells/cu.mm': '/μL',
+        '/cu.mm': '/μL',
+        '/cu mm': '/μL',
+        'cumm': '/μL',
+        'lac/cmm': 'lakh/μL',
+        'lacs/cmm': 'lakh/μL',
+        'lakh/cmm': 'lakh/μL',
+        'gms/dl': 'g/dL',
+        'g%': 'g/dL',
+        'kUA/L': 'kUA/L',
+      };
+      for (final MapEntry(key: raw, value: unit) in cases.entries) {
+        expect(dict.standardizeUnit(raw), unit, reason: raw);
+      }
+    });
+  });
+
+  group('3b: count and mass spellings', () {
+    // Through drafts: the extractor itself falls back to the dictionary's
+    // unit when it reads none, drafts keep only a printed one.
+    Map<String, String> draftUnits(String text) => {
+      for (final d in OnDeviceDrafts.fromText(text, extractor))
+        d.testName: d.unit,
+    };
+
+    test('are read as units', () {
+      final units = draftUnits(
+        'RBC Count 3.8 mil/cu.mm 3.8-4.8\n'
+        'Total WBC Count 4500 cell/cu.mm 4000 - 10000\n'
+        'Platelet Count 1400000 H lac/cmm 150000 - 450000\n'
+        'Haemoglobin 14 gms/dl 12.0 - 17.0\n'
+        'MCHC 32.8 g% 31.5 - 36.5\n'
+        'Absolute Neutrophil Count 6856.5 /cu.mm 2000-7000\n',
+      );
+      expect(units, {
+        'RBC Count': 'million/μL',
+        'Total WBC Count': '/μL',
+        'Platelet Count': 'lakh/μL',
+        'Haemoglobin': 'g/dL',
+        'MCHC': 'g/dL',
+        'Absolute Neutrophil Count': '/μL',
+      });
+    });
+
+    test('a bare cumm after the range is the unit of a count', () {
+      final units = draftUnits(
+        'Total WBC count 9000 4000-11000 cumm\n'
+        'Total RBC count 5.2 4.5-5.5 mill/cumm\n',
+      );
+      expect(units, {
+        'Total WBC count': '/μL',
+        'Total RBC count': 'million/μL',
+      });
+    });
+
+    test('a slash unit glued to other digits is not read', () {
+      // OCR lost the caret: "1045/uL" is 10^5/µL. Reading "/uL" would put
+      // the count off by 10^5, so the unit is left for the person.
+      final units = draftUnits(
+        'WBC Count 7.20 1043/pL 4.0- 11.0\n'
+        'Platelet Count | 4.55 T | 1045/uL | 1.50 - 4.50\n',
+      );
+      expect(units, {'WBC Count': '', 'Platelet Count': ''});
+    });
+
+    test('power-of-ten and thou units are kept in drafts', () {
+      final units = draftUnits(
+        'Total RBC Count 5.1 10^6 /µL 4.5 - 5.5\n'
+        'RBC Count 4.4 mill/cu mm 4.1 - 5.1\n'
+        'Platelet Count 350 thou/µl 150 - 410\n'
+        'Absolute Neutrophil Count 4.2 10^9/L 2.0 - 7.0\n',
+      );
+      expect(units['Total RBC Count'], 'million/μL');
+      expect(units['Platelet Count'], '10³/μL');
+      expect(units['Absolute Neutrophil Count'], '10⁹/L');
+    });
+  });
+
+  group('3c: interpretation bands are not ranges', () {
+    test('a row that prints only bands has no printed range', () {
+      final rows = extract(
+        'HDL Cholesterol 40 40-59 - Borderline High mg/dl\n'
+        'LDL Cholesterol 141 mg/dL Optimal: <100 Near optimal: 100-129 '
+        'Borderline high: 130-159\n'
+        'Triglycerides 180 mg/dL Normal: <150 Borderline High: 150-199 '
+        'High: 200-499\n'
+        'Vitamin D (25-OH) 18.5 ng/mL Deficient: <20 Insufficient: 20-30 '
+        'Sufficient: 30-100\n'
+        'HbA1c 6.1 % Normal: <5.7 Prediabetes: 5.7-6.4 Diabetes: >=6.5\n',
+      );
+      for (final code in [
+        'CHOL_HDL',
+        'CHOL_LDL',
+        'TRIGLYCERIDES',
+        'VIT_D_25OH',
+        'HBA1C',
+      ]) {
+        expect(rows[code]!.refRangeRaw, isNull, reason: code);
+      }
+      expect(rows['CHOL_HDL']!.valueText, '40');
+      expect(rows['VIT_D_25OH']!.valueText, '18.5');
+      // The flagship path still falls back to the dictionary's range.
+      expect(
+        rows['CHOL_HDL']!.refRangeLow,
+        dict.getDefinition('CHOL_HDL')!.refLow,
+      );
+    });
+
+    test('a status flag next to a real range does not make it a band', () {
+      final rows = extract(
+        'Hemoglobin (Hb) 12.5 Low 13.0-17.0 g/dL\n'
+        'SGPT (ALT) 68 U/L 0-41 High\n'
+        'Neutrophils 57.2 % 40-75 @ Normal\n'
+        'Total Cholesterol 212 mg/dL 0 - 200 Desirable: <200 '
+        'Borderline: 200-239\n',
+      );
+      expect(rows['HEMOGLOBIN']!.refRangeRaw, '13.0-17.0');
+      expect(rows['SGPT_ALT']!.refRangeRaw, '0-41');
+      expect(rows['NEUTROPHILS']!.refRangeRaw, '40-75');
+      expect(rows['CHOL_TOTAL']!.refRangeRaw, '0 - 200');
     });
   });
 }

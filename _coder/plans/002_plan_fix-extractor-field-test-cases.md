@@ -114,3 +114,11 @@ Answers [issue 007](../issues/007_issue_extractor-cases-from-the-image-field-tes
   - Tests: +6 in `extractor_issue007_test.dart` (3 failed before; one test line was itself wrong, "13- 15.2" is a range, and was replaced).
   - Real: values 93/134 (was 91: the two negative monocyte values). Synthetic unchanged (fixture 09 waits for step 3's units).
   - `flutter analyze` clean; `flutter test` 623 passed.
+- **Step 3 done (26 Nov 2026).**
+  - 3a/3b as planned, plus `10^5/µL` → `lakh/μL` and `pL` inside a power-of-ten unit (OCR for µL). `LocalDocumentExtractor.printedUnits` feeds the drafts' printed-unit check.
+  - Regression caught on the real set and fixed before commit: the new printed-unit scan found `/uL` inside `1045/uL` (OCR's 10^5/µL on the platelet row) and so let WBC show the dictionary default `/μL` (10³ off). Slash units glued to digits are no longer units; both rows are blank, as before.
+  - 3c rule refined after checking it against the real texts: `high`, `low`, `normal` need ':' or '-' to mark a band (they are also status flags: "Hemoglobin (Hb) 12.5 Low 13.0-17.0", summary row "SGPT (ALT) 68 U/L 0-41 High"); a band word followed by ':' labels the next range. Added prediabetes/diabetes.
+  - Tests: +9 (6 failed before; two 3b tests first passed by accident, because the extractor falls back to the dictionary unit, and now go through drafts).
+  - Fixture 09 committed: 10/10 rows, units, ranges; values 9/10. The miss is the stray-digit row ("Lymphocytes 2 31 %"), kept on purpose by 2b and flagged in step 5. Synthetic value floor 1.0 → 0.98 for that row, with the reason in the floors comment.
+  - Synthetic 72/72 rows, values 71/72, units 70/71, ranges 71/71. Real: values 93/134, units 80/105 (was 67), ranges 91/105 (was 90).
+  - `flutter analyze` clean; `flutter test` 631 passed.

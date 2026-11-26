@@ -1,0 +1,17 @@
+{
+  "source": "synthetic",
+  "layout": "Values as printed: a negative value, a stray digit before a value, power-of-ten units (10^6/µL, 10^3/µL, 10^9/L), cu.mm, lac/cmm, gms/dl and g% spellings.",
+  "report_date": "2026-10-03",
+  "rows": [
+    {"code": "HEMOGLOBIN", "value": "14.1", "unit": "gms/dl", "range": "13.0 - 17.0"},
+    {"code": "RBC_COUNT", "value": "5.1", "unit": "10^6/µL", "range": "4.5 - 5.5"},
+    {"code": "WBC_COUNT", "value": "7.4", "unit": "10^3/µL", "range": "4.0 - 11.0"},
+    {"code": "PLATELET_COUNT", "value": "2.1", "unit": "lac/cmm", "range": "1.5 - 4.1"},
+    {"code": "MCHC", "value": "33.1", "unit": "g%", "range": "31.5 - 36.5"},
+    {"code": "LYMPHOCYTES", "value": "31", "unit": "%", "range": "20 - 40"},
+    {"code": "MONOCYTES", "value": "-2.5", "unit": "%", "range": "2 - 10"},
+    {"code": "NEUTROPHILS_ABS", "value": "4.2", "unit": "10^9/L", "range": "2.0 - 7.0"},
+    {"code": "LYMPHOCYTES_ABS", "value": "2100", "unit": "cells/cu.mm", "range": "1000 - 3000"},
+    {"code": "MONOCYTES_ABS", "value": "380", "unit": "/cu.mm", "range": "200 - 1000"}
+  ]
+}

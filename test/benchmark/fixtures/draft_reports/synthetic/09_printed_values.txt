@@ -1,0 +1,15 @@
+Northfield Path Lab
+Patient : Mr. Dev Menon
+Report Date : 03/10/2026
+HAEMATOLOGY
+Investigation Result Unit Reference Range
+Haemoglobin 14.1 gms/dl 13.0 - 17.0
+Total RBC Count 5.1 10^6 /µL 4.5 - 5.5
+Total WBC Count 7.4 10^3/µL 4.0 - 11.0
+Platelet Count 2.1 lac/cmm 1.5 - 4.1
+MCHC 33.1 g% 31.5 - 36.5
+Lymphocytes 2 31 % 20 - 40
+Monocytes Percentage -2.5 % 2 - 10
+Absolute Neutrophil Count 4.2 10^9/L 2.0 - 7.0
+Absolute Lymphocyte Count 2100 cells/cu.mm 1000 - 3000
+Absolute Monocyte Count 380 /cu.mm 200 - 1000
