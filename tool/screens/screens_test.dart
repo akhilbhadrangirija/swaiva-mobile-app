@@ -67,7 +67,6 @@ import 'package:swaiva_app/features/qa/presentation/ask_prep_screen.dart';
 import 'package:swaiva_app/features/qa/presentation/widgets/health_chat_message.dart';
 import 'package:swaiva_app/features/timeline/presentation/timeline_screen.dart';
 import 'package:swaiva_app/features/trends/presentation/trends_screen.dart';
-import 'package:swaiva_app/features/trends/presentation/widgets/biomarker_trend_chart.dart';
 import 'package:swaiva_app/features/vault/presentation/vault_providers.dart';
 
 import '../../test/helpers/family_fakes.dart';
@@ -451,7 +450,15 @@ void main() {
     'trends-detail',
     (e, m) => _materialApp(const Scaffold(body: TrendsScreen()), m),
     after: (t) async {
-      await t.tap(find.byType(BiomarkerTrendChart).first);
+      await t.tap(
+        find
+            .byWidgetPredicate(
+              (w) =>
+                  w.key is ValueKey<String> &&
+                  (w.key! as ValueKey<String>).value.startsWith('trend-card-'),
+            )
+            .first,
+      );
     },
   );
   _screen(
@@ -801,4 +808,13 @@ void main() {
       m,
     );
   });
+
+  // page 2 captures
+  _screen(
+    'timeline-no-match',
+    (e, m) => _materialApp(const Scaffold(body: TimelineScreen()), m),
+    after: (t) async {
+      await t.enterText(find.byType(TextField), 'zzzz');
+    },
+  );
 }
