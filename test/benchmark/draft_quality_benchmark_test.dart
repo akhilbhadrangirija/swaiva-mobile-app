@@ -37,11 +37,13 @@ const _fixtureRoot = 'test/benchmark/fixtures/draft_reports';
 /// cannot be read right by design ("Lymphocytes 2 31 %": a stray digit
 /// before the value; the first number is kept and the row is marked for a
 /// check, D-046), so values are 71/72 with it, not a regression: the value
-/// floor is 0.98 from step 3 on.
+/// floor is 0.98 from step 3 on. After plan 002 (D-046, D-047): recall
+/// 94/94, values 93/94 (that row, flagged), units 93/93, ranges 93/93,
+/// names 10/10, no extra rows.
 const _syntheticFloors = (
   recall: 1.0,
   valueAccuracy: 0.98,
-  unitAccuracy: 0.98,
+  unitAccuracy: 1.0,
   rangeAccuracy: 1.0,
   nameAccuracy: 1.0,
   maxExtraRows: 0,

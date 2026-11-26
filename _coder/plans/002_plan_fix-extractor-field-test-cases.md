@@ -1,7 +1,7 @@
 ---
 title: Fix the extractor cases from the image field test
 description: Plan for issue 007. Misfiles first, then values, units and ranges as printed, then dictionary gaps, then a "check this value" hint on draft rows that look misread. Each case gets a failing fixture before its fix.
-status: wip
+status: closed
 createdDate: 2026-11-26
 modifiedDate: 2026-11-26
 ---
@@ -141,3 +141,24 @@ Answers [issue 007](../issues/007_issue_extractor-cases-from-the-image-field-tes
   - Fixture 10 (bands and names) committed: 10/10 on every measure (before step 3: ranges 7/10, names 4/10; before this step: names 5/10). Printed names added to four real fixtures (54 rows, local): 45/54 → 54/54.
   - Tests: `extractor_issue007_test.dart` +5 (4 failed before; the D-044 one passed already).
   - `flutter analyze` clean; `flutter test` 688 passed.
+- **Step 7 done (26 Nov 2026).** Plan closed; issue 007 closed.
+  - Synthetic floors: units 0.98 → 1.0 (the rest were already at the new numbers: recall, ranges and names 1.0, values 0.98 for fixture 09's flagged row, no extra rows, no unflagged wrong value). Synthetic 01–11: 94/94 rows, values 93/94, units 93/93, ranges 93/93, names 10/10.
+  - Runner rerun on the 11 images (`SWAIVA_REPORT=/archive/Downloads/swaiva flutter test tool/extract_report_test.dart`): tesseract's text is byte-identical to step 0's, and scoring that raw text with the benchmark's own code gives the same numbers as the de-identified `real/` set, so de-identification changed nothing.
+  - Before and after, real set (134 rows):
+
+    | Measure | Baseline (step 0) | After step 7 |
+    |---|---|---|
+    | Rows found | 101 | 111 |
+    | Values right | 87 | 99 |
+    | Units right | 64/101 | 87/111 |
+    | Ranges right | 87/101 | 97/111 |
+    | Names right | 45/54 (measured before step 6) | 54/54 |
+    | Extra rows (misfiled tests) | 2 | 0 |
+    | Wrong values with a check hint | – | 7/12 |
+    | Report dates | 7/9 | 7/9 |
+
+  - Field-test count (138 rows, the 4 second-report repeats counted as missed): 99 right, against 89 (87 without the two misfiles the field test counted as right). The plan expected about 100.
+  - The 35 rows still not right: 28 are OCR on the two small images (`10_cbc_small_photo_pen_circle` 20 of 20, `09_hemogram_small_scan` 8 of 15); 4 are decimal points OCR dropped on larger images (creatinine 84, calcium 82, RBC 2, MCH 27; three of them flagged); 2 are report misprints (MCHC printed as "MCH", "Blood Morphology 12.4 %"); 1 is "PCT 2 H %", which no longer matches because `PCT` is exact-only (D-046; the value is also a misread, plateletcrit is 0.17–0.35).
+  - D-046 and D-047 final. `flutter analyze` clean; `flutter test` 688 passed.
+  - **Open (needs a phone):** import the 11 images on a phone, compare ML Kit's rows with these tesseract numbers, and decide whether small images (375–502 px wide) need an "image too small, retake" prompt. Not done here; no device was connected.
+  - Flaky test seen during this plan, not touched: `test/dod/pairing_done_test.dart` "Phase 4" fails when the alert's `expireAt` timestamp happens to contain "110" (the test checks that "110", the report's glucose value, appears nowhere in the alert, and the timestamp is part of the alert). It passed on every full run after.

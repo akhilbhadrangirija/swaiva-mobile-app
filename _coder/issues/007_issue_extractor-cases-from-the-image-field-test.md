@@ -1,7 +1,7 @@
 ---
 title: Extractor cases found by the image field test
 description: Eleven sample lab-report images run through the on-device text extractor on a computer gave 89 of 138 rows right, 14 wrong and 35 missed. Lists each case with its cause, confirmed by running the failing OCR lines through the extractor.
-status: open
+status: closed
 createdDate: 2026-11-26
 modifiedDate: 2026-11-26
 ---
@@ -45,3 +45,7 @@ Causes below were confirmed by running each failing line through `extractFromTex
 ## Done when
 
 See [plan 002](../plans/002_plan_fix-extractor-field-test-cases.md).
+
+## Resolution (26 Nov 2026)
+
+Fixed by plan 002 (D-046, D-047): items 1–8 and 10–13. Item 9 (lost decimal points) can't be fixed in the parser; draft rows whose value is negative, far outside the printed range, or read among other numbers now ask for a check. On the same 11 images: 99 of 138 rows right (was 89), no value under the wrong test, 7 of the 12 remaining wrong values flagged. "PCT" printed alone no longer matches (PCT is also procalcitonin; D-046). The phone check of ML Kit on these images is still open (see the plan).
