@@ -20,7 +20,6 @@ import '../../vault/presentation/vault_providers.dart';
 import '../data/family_backend.dart';
 import '../data/family_local_store.dart';
 import '../domain/alert_service.dart';
-import '../domain/family_alert.dart';
 import '../domain/pairing_service.dart';
 import 'family_providers.dart';
 import 'invite_sheet.dart';
@@ -292,15 +291,17 @@ class _FamilyScreenState extends ConsumerState<FamilyScreen> {
         child: Column(
           children: [
             ScreenBar(
-              title: 'Family',
+              title: 'Family alerts',
               actions: [
                 SwInfoButton(onTap: _showAbout, tooltip: 'About family alerts'),
               ],
             ),
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
                 children: [
+                  if (ready && config.pairingEnabled && pair != null)
+                    _PairedHeader(name: pair.displayName),
                   if (!ready || !config.pairingEnabled)
                     SwTile(
                       radius: c.radiusTile,
@@ -326,19 +327,25 @@ class _FamilyScreenState extends ConsumerState<FamilyScreen> {
                   else if (pair == null)
                     ..._pairChoices(c)
                   else
-                    ..._pairedSection(c, pair, sharing, config.alertsEnabled),
-                  const GroupTitle('Alerts'),
+                    ..._pairedSection(
+                      c,
+                      pair,
+                      sharing,
+                      config.alertsEnabled,
+                      inbox,
+                    ),
+                  GroupTitle(
+                    pair == null
+                        ? 'Alerts'
+                        : "Alerts from ${pair.displayName}'s phone",
+                  ),
                   if (inbox.isEmpty)
                     const EmptyState(
                       icon: Icons.notifications_none_rounded,
                       title: 'No alerts yet',
                     )
                   else
-                    for (final e in inbox)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: _InboxCard(entry: e, peer: pair),
-                      ),
+                    _AlertList(entries: inbox),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(4, 16, 4, 0),
                     child: Text(
@@ -388,27 +395,41 @@ class _FamilyScreenState extends ConsumerState<FamilyScreen> {
     ),
   ];
 
-  /// Paired: who, the "Share alerts" switch, the demo report and Unpair.
+  /// Paired: who (indigo card), what the other phone sees, the "Share
+  /// alerts" switch, the demo report and Unpair.
   List<Widget> _pairedSection(
     SwaivaColors c,
     LocalPair pair,
     bool sharing,
     bool alertsEnabled,
+    List<InboxEntry> inbox,
   ) => [
-    SwListCard(
-      key: const ValueKey('family-paired'),
-      icon: Icons.link,
-      iconTone: IconChipTone.green,
-      title: 'Paired with ${pair.displayName}',
-      trailing: IconButton(
-        onPressed: _askName,
-        tooltip: 'Rename',
-        icon: Icon(Icons.edit_outlined, size: 20, color: c.link),
-        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-        padding: EdgeInsets.zero,
+    const SizedBox(height: 16),
+    _PairCard(pair: pair, inbox: inbox, onRename: _askName),
+    const SizedBox(height: 14),
+    Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: c.familyBg,
+        borderRadius: BorderRadius.circular(c.radiusCard),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.info_outline_rounded, size: 18, color: c.familyFg),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              '${pair.displayName} gets the test name and whether it was '
+              'above or below range. Values, reports and your name stay on '
+              'your phone.',
+              style: TextStyle(fontSize: 13, height: 1.4, color: c.familyFg),
+            ),
+          ),
+        ],
       ),
     ),
-    const SizedBox(height: 8),
+    GroupTitle('What you share with ${pair.displayName}'),
     SwToggleCard(
       icon: Icons.notifications_outlined,
       title: 'Share alerts',
@@ -451,12 +472,213 @@ class _FamilyScreenState extends ConsumerState<FamilyScreen> {
   ];
 }
 
-/// One alert: icon, the headline, chips for the date and the report kind
-/// (or one chip per test), and an unread dot. Never a value or a lab name.
-class _InboxCard extends StatelessWidget {
-  final InboxEntry entry;
-  final LocalPair? peer;
-  const _InboxCard({required this.entry, required this.peer});
+/// "Paired with" lead line with the indigo dot, then the paired phone's name plus "'s phone".
+class _PairedHeader extends StatelessWidget {
+  final String name;
+  const _PairedHeader({required this.name});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sw;
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: c.familyDot,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                'Paired with',
+                style: AppTypography.lead.copyWith(color: c.textMuted),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            "$name's phone",
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: AppTypography.h1.copyWith(color: c.text),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The paired person's card: ringed initial, name, counts, last alert.
+class _PairCard extends StatelessWidget {
+  final LocalPair pair;
+  final List<InboxEntry> inbox;
+  final VoidCallback onRename;
+  const _PairCard({
+    required this.pair,
+    required this.inbox,
+    required this.onRename,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sw;
+    final tests = <String>{
+      for (final e in inbox)
+        for (final i in e.items) i.test.toLowerCase(),
+    };
+    final unread = inbox.where((e) => !e.isRead).length;
+    String two(int n) => n.toString().padLeft(2, '0');
+    final newest = inbox.toList()
+      ..sort((a, b) => b.receivedAt.compareTo(a.receivedAt));
+    final last = newest.isEmpty ? null : newest.first.relativeDate;
+    return SwCard(
+      key: const ValueKey('family-paired'),
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              SwAvatar(name: pair.displayName, family: true),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      pair.displayName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.h3.copyWith(color: c.text),
+                    ),
+                    const SizedBox(height: 6),
+                    const _IndigoPill('Paired phone'),
+                  ],
+                ),
+              ),
+              IconButton(
+                onPressed: onRename,
+                tooltip: 'Rename',
+                icon: Icon(Icons.edit_outlined, size: 20, color: c.familyFg),
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                padding: EdgeInsets.zero,
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: SwStatCard(
+                  value: two(inbox.length),
+                  label: 'Alerts',
+                  icon: Icons.notifications_none_rounded,
+                  tint: IconChipTone.sky,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: SwStatCard(
+                  value: two(unread),
+                  label: 'Unread',
+                  icon: Icons.mark_email_unread_outlined,
+                  tint: IconChipTone.pink,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: SwStatCard(
+                  value: two(tests.length),
+                  label: 'Tests flagged',
+                  icon: Icons.science_outlined,
+                  tint: IconChipTone.violet,
+                ),
+              ),
+            ],
+          ),
+          if (last != null) ...[
+            const SizedBox(height: 16),
+            const SwFadeDivider(),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 7,
+                  ),
+                  decoration: BoxDecoration(
+                    color: c.neutralBg,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'LAST ALERT :',
+                        style: AppTypography.eyebrow.copyWith(
+                          color: c.neutralFg,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        last,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: c.text,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _IndigoPill extends StatelessWidget {
+  final String label;
+  final bool muted;
+  const _IndigoPill(this.label, {this.muted = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sw;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+      decoration: BoxDecoration(
+        color: muted ? c.neutralBg : c.familyBg,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          color: muted ? c.neutralFg : c.familyFg,
+        ),
+      ),
+    );
+  }
+}
+
+/// The alerts in one card, one row per flagged test (or one row for the
+/// report when no test was named). Never a value, a lab or an exact date.
+class _AlertList extends StatelessWidget {
+  final List<InboxEntry> entries;
+  const _AlertList({required this.entries});
 
   static String _cap(String s) =>
       s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
@@ -464,20 +686,48 @@ class _InboxCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.sw;
-    final name = peer?.displayName ?? 'Your family member';
-    final single = entry.items.length == 1;
-    final headline = single
-        ? AlertService.headline(name, entry.items.single)
-        : "$name's new report:";
-    return SwTile(
-      radius: c.radiusTile,
-      padding: const EdgeInsets.all(14),
+    final rows = <Widget>[];
+    for (final e in entries) {
+      final sub = '${_cap(e.reportLabel)} · ${e.relativeDate}';
+      final items = e.items;
+      for (var n = 0; n < (items.isEmpty ? 1 : items.length); n++) {
+        final title = items.isEmpty
+            ? 'New report'
+            : '${_cap(AlertService.testPhrase(items[n].test))} · '
+                  '${items[n].direction.name} range';
+        if (rows.isNotEmpty) {
+          rows.add(Divider(height: 1, thickness: 1, color: c.lineSoft));
+        }
+        rows.add(_AlertRow(title: title, sub: sub, unread: !e.isRead));
+      }
+    }
+    return SwCard(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      child: Column(children: rows),
+    );
+  }
+}
+
+class _AlertRow extends StatelessWidget {
+  final String title;
+  final String sub;
+  final bool unread;
+  const _AlertRow({
+    required this.title,
+    required this.sub,
+    required this.unread,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sw;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const IconChip(
             Icons.notifications_active_outlined,
-            tone: IconChipTone.violet,
+            tone: IconChipTone.indigo,
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -485,55 +735,24 @@ class _InboxCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  headline,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.cardTitle.copyWith(
-                    color: c.text,
-                    height: 1.3,
-                  ),
+                  title,
+                  style: AppTypography.cardTitle.copyWith(color: c.text),
                 ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    if (!single)
-                      for (final i in entry.items)
-                        SwStatusChip(
-                          AlertService.testPhrase(i.test),
-                          icon: i.direction == AlertDirection.above
-                              ? Icons.arrow_upward_rounded
-                              : Icons.arrow_downward_rounded,
-                          tone: i.direction == AlertDirection.above
-                              ? SwTone.high
-                              : SwTone.low,
-                        ),
-                    SwStatusChip(_cap(entry.reportLabel)),
-                    SwStatusChip(
-                      entry.relativeDate,
-                      icon: Icons.schedule_rounded,
-                    ),
-                  ],
+                const SizedBox(height: 2),
+                Text(
+                  sub,
+                  style: AppTypography.cardSub.copyWith(color: c.textMuted),
                 ),
               ],
             ),
           ),
-          if (!entry.isRead) ...[
-            const SizedBox(width: 8),
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Container(
-                key: const ValueKey('family-unread-dot'),
-                width: 8,
-                height: 8,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: c.highFg,
-                ),
-              ),
-            ),
-          ],
+          const SizedBox(width: 8),
+          unread
+              ? const KeyedSubtree(
+                  key: ValueKey('family-unread-dot'),
+                  child: _IndigoPill('New'),
+                )
+              : const _IndigoPill('Seen', muted: true),
         ],
       ),
     );

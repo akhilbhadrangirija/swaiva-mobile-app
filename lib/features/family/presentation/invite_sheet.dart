@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../../../app/theme/app_typography.dart';
 import '../../../app/theme/swaiva_colors.dart';
 import '../../../shared/widgets/sw_cards.dart';
 import '../../../shared/widgets/sw_components.dart';
@@ -107,39 +108,76 @@ class _InviteSheetState extends ConsumerState<InviteSheet> {
       title: 'Scan on their phone',
       children: [
         const SizedBox(height: 4),
-        Center(
-          child: Opacity(
-            opacity: expired ? 0.25 : 1,
-            child: Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                // Exception: the QR stays dark on white in both themes so
-                // any camera can scan it.
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(c.radiusCard),
+        SwCard(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            children: [
+              Opacity(
+                opacity: expired ? 0.25 : 1,
+                child: Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    // Exception: the QR stays dark on white in both themes so
+                    // any camera can scan it.
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(c.radiusCard),
+                  ),
+                  child: QrImageView(
+                    key: const ValueKey('pair-qr'),
+                    data: widget.invite.qrData,
+                    size: 220,
+                  ),
+                ),
               ),
-              child: QrImageView(
-                key: const ValueKey('pair-qr'),
-                data: widget.invite.qrData,
-                size: 220,
+              const SizedBox(height: 14),
+              Text(
+                'Ask them to scan this in Swaiva on their phone',
+                textAlign: TextAlign.center,
+                style: AppTypography.cardTitle.copyWith(color: c.text),
               ),
-            ),
+              const SizedBox(height: 8),
+              SwStatusChip(
+                expired ? 'Expired' : '$mm:$ss',
+                key: const ValueKey('pair-countdown'),
+                icon: Icons.timer_outlined,
+                tone: expired ? SwTone.neutral : SwTone.info,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'One-time code · Family › Scan code',
+                textAlign: TextAlign.center,
+                style: AppTypography.cardSub.copyWith(color: c.textMuted),
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 14),
-        Center(
-          child: SwStatusChip(
-            expired ? 'Expired' : '$mm:$ss',
-            key: const ValueKey('pair-countdown'),
-            icon: Icons.timer_outlined,
-            tone: expired ? SwTone.neutral : SwTone.info,
+        const GroupTitle('How pairing works'),
+        const SwCard(
+          padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          child: Column(
+            children: [
+              _HowRow(
+                Icons.notifications_outlined,
+                IconChipTone.indigo,
+                'Alerts only',
+                'The other phone gets the test name and above or below '
+                    'range. Never values, files or names.',
+              ),
+              _HowRow(
+                Icons.lock_outline_rounded,
+                IconChipTone.green,
+                'No account needed',
+                'Swaiva signs in anonymously. Only a hash of this code is '
+                    'stored.',
+              ),
+              _HowRow(
+                Icons.check_circle_outline_rounded,
+                IconChipTone.green,
+                'Each person agrees on their own phone',
+                'Sharing starts only after you turn on Share alerts.',
+              ),
+            ],
           ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'Family › Scan code · works once',
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 12, color: c.textMuted),
         ),
         if (_error != null) ...[
           const SizedBox(height: 8),
@@ -157,6 +195,44 @@ class _InviteSheetState extends ConsumerState<InviteSheet> {
           onPressed: _cancel,
         ),
       ],
+    );
+  }
+}
+
+class _HowRow extends StatelessWidget {
+  final IconData icon;
+  final IconChipTone tone;
+  final String title;
+  final String body;
+  const _HowRow(this.icon, this.tone, this.title, this.body);
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sw;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Row(
+        children: [
+          IconChip(icon, tone: tone),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: AppTypography.cardTitle.copyWith(color: c.text),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  body,
+                  style: AppTypography.cardSub.copyWith(color: c.textMuted),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
