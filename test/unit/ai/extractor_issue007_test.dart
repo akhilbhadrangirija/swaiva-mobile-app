@@ -6,6 +6,7 @@ import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart
 import 'package:swaiva_app/core/ai/local_document_extractor.dart';
 import 'package:swaiva_app/core/database/models/observation_entry.dart';
 import 'package:swaiva_app/core/normalizer/biomarker_dictionary.dart';
+import 'package:swaiva_app/features/extraction/domain/draft_saver.dart';
 import 'package:swaiva_app/features/extraction/domain/on_device_drafts.dart';
 
 /// Extractor cases from the image field test
@@ -425,6 +426,38 @@ void main() {
         'Platelet Count | 4.55 T | 1045/uL | 1.50 - 4.50\n',
       );
       expect(units, {'WBC Count': '', 'Platelet Count': ''});
+    });
+
+    test('a draft never shows a unit read on another row', () {
+      // OCR lost the caret in "10^9 /L"; the extractor fills in the
+      // dictionary's /μL for its own flow, and /μL is printed on the next
+      // row (/cu.mm), so a page-wide check would let it through.
+      const text =
+          'Total WBC Count 10500 109 /L 4000-11000\n'
+          'Absolute Neutrophil Count 6856.5 /cu.mm 2000-7000\n'
+          'Albumin / Globulin Ratio 1.32 ratio 0.9-2\n'
+          'BUN / Creatinine Ratio 3.07\n';
+      expect(
+        {
+          for (final d in OnDeviceDrafts.fromText(text, extractor))
+            DraftSaver.codeFor(dict, d.testName): d.unit,
+        },
+        {
+          'WBC_COUNT': '',
+          'NEUTROPHILS_ABS': '/μL',
+          'AG_RATIO': 'ratio',
+          'BUN_CREAT_RATIO': '',
+        },
+      );
+      // The flagship path still fills in the dictionary unit.
+      expect(extract(text)['WBC_COUNT']!.unit, '/μL');
+      final printed = extractor
+          .extractFromText(docId: 'd', rawText: text, printedOnly: true)
+          .observations;
+      expect(
+        printed.firstWhere((o) => o.canonicalCode == 'WBC_COUNT').unit,
+        '',
+      );
     });
 
     test('power-of-ten and thou units are kept in drafts', () {

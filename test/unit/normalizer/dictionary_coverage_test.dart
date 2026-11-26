@@ -31,7 +31,12 @@ void main() {
       final clashes = <String>[];
       for (final e in entries) {
         final code = e['code'] as String;
-        for (final a in [...(e['aliases'] as List), e['name'], code]) {
+        for (final a in [
+          ...(e['aliases'] as List),
+          ...(e['exact_aliases'] as List? ?? const []),
+          e['name'],
+          code,
+        ]) {
           final k = clean(a as String);
           final prev = owner.putIfAbsent(k, () => code);
           if (prev != code) clashes.add('"$k": $prev / $code');
@@ -196,6 +201,112 @@ void main() {
         isNull,
       );
       expect(dict.matchCanonicalCode('Sat %'), 'TRANSFERRIN_SAT');
+    });
+  });
+
+  group('dictionary 1.2.0 (issue 007, plan 002 step 4)', () {
+    test('version is 1.2.0', () {
+      expect(json['version'], '1.2.0');
+    });
+
+    const cases = {
+      'Total Leucocytes Count': 'WBC_COUNT',
+      'Total Leucocyte Count': 'WBC_COUNT',
+      'Leucocyte Count': 'WBC_COUNT',
+      'Total Leukocytes Count': 'WBC_COUNT',
+      'Neutrophil': 'NEUTROPHILS',
+      'Neutrophil Percentage': 'NEUTROPHILS',
+      'Neutrophil %': 'NEUTROPHILS',
+      'Lymphocyte Percentage': 'LYMPHOCYTES',
+      'Lymphocyte': 'LYMPHOCYTES',
+      'Monocyte %': 'MONOCYTES',
+      'Monocyte Percentage': 'MONOCYTES',
+      'Eosinophil': 'EOSINOPHILS',
+      'Eosinophil Percentage': 'EOSINOPHILS',
+      'Basophil Percentage': 'BASOPHILS',
+      'Basophil %': 'BASOPHILS',
+      'Neutrophil - Absolute Count': 'NEUTROPHILS_ABS',
+      'Lymphocyte - Absolute Count': 'LYMPHOCYTES_ABS',
+      'Eosinophils - Absolute Count': 'EOSINOPHILS_ABS',
+      'Monocytes - Absolute Count': 'MONOCYTES_ABS',
+      'Basophils - Absolute Count': 'BASOPHILS_ABS',
+      'Neutrophil Count': 'NEUTROPHILS_ABS',
+      'Total Eosinophil Count': 'EOSINOPHILS_ABS',
+      'Neutrophil/Lymphocyte Ratio (NLR)': 'NLR',
+      'Platelet Lymphocyte Ratio': 'PLR',
+      'Plateletcrit (PCT)': 'PCT',
+      'Platelet Haematocrit (PCT)': 'PCT',
+      'Platelet Hematocrit': 'PCT',
+      'PCT': 'PCT',
+      'P-LCR': 'P_LCR',
+      'P-LCC': 'P_LCC',
+      'Platelet Large Cell Ratio': 'P_LCR',
+      'Blood Sugar Random': 'GLU_RANDOM',
+      'Blood Sugar (Random)': 'GLU_RANDOM',
+      'Glucose Random': 'GLU_RANDOM',
+    };
+    for (final MapEntry(key: printed, value: code) in cases.entries) {
+      test('"$printed" -> $code', () {
+        expect(dict.matchCanonicalCode(printed), code);
+      });
+    }
+
+    test('bare PCT matches only a cell that holds nothing else', () {
+      // In biochemistry PCT is procalcitonin, which is not in the dictionary.
+      expect(dict.matchCanonicalCode('Procalcitonin (PCT) 0.3 ng/mL'), isNull);
+      expect(dict.matchCanonicalCode('PCT 2 H % 0.17-0.35'), isNull);
+    });
+
+    test('new tests have no default range (method-dependent)', () {
+      for (final code in [
+        'PCT',
+        'P_LCR',
+        'P_LCC',
+        'PDW_CV',
+        'PDW_SD',
+        'IGE_TOTAL',
+        'NLR',
+        'PLR',
+      ]) {
+        final d = dict.getDefinition(code)!;
+        expect((d.refLow, d.refHigh), (null, null), reason: code);
+      }
+    });
+
+    test('a CBC printed like the field-test haemogram', () {
+      const text =
+          'Total Leucocytes Count 10500 10^9 /L 4000-11000\n'
+          'Neutrophil Percentage 65.3 % 40-75\n'
+          'Lymphocyte Percentage 55.2 % 16-44\n'
+          'Eosinophils Percentage 3 % 0-7\n'
+          'Monocytes Percentage -23.5 % 2-10\n'
+          'Basophils Percentage 1 % 0-1\n'
+          'Neutrophil - Absolute Count 6856.5 /cu.mm 2000-7000\n'
+          'Lymphocyte - Absolute Count 5796 /cu.mm 1800-4200\n'
+          'Eosinophils - Absolute Count 315 /cu.mm 20-500\n'
+          'Monocytes - Absolute Count -2467.5 /cu.mm 200-1000\n'
+          'Basophils - Absolute Count 105 10*3cells/uL 0-0.2\n'
+          'Plateletcrit (PCT) 0.32 % 0.12 - 0.37\n';
+      final rows = LocalDocumentExtractor(dictionary: dict)
+          .extractFromText(docId: 'd', rawText: text)
+          .observations;
+      expect(
+        {for (final o in rows) o.canonicalCode: o.valueText},
+        {
+          'WBC_COUNT': '10500',
+          'NEUTROPHILS': '65.3',
+          'LYMPHOCYTES': '55.2',
+          'EOSINOPHILS': '3',
+          'MONOCYTES': '-23.5',
+          'BASOPHILS': '1',
+          'NEUTROPHILS_ABS': '6856.5',
+          'LYMPHOCYTES_ABS': '5796',
+          'EOSINOPHILS_ABS': '315',
+          'MONOCYTES_ABS': '-2467.5',
+          'BASOPHILS_ABS': '105',
+          'PCT': '0.32',
+        },
+      );
     });
   });
 

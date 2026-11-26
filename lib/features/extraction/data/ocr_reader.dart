@@ -84,6 +84,8 @@ class MlKitOcrReader implements OcrReader {
             recognizedText: rec,
             imageWidth: img.$1,
             imageHeight: img.$2,
+            // Drafts show only what is printed on each row (D-042).
+            printedOnly: true,
           );
           date ??= s.detectedReportDate;
           observations.addAll(s.observations);

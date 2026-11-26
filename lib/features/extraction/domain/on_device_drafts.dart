@@ -76,7 +76,11 @@ class OnDeviceDrafts {
     LocalDocumentExtractor extractor,
   ) {
     if (ocrText.trim().isEmpty) return const [];
-    final summary = extractor.extractFromText(docId: 'draft', rawText: ocrText);
+    final summary = extractor.extractFromText(
+      docId: 'draft',
+      rawText: ocrText,
+      printedOnly: true,
+    );
     return fromObservations(
       summary.observations,
       ocrText: ocrText,

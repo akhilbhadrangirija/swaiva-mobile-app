@@ -1,0 +1,19 @@
+{
+  "source": "synthetic",
+  "layout": "CBC and sugar names the dictionary did not know: leucocyte spellings, singular differential names, plateletcrit, P-LCR, P-LCC, 'Blood Sugar Random'.",
+  "report_date": "2026-11-05",
+  "rows": [
+    {"code": "WBC_COUNT", "value": "8200", "unit": "/cu.mm", "range": "4000 - 11000"},
+    {"code": "NEUTROPHILS", "value": "61.0", "unit": "%", "range": "40 - 75"},
+    {"code": "LYMPHOCYTES", "value": "30.5", "unit": "%", "range": "20 - 40"},
+    {"code": "MONOCYTES", "value": "5.5", "unit": "%", "range": "2 - 10"},
+    {"code": "EOSINOPHILS", "value": "2.4", "unit": "%", "range": "1 - 6"},
+    {"code": "BASOPHILS", "value": "0.6", "unit": "%", "range": "0 - 2"},
+    {"code": "NEUTROPHILS_ABS", "value": "5002", "unit": "/cu.mm", "range": "2000 - 7000"},
+    {"code": "PLATELET_COUNT", "value": "2.6", "unit": "lakh/cumm", "range": "1.5 - 4.1"},
+    {"code": "PCT", "value": "0.28", "unit": "%", "range": "0.17 - 0.35"},
+    {"code": "P_LCR", "value": "31.2", "unit": "%", "range": "13.0 - 43.0"},
+    {"code": "P_LCC", "value": "74", "unit": "10^3/µL", "range": "30 - 90"},
+    {"code": "GLU_RANDOM", "value": "104", "unit": "mg/dL", "range": "70 - 140"}
+  ]
+}

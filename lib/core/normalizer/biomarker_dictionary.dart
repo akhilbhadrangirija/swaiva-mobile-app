@@ -13,6 +13,11 @@ class BiomarkerDefinition {
   final double? refLow;
   final double? refHigh;
   final List<String> aliases;
+
+  /// Names that match only a cell holding nothing else, never as a word in
+  /// a longer line: `pct` is plateletcrit in a blood count but procalcitonin
+  /// in biochemistry. When the code itself is listed, it is exact-only too.
+  final List<String> exactAliases;
   final String description;
 
   BiomarkerDefinition({
@@ -23,6 +28,7 @@ class BiomarkerDefinition {
     this.refLow,
     this.refHigh,
     required this.aliases,
+    this.exactAliases = const [],
     required this.description,
   });
 
@@ -37,6 +43,10 @@ class BiomarkerDefinition {
       aliases: (map['aliases'] as List)
           .map((e) => (e as String).toLowerCase().trim())
           .toList(),
+      exactAliases: [
+        for (final e in map['exact_aliases'] as List? ?? const [])
+          (e as String).toLowerCase().trim(),
+      ],
       description: map['description'] as String? ?? '',
     );
   }
@@ -81,12 +91,18 @@ class BiomarkerDictionary {
     // An alias that loses a symbol when cleaned and ends up under four
     // characters ("sat %" -> "sat") matches only a cell that holds nothing
     // else: as a word it turned up in patient lines, and an age became
-    // Transferrin Saturation 33 % (issue 007). A key that some other alias,
-    // name or code spells plainly still matches inside lines.
+    // Transferrin Saturation 33 % (issue 007). So do a test's
+    // `exact_aliases`. A key that some other alias, name or code spells
+    // plainly still matches inside lines.
     final exactOnly = <String>{};
     final plain = <String>{};
     for (final def in _definitions) {
       _codeMap[def.code] = def;
+      final exact = {for (final a in def.exactAliases) _cleanString(a)};
+      for (final key in exact) {
+        _aliasMap[key] = def;
+        exactOnly.add(key);
+      }
       for (final alias in def.aliases) {
         final key = _cleanString(alias);
         _aliasMap[key] = def;
@@ -94,7 +110,7 @@ class BiomarkerDictionary {
       }
       for (final key in [_cleanString(def.name), _cleanString(def.code)]) {
         _aliasMap[key] = def;
-        plain.add(key);
+        (exact.contains(key) ? exactOnly : plain).add(key);
       }
     }
     _sortedAliases = [

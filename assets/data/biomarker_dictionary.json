@@ -1,5 +1,5 @@
 {
-  "version": "1.1.0",
+  "version": "1.2.0",
   "biomarkers": [
     {
       "code": "HBA1C",
@@ -49,7 +49,8 @@
       "ref_high": 140.0,
       "aliases": [
         "random blood sugar", "rbs", "random glucose", "blood glucose random",
-        "plasma glucose random"
+        "plasma glucose random",
+        "blood sugar random", "blood sugar (random)", "glucose random"
       ],
       "description": "Blood sugar measured at any time regardless of meals."
     },
@@ -344,7 +345,8 @@
       "ref_high": 11000.0,
       "aliases": [
         "total leukocyte count", "tlc", "wbc", "total wbc count",
-        "white blood cell count", "wbc count", "leukocyte count"
+        "white blood cell count", "wbc count", "leukocyte count",
+        "total leucocytes count", "total leucocyte count", "leucocyte count", "total leukocytes count"
       ],
       "description": "Total count of white blood cells circulating in blood."
     },
@@ -356,7 +358,8 @@
       "ref_low": 40.0,
       "ref_high": 75.0,
       "aliases": [
-        "neutrophils", "polymorphs", "neutrophils %", "segmented neutrophils"
+        "neutrophils", "polymorphs", "neutrophils %", "segmented neutrophils",
+        "neutrophil", "neutrophil percentage", "neutrophil %"
       ],
       "description": "Primary white blood cell responding to acute bacterial infections."
     },
@@ -368,7 +371,8 @@
       "ref_low": 20.0,
       "ref_high": 40.0,
       "aliases": [
-        "lymphocytes", "lymphocytes %", "lymphs"
+        "lymphocytes", "lymphocytes %", "lymphs",
+        "lymphocyte", "lymphocyte percentage", "lymphocyte %"
       ],
       "description": "Immune cells involved in adaptive viral and antibody responses."
     },
@@ -380,7 +384,8 @@
       "ref_low": 2.0,
       "ref_high": 10.0,
       "aliases": [
-        "monocytes", "monocytes %", "monos"
+        "monocytes", "monocytes %", "monos",
+        "monocyte", "monocyte percentage", "monocyte %"
       ],
       "description": "Phagocytic white blood cells responding to chronic infection."
     },
@@ -392,7 +397,8 @@
       "ref_low": 1.0,
       "ref_high": 6.0,
       "aliases": [
-        "eosinophils", "eosinophils %", "eos"
+        "eosinophils", "eosinophils %", "eos",
+        "eosinophil", "eosinophil percentage", "eosinophil %"
       ],
       "description": "White blood cells responding to allergic reactions and parasites."
     },
@@ -404,7 +410,8 @@
       "ref_low": 0.0,
       "ref_high": 1.0,
       "aliases": [
-        "basophils", "basophils %", "basos"
+        "basophils", "basophils %", "basos",
+        "basophil", "basophil percentage", "basophil %"
       ],
       "description": "Granulocytes involved in inflammatory and allergic responses."
     },
@@ -827,7 +834,8 @@
       "ref_low": null,
       "ref_high": null,
       "aliases": [
-        "absolute neutrophil count", "anc", "neutrophils absolute", "absolute neutrophils", "neutrophil absolute count", "neutrophils absolute count"
+        "absolute neutrophil count", "anc", "neutrophils absolute", "absolute neutrophils", "neutrophil absolute count", "neutrophils absolute count",
+        "neutrophil count", "neutrophils count"
       ],
       "description": "Number of neutrophils (infection-fighting white cells) in a volume of blood, rather than their percentage."
     },
@@ -839,7 +847,8 @@
       "ref_low": null,
       "ref_high": null,
       "aliases": [
-        "absolute lymphocyte count", "lymphocytes absolute", "absolute lymphocytes", "lymphocyte absolute count", "lymphocytes absolute count"
+        "absolute lymphocyte count", "lymphocytes absolute", "absolute lymphocytes", "lymphocyte absolute count", "lymphocytes absolute count",
+        "lymphocyte count", "lymphocytes count"
       ],
       "description": "Number of lymphocytes (white cells of the immune system) in a volume of blood, rather than their percentage."
     },
@@ -851,7 +860,8 @@
       "ref_low": null,
       "ref_high": null,
       "aliases": [
-        "absolute eosinophil count", "aec", "eosinophils absolute", "absolute eosinophils", "eosinophil absolute count", "eosinophils absolute count"
+        "absolute eosinophil count", "aec", "eosinophils absolute", "absolute eosinophils", "eosinophil absolute count", "eosinophils absolute count",
+        "eosinophil count", "eosinophils count", "total eosinophil count"
       ],
       "description": "Number of eosinophils (white cells involved in allergy and parasite responses) in a volume of blood."
     },
@@ -863,7 +873,8 @@
       "ref_low": null,
       "ref_high": null,
       "aliases": [
-        "absolute monocyte count", "monocytes absolute", "absolute monocytes", "monocyte absolute count", "monocytes absolute count"
+        "absolute monocyte count", "monocytes absolute", "absolute monocytes", "monocyte absolute count", "monocytes absolute count",
+        "monocyte count", "monocytes count"
       ],
       "description": "Number of monocytes (white cells that clear debris and fight infection) in a volume of blood."
     },
@@ -875,7 +886,8 @@
       "ref_low": null,
       "ref_high": null,
       "aliases": [
-        "absolute basophil count", "basophils absolute", "absolute basophils", "basophil absolute count", "basophils absolute count"
+        "absolute basophil count", "basophils absolute", "absolute basophils", "basophil absolute count", "basophils absolute count",
+        "basophil count", "basophils count"
       ],
       "description": "Number of basophils (a rare white cell type) in a volume of blood."
     },
@@ -938,6 +950,69 @@
         "pdw-sd", "pdw sd", "pdw (sd)", "platelet distribution width sd"
       ],
       "description": "Spread of platelet sizes, reported as a width in femtolitres."
+    },
+    {
+      "code": "PCT",
+      "name": "Plateletcrit",
+      "category": "Complete Blood Count",
+      "canonical_unit": "%",
+      "ref_low": null,
+      "ref_high": null,
+      "aliases": [
+        "plateletcrit", "platelet haematocrit", "platelet hematocrit", "platelet crit"
+      ],
+      "exact_aliases": [
+        "pct"
+      ],
+      "description": "Share of the blood's volume taken up by platelets."
+    },
+    {
+      "code": "P_LCR",
+      "name": "Platelet Large Cell Ratio (P-LCR)",
+      "category": "Complete Blood Count",
+      "canonical_unit": "%",
+      "ref_low": null,
+      "ref_high": null,
+      "aliases": [
+        "p-lcr", "p lcr", "plcr", "platelet large cell ratio"
+      ],
+      "description": "Share of platelets that are larger than usual."
+    },
+    {
+      "code": "P_LCC",
+      "name": "Platelet Large Cell Count (P-LCC)",
+      "category": "Complete Blood Count",
+      "canonical_unit": "10³/μL",
+      "ref_low": null,
+      "ref_high": null,
+      "aliases": [
+        "p-lcc", "p lcc", "plcc", "platelet large cell count"
+      ],
+      "description": "Number of platelets that are larger than usual."
+    },
+    {
+      "code": "NLR",
+      "name": "Neutrophil-Lymphocyte Ratio",
+      "category": "Complete Blood Count",
+      "canonical_unit": "ratio",
+      "ref_low": null,
+      "ref_high": null,
+      "aliases": [
+        "nlr", "neutrophil lymphocyte ratio", "neutrophil-lymphocyte ratio", "neutrophil to lymphocyte ratio", "neutrophil/lymphocyte ratio"
+      ],
+      "description": "Neutrophil count divided by lymphocyte count."
+    },
+    {
+      "code": "PLR",
+      "name": "Platelet-Lymphocyte Ratio",
+      "category": "Complete Blood Count",
+      "canonical_unit": "ratio",
+      "ref_low": null,
+      "ref_high": null,
+      "aliases": [
+        "plr", "platelet lymphocyte ratio", "platelet-lymphocyte ratio", "platelet to lymphocyte ratio", "platelet/lymphocyte ratio"
+      ],
+      "description": "Platelet count divided by lymphocyte count."
     },
     {
       "code": "EAG",

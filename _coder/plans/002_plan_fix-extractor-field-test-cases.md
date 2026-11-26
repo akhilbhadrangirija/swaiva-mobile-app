@@ -122,3 +122,9 @@ Answers [issue 007](../issues/007_issue_extractor-cases-from-the-image-field-tes
   - Fixture 09 committed: 10/10 rows, units, ranges; values 9/10. The miss is the stray-digit row ("Lymphocytes 2 31 %"), kept on purpose by 2b and flagged in step 5. Synthetic value floor 1.0 → 0.98 for that row, with the reason in the floors comment.
   - Synthetic 72/72 rows, values 71/72, units 70/71, ranges 71/71. Real: values 93/134, units 80/105 (was 67), ranges 91/105 (was 90).
   - `flutter analyze` clean; `flutter test` 631 passed.
+- **Step 4 done (26 Nov 2026).** Dictionary 1.2.0, 110 tests.
+  - As planned, plus: `exact_aliases` in the JSON (the code `PCT` would otherwise match the word "pct" anywhere, procalcitonin included); `NLR` and `PLR`, and "<cell> count" spellings on the absolute-count codes, because the singular names took those rows.
+  - Found by the real set, fixed here: a draft row could show the dictionary's unit when none was read on it, if that unit was printed on any other row (watermark CBC: WBC "109 /L" showed `/μL`). `printedOnly` on both extractor entry points; drafts and `MlKitOcrReader` use it. `ratio` became a unit token (after the value only).
+  - Tests: `dictionary_coverage_test.dart` +40 (32 failed before), `extractor_issue007_test.dart` +1. Fixture 11 committed: 12/12 on every measure. Real fixtures' `not_in_dictionary` flags removed for the new codes (local, git-ignored).
+  - Synthetic 84/84 rows, values 83/84, units 83/83, ranges 83/83. Real: rows 111/134, values 99/134 (was 93), units 87/111, ranges 97/111.
+  - `flutter analyze` clean; `flutter test` 670 passed.

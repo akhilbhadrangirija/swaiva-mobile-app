@@ -75,6 +75,21 @@ class LocalDocumentExtractor {
       ? ambiguousValueConfidence
       : base;
 
+  /// A row's unit and range bounds: as read on the row, with the
+  /// dictionary's filled in where none was read, unless [printedOnly]
+  /// (drafts show only what is printed on that row: D-042, issue 007).
+  static ({String? unit, double? low, double? high}) _filled(
+    _ParsedLineValues parsed,
+    BiomarkerDefinition? def,
+    bool printedOnly,
+  ) => printedOnly
+      ? (unit: parsed.unit, low: parsed.refLow, high: parsed.refHigh)
+      : (
+          unit: parsed.unit.isNotEmpty ? parsed.unit : def?.canonicalUnit,
+          low: parsed.refLow ?? def?.refLow,
+          high: parsed.refHigh ?? def?.refHigh,
+        );
+
   /// Units as whole tokens, so `g/dL` is never read inside `µg/dL` or `fl`
   /// inside `flag` (issue 006). At one position the first listed spelling
   /// wins, so longer spellings come first.
@@ -94,7 +109,7 @@ class LocalDocumentExtractor {
     r'cells?\/(?:cumm|cmm|cu\.?\s?mm|[µμu]L|mcL)|'
     // Not glued to digits: "1045/uL" is a garbled 10^5/µL, not /µL.
     r'(?<!\d)\/(?:cumm|cmm|cu\.?\s?mm|[µμu]L)|cumm|\/hpf|'
-    r'mm\/hr|fL|pg|%|percent'
+    r'mm\/hr|fL|pg|%|percent|ratio'
     r')(?![A-Za-z])',
     caseSensitive: false,
   );
@@ -473,6 +488,7 @@ class LocalDocumentExtractor {
     required double imageWidth,
     required double imageHeight,
     int? fallbackDate,
+    bool printedOnly = false,
   }) {
     final fullText = recognizedText.text;
     final detectedProvider = _extractProviderName(recognizedText);
@@ -511,6 +527,7 @@ class LocalDocumentExtractor {
           imageWidth: imageWidth,
           imageHeight: imageHeight,
           reportDate: detectedDate,
+          printedOnly: printedOnly,
         );
 
         if (obs != null) {
@@ -567,6 +584,7 @@ class LocalDocumentExtractor {
             imageWidth: imageWidth,
             imageHeight: imageHeight,
             reportDate: detectedDate,
+            printedOnly: printedOnly,
           );
 
           if (obs != null) {
@@ -660,10 +678,13 @@ class LocalDocumentExtractor {
 
   /// Extracts observations and medications from plain text without touching
   /// the database (used to pre-fill the review screen on everyday phones).
+  /// With [printedOnly], a row's unit and range are only what is printed on
+  /// it, never the dictionary's.
   LocalExtractionSummary extractFromText({
     required String docId,
     required String rawText,
     int? fallbackDate,
+    bool printedOnly = false,
   }) {
     final detectedProvider = _extractProviderFromText(rawText);
     final detectedDate =
@@ -702,6 +723,7 @@ class LocalDocumentExtractor {
           },
           fullOcrText: rawText,
           reportDate: detectedDate,
+          printedOnly: printedOnly,
         );
         if (obs != null) {
           observations.add(obs);
@@ -716,6 +738,7 @@ class LocalDocumentExtractor {
       docId: docId,
       fullText: rawText,
       reportDate: detectedDate,
+      printedOnly: printedOnly,
     )) {
       if (processedCanonicalCodes.add(obs.canonicalCode)) observations.add(obs);
     }
@@ -753,6 +776,7 @@ class LocalDocumentExtractor {
     required String docId,
     required String fullText,
     required int reportDate,
+    required bool printedOnly,
   }) {
     final lines = [for (final l in rawLines) l.trim()];
     final valueOnly = RegExp(
@@ -828,6 +852,7 @@ class LocalDocumentExtractor {
           lineText: row,
           fullOcrText: fullText,
           reportDate: reportDate,
+          printedOnly: printedOnly,
         );
         if (obs != null) out.add(obs);
       }
@@ -846,6 +871,7 @@ class LocalDocumentExtractor {
     required double imageWidth,
     required double imageHeight,
     required int reportDate,
+    bool printedOnly = false,
   }) {
     String textToSearch = row.text;
     Rect boundingBox = row.boundingBox;
@@ -871,6 +897,7 @@ class LocalDocumentExtractor {
 
     final parsed = _parseObservationValues(textToSearch, def);
     if (parsed == null) return null;
+    final f = _filled(parsed, def, printedOnly);
 
     final tokenVerify = OcrTokenVerifier.verifyNumericToken(
       valueNumeric: parsed.valueNumeric,
@@ -895,14 +922,14 @@ class LocalDocumentExtractor {
           : (def?.name ?? canonicalCode),
       valueNumeric: parsed.valueNumeric,
       valueText: parsed.valueText,
-      unit: parsed.unit.isNotEmpty ? parsed.unit : (def?.canonicalUnit ?? ''),
-      refRangeLow: parsed.refLow ?? def?.refLow,
-      refRangeHigh: parsed.refHigh ?? def?.refHigh,
+      unit: f.unit ?? '',
+      refRangeLow: f.low,
+      refRangeHigh: f.high,
       refRangeRaw: parsed.refRangeRaw,
       abnormalFlag: dictionary.computeAbnormalFlag(
         value: parsed.valueNumeric,
-        refLow: parsed.refLow ?? def?.refLow,
-        refHigh: parsed.refHigh ?? def?.refHigh,
+        refLow: f.low,
+        refHigh: f.high,
       ),
       observedAt: reportDate,
       pageNum: 1,
@@ -994,6 +1021,7 @@ class LocalDocumentExtractor {
     required double imageWidth,
     required double imageHeight,
     required int reportDate,
+    bool printedOnly = false,
   }) {
     String textToSearch = line.text;
     Rect boundingBox = line.boundingBox;
@@ -1019,6 +1047,7 @@ class LocalDocumentExtractor {
 
     final parsed = _parseObservationValues(textToSearch, def);
     if (parsed == null) return null;
+    final f = _filled(parsed, def, printedOnly);
 
     final tokenVerify = OcrTokenVerifier.verifyNumericToken(
       valueNumeric: parsed.valueNumeric,
@@ -1043,14 +1072,14 @@ class LocalDocumentExtractor {
           : (def?.name ?? canonicalCode),
       valueNumeric: parsed.valueNumeric,
       valueText: parsed.valueText,
-      unit: parsed.unit.isNotEmpty ? parsed.unit : def?.canonicalUnit,
-      refRangeLow: parsed.refLow ?? def?.refLow,
-      refRangeHigh: parsed.refHigh ?? def?.refHigh,
+      unit: f.unit,
+      refRangeLow: f.low,
+      refRangeHigh: f.high,
       refRangeRaw: parsed.refRangeRaw,
       abnormalFlag: dictionary.computeAbnormalFlag(
         value: parsed.valueNumeric,
-        refLow: parsed.refLow ?? def?.refLow,
-        refHigh: parsed.refHigh ?? def?.refHigh,
+        refLow: f.low,
+        refHigh: f.high,
       ),
       observedAt: reportDate,
       pageNum: 1,
@@ -1141,9 +1170,11 @@ class LocalDocumentExtractor {
     required String lineText,
     required String fullOcrText,
     required int reportDate,
+    bool printedOnly = false,
   }) {
     final parsed = _parseObservationValues(lineText, def);
     if (parsed == null) return null;
+    final f = _filled(parsed, def, printedOnly);
 
     return ObservationEntry(
       id: _uuid.v4(),
@@ -1154,14 +1185,14 @@ class LocalDocumentExtractor {
           : (def?.name ?? canonicalCode),
       valueNumeric: parsed.valueNumeric,
       valueText: parsed.valueText,
-      unit: parsed.unit.isNotEmpty ? parsed.unit : def?.canonicalUnit,
-      refRangeLow: parsed.refLow ?? def?.refLow,
-      refRangeHigh: parsed.refHigh ?? def?.refHigh,
+      unit: f.unit,
+      refRangeLow: f.low,
+      refRangeHigh: f.high,
       refRangeRaw: parsed.refRangeRaw,
       abnormalFlag: dictionary.computeAbnormalFlag(
         value: parsed.valueNumeric,
-        refLow: parsed.refLow ?? def?.refLow,
-        refHigh: parsed.refHigh ?? def?.refHigh,
+        refLow: f.low,
+        refHigh: f.high,
       ),
       observedAt: reportDate,
       pageNum: 1,
@@ -1272,8 +1303,14 @@ class LocalDocumentExtractor {
     final valNumeric = _parseNum(valText);
     if (valNumeric == null) return null;
 
-    // 3. Extract Unit if present
-    final unitMatch = units.isEmpty ? null : units.first;
+    // 3. Extract Unit if present. "Ratio" before the value is the end of
+    // the test's name ("BUN / Creatinine Ratio 3.07"), not its unit.
+    final valueAt = valueMatch.start;
+    final unitMatch = units
+        .where(
+          (u) => u.start > valueAt || u.group(1)!.toLowerCase() != 'ratio',
+        )
+        .firstOrNull;
 
     // Two or more bare numbers between the name and the unit or range: a
     // stray digit ("MCHC 3 328 %") or a previous result. The first is kept,
@@ -1293,9 +1330,10 @@ class LocalDocumentExtractor {
                 .allMatches(valueAndRangeText.substring(valueMatch.start, end))
                 .length >=
             2;
+    // Empty when none is read; the callers fill in the dictionary's.
     final standardizedUnit = unitMatch != null
         ? dictionary.standardizeUnit(unitMatch.group(1))
-        : (def?.canonicalUnit ?? '');
+        : '';
 
     return _ParsedLineValues(
       rawTestName: rawName.isNotEmpty ? rawName : (def?.name ?? ''),
