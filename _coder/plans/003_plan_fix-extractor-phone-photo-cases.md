@@ -95,3 +95,9 @@ Answers [issue 008](../issues/008_issue_extractor-bugs-from-the-phone-photo-fiel
   - Tests: `test/unit/normalizer/printed_number_test.dart` (9; failed to compile before), `test/unit/ai/extractor_issue008_test.dart` step 1 group (11; 10 failed before, the grouping one passed). Fixture 12 committed: 7/7 on every measure.
   - Synthetic 101/101 rows, values 100/101 (fixture 09's flagged row), units 100/100, ranges 100/100. Real 01–15: values 125 (was 124), ranges 118/138 (was 117). Photos 12–15, runner / deskewed: values 26 / 29 (absolute monocytes 0.17; deskewed haemoglobin `14,2`), ranges 21/27 / 21/30. No fixture worse.
   - `flutter analyze` clean; `flutter test` 707 passed.
+- **Step 1 committed** as `6d62583`.
+- **Step 2 done (26 Nov 2026).**
+  - Age bands (`_isAgeBand`) and `<a-b` (extractor and `DraftResult.parseRange`) as planned, with one condition the plan did not have: an age band must have a range or bound after it. Without it, the real CBC photo lost "HEMATOCRIT 46.5 40 - 50 Yr" (OCR's "%" read as "Yr"); caught on the real set and fixed before the commit.
+  - Tests: step 2 group in `extractor_issue008_test.dart` (7; 6 failed before, the "unchanged rows" guard passed). Fixture 13 committed: 6/6 on every measure, no flags.
+  - Synthetic 107/107 rows, values 106/107, units and ranges 106/106. Real 01–15: ranges 119/138 (was 118), right values flagged 6 (was 7). Photos 12–15, runner / deskewed: ranges 22/27 / 24/30 (was 21 / 21): basophils on both, urea and creatinine on the deskewed text (their names are cut on the runner's). Runner albumin now shows "> 5.2" (OCR read "3.5 - 5.2" as "3.5 > 5.2") instead of the age band "20-60": wrong either way. No fixture worse.
+  - `flutter analyze` clean; `flutter test` 714 passed.

@@ -58,6 +58,9 @@ class DraftResult {
 
   static const _n = '(${PrintedNumber.pattern})';
   static final _between = RegExp('^$_n\\s*[-–—to]+\\s*$_n');
+  static final _upToRange = RegExp(
+    '^(?:<=|<|≤)\\s*$_n\\s*(?:[-–—]+|to)\\s*$_n',
+  );
   static final _below = RegExp(
     '^(?:<|<=|≤|up to|upto|less than)\\s*$_n',
     caseSensitive: false,
@@ -67,11 +70,14 @@ class DraftResult {
     caseSensitive: false,
   );
 
-  /// Bounds of a printed range: "70-100", "70 – 100", "< 200", "> 40".
-  /// Numbers read as printed ([PrintedNumber]): `13.0 - 17,0` is 13–17,
+  /// Bounds of a printed range: "70-100", "70 – 100", "< 200", "> 40", and
+  /// "<1-2", an upper limit of 2 as some labs print it (issue 008). Numbers
+  /// read as printed ([PrintedNumber]): `13.0 - 17,0` is 13–17,
   /// `1,50,000 - 4,10,000` is 150000–410000.
   static (double?, double?) parseRange(String text) {
     final t = text.trim();
+    final upTo = _upToRange.firstMatch(t);
+    if (upTo != null) return (null, PrintedNumber.parse(upTo.group(2)!));
     final between = _between.firstMatch(t);
     if (between != null) {
       return (

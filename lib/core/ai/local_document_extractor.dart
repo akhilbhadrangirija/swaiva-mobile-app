@@ -149,6 +149,30 @@ class LocalDocumentExtractor {
         !RegExp(r'^[^\d<>:]*:').hasMatch(after.substring(word.end));
   }
 
+  static final _ageAfter = RegExp(
+    r'^\s*(?:years?|yrs?|y)\b',
+    caseSensitive: false,
+  );
+  static final _rangeOrBound = RegExp(
+    '(?:$_num)\\s*(?:-|to)\\s*(?:$_num)|[<>≤≥]=?\\s*(?:$_num)',
+  );
+
+  /// True when range or bound [m] in [text] is an age band: an age word
+  /// follows it, glued or spaced ("18-60 yrs : 12.85-42.83", "20-60yrs",
+  /// "Adult(<60 yrs)", "> 60 years"), and a range or bound comes after it,
+  /// which it labels. It is neither the range nor the value. With nothing
+  /// after it, it is the range and the word is a misread unit ("40 - 50
+  /// Yr" is OCR's "40 - 50 %"; issue 008).
+  static bool _isAgeBand(String text, Match m) {
+    final age = _ageAfter.firstMatch(text.substring(m.end));
+    return age != null &&
+        _rangeOrBound.hasMatch(text.substring(m.end + age.end));
+  }
+
+  /// A '<' (or '<=', '≤') right before a closed range: "<1-2" is an upper
+  /// limit of 2, as the lab printed it (issue 008).
+  static final _upToBefore = RegExp(r'(?:<=|<|≤)\s*$');
+
   /// Where the matched test name ends in [text], so digits in the name
   /// (HbA1c, Free T4, Vitamin B12, 25-OH) are not read as the result.
   static int _nameEnd(String text, BiomarkerDefinition? def) {
@@ -1264,7 +1288,7 @@ class LocalDocumentExtractor {
 
     // 1. Detect Reference Range in valueAndRangeText if present.
     // Interpretation bands are not the range: a row that prints only bands
-    // has no printed range (issue 007).
+    // has no printed range (issue 007). Nor are age bands (issue 008).
     final rangeRegex = RegExp('($_num)\\s*(?:-|to)\\s*($_num)');
     final ltRegex = RegExp('(?:<|<=)\\s*($_num)');
     final gtRegex = RegExp('(?:>|>=)\\s*($_num)');
@@ -1273,7 +1297,8 @@ class LocalDocumentExtractor {
     Match? firstRange(RegExp re) {
       Match? found;
       for (final m in re.allMatches(valueAndRangeText)) {
-        if (_isBand(valueAndRangeText, m)) {
+        if (_isBand(valueAndRangeText, m) ||
+            _isAgeBand(valueAndRangeText, m)) {
           bands.add(m);
         } else {
           found ??= m;
@@ -1293,11 +1318,16 @@ class LocalDocumentExtractor {
     String? refRaw;
 
     if (rangeMatch != null) {
-      rangeStart = rangeMatch.start;
+      final upTo = _upToBefore.firstMatch(
+        valueAndRangeText.substring(0, rangeMatch.start),
+      );
+      rangeStart = upTo?.start ?? rangeMatch.start;
       rangeEnd = rangeMatch.end;
-      refLow = _parseNum(rangeMatch.group(1)!);
+      refLow = upTo != null ? 0.0 : _parseNum(rangeMatch.group(1)!);
       refHigh = _parseNum(rangeMatch.group(2)!);
-      refRaw = PrintedNumber.withDecimalPoints(rangeMatch.group(0)!);
+      refRaw = PrintedNumber.withDecimalPoints(
+        valueAndRangeText.substring(rangeStart, rangeEnd),
+      );
     } else if (ltMatch != null) {
       rangeStart = ltMatch.start;
       rangeEnd = ltMatch.end;

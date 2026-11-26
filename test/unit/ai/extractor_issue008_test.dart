@@ -1,6 +1,8 @@
 import 'dart:io';
+import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:swaiva_app/core/ai/local_document_extractor.dart';
 import 'package:swaiva_app/core/database/models/observation_entry.dart';
 import 'package:swaiva_app/core/normalizer/biomarker_dictionary.dart';
@@ -29,6 +31,47 @@ void main() {
             .observations)
       o.canonicalCode: o,
   };
+
+  /// One ML Kit line per entry, each on its own row (y grows by 40).
+  Map<String, ObservationEntry> extractLayout(List<String> lines) {
+    final textLines = [
+      for (var i = 0; i < lines.length; i++)
+        TextLine(
+          text: lines[i],
+          elements: const [],
+          boundingBox: Rect.fromLTWH(40, 100.0 + 40 * i, 600, 20),
+          recognizedLanguages: const ['en'],
+          cornerPoints: const [],
+          confidence: 0.95,
+          angle: 0.0,
+        ),
+    ];
+    final recognized = RecognizedText(
+      text: lines.join('\n'),
+      blocks: [
+        TextBlock(
+          text: lines.join('\n'),
+          lines: textLines,
+          boundingBox: Rect.fromLTWH(40, 100, 600, 40.0 * lines.length),
+          recognizedLanguages: const ['en'],
+          cornerPoints: const [],
+        ),
+      ],
+    );
+    return {
+      for (final o
+          in extractor
+              .extractFromRecognizedText(
+                docId: 'd',
+                recognizedText: recognized,
+                imageWidth: 1000,
+                imageHeight: 1400,
+                printedOnly: true,
+              )
+              .observations)
+        o.canonicalCode: o,
+    };
+  }
 
   Map<String, DraftResult> drafts(String text) => {
     for (final d in OnDeviceDrafts.fromText(text, extractor))
@@ -127,6 +170,89 @@ void main() {
     test('an edited value reads a decimal comma', () {
       expect(ObservationEdit.parseValue('0,17'), 0.17);
       expect(ObservationEdit.parseValue('1,20,000'), 120000);
+    });
+  });
+  group('step 2: ranges as printed', () {
+    test('an age band before the range is not the range', () {
+      final urea = extract('UREA 11.9 18-60 yrs : 12.85-42.83 mg/dl')['UREA']!;
+      expect(urea.valueNumeric, 11.9);
+      expect(urea.refRangeRaw, '12.85-42.83');
+      expect(urea.refRangeLow, 12.85);
+      expect(urea.refRangeHigh, 42.83);
+      expect(urea.abnormalFlag, AbnormalFlag.low);
+
+      final creat = extract(
+        'CREATININE 0.82 18 - 60 yrs : 0.9 - 1.3 mg/dL',
+      )['CREATININE']!;
+      expect(creat.valueNumeric, 0.82);
+      expect(creat.refRangeRaw, '0.9 - 1.3');
+
+      final alb = extract('ALBUMIN 4.8 20-60yrs : 3.5 - 5.2 g/dL')['ALBUMIN']!;
+      expect(alb.refRangeRaw, '3.5 - 5.2');
+      expect(alb.abnormalFlag, AbnormalFlag.normal);
+
+      final older = extract(
+        'Creatinine 1.1 > 60 years : 0.7 - 1.3 mg/dL',
+      )['CREATININE']!;
+      expect(older.refRangeRaw, '0.7 - 1.3');
+    });
+
+    test('an age bound before an upper limit is not the limit', () {
+      final ggt = extract('Gamma GT 18 Children (<12 yrs) : < 30 U/L')['GGT']!;
+      expect(ggt.valueNumeric, 18);
+      expect(ggt.refRangeRaw, '< 30');
+      expect(ggt.refRangeHigh, 30);
+    });
+
+    test('rows without an age band are unchanged', () {
+      final bun = extract(
+        'BLOOD UREA NITROGEN 6 Adult(<60 yrs) : 6 to 20 mg/dL',
+      )['BUN']!;
+      expect(bun.valueNumeric, 6);
+      expect(bun.refRangeRaw, '6 to 20');
+      // An age band later on the row does not move the range.
+      final a1c = extract(
+        'HbA1c 5.4 4.0 - 5.6 % for adults 18-60 yrs',
+      )['HBA1C']!;
+      expect(a1c.valueNumeric, 5.4);
+      expect(a1c.refRangeRaw, '4.0 - 5.6');
+      // An age word with no range after it is a misread unit: the photo's
+      // "%" read as "Yr".
+      final pcv = extract('HEMATOCRIT 46.5 40 - 50 Yr')['PCV']!;
+      expect(pcv.refRangeRaw, '40 - 50');
+    });
+
+    test('the layout path reads age bands the same way', () {
+      final rows = extractLayout(['UREA 11.9 18-60 yrs : 12.85-42.83 mg/dl']);
+      expect(rows['UREA']!.refRangeRaw, '12.85-42.83');
+    });
+
+    test('a draft is not flagged against an age band', () {
+      final d = drafts(
+        'CREATININE 0.82 18 - 60 yrs : 0.9 - 1.3 mg/dL\n',
+      )['CREATININE']!;
+      expect(d.refText, '0.9 - 1.3');
+      expect(d.check, isNull);
+    });
+
+    test('"<1-2" is an upper limit of 2, printed as it is', () {
+      final o = extract('BASOPHILS 00 <1-2 %')['BASOPHILS']!;
+      expect(o.valueNumeric, 0);
+      expect(o.refRangeRaw, '<1-2');
+      expect(o.refRangeLow, 0);
+      expect(o.refRangeHigh, 2);
+      expect(o.abnormalFlag, AbnormalFlag.normal);
+      final d = drafts('BASOPHILS 00 <1-2 %\n')['BASOPHILS']!;
+      expect(d.refText, '<1-2');
+      expect(d.check, isNull);
+    });
+
+    test('DraftResult.parseRange reads "<a-b" as an upper limit of b', () {
+      expect(DraftResult.parseRange('<1-2'), (null, 2.0));
+      expect(DraftResult.parseRange('< 1 - 2'), (null, 2.0));
+      expect(DraftResult.parseRange('<= 0.5 - 1.0'), (null, 1.0));
+      expect(DraftResult.parseRange('< 5'), (null, 5.0));
+      expect(DraftResult.parseRange('1-2'), (1.0, 2.0));
     });
   });
 }

@@ -1,0 +1,13 @@
+{
+  "source": "synthetic",
+  "layout": "Ranges labelled with an age band (18-60 yrs :, 20-60yrs :, Adult(<60 yrs) :, Children (<12 yrs) :) and an upper limit printed as '<1-2'.",
+  "report_date": "2026-10-15",
+  "rows": [
+    {"code": "BUN", "value": "9", "unit": "mg/dL", "range": "6 to 20"},
+    {"code": "UREA", "value": "24.6", "unit": "mg/dL", "range": "12.85-42.83"},
+    {"code": "CREATININE", "value": "0.74", "unit": "mg/dL", "range": "0.6 - 1.1"},
+    {"code": "ALBUMIN", "value": "4.1", "unit": "g/dL", "range": "3.5 - 5.2"},
+    {"code": "GGT", "value": "18", "unit": "U/L", "range": "< 30"},
+    {"code": "BASOPHILS", "value": "0", "unit": "%", "range": "<1-2"}
+  ]
+}

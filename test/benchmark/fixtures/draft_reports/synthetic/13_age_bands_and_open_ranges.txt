@@ -1,0 +1,12 @@
+Sunrise Pathology Centre
+Patient : Mrs. Leela Nair
+Report Date : 15/10/2026
+BIOCHEMISTRY
+Test Result Reference Range Unit
+Blood Urea Nitrogen 9 Adult(<60 yrs) : 6 to 20 mg/dL
+Urea 24.6 18-60 yrs : 12.85-42.83 mg/dL
+Creatinine 0.74 18 - 60 yrs : 0.6 - 1.1 mg/dL
+Albumin 4.1 20-60yrs : 3.5 - 5.2 g/dL
+Gamma GT 18 Children (<12 yrs) : < 30 U/L
+HAEMATOLOGY
+Basophils 0 <1-2 %
