@@ -6,8 +6,8 @@ import '../../../app/theme/app_typography.dart';
 import '../../../app/theme/swaiva_colors.dart';
 import '../../../core/database/models/cloud_consent_entry.dart';
 import '../../../core/security/pii_scrubber.dart';
+import '../../../shared/widgets/sw_cards.dart';
 import '../../../shared/widgets/sw_components.dart';
-import '../../../shared/widgets/swaiva_badge.dart';
 import '../../vault/presentation/vault_providers.dart';
 import '../../profiles/presentation/active_profile_provider.dart';
 
@@ -43,7 +43,10 @@ class AuditHistoryScreen extends ConsumerWidget {
     final db = ref.watch(databaseProvider);
     final profileId = ref.watch(activeProfileIdProvider);
     final logs = db.getAllConsentLogs(profileId: profileId);
-    final dateFormat = DateFormat('dd/MM/yyyy, hh:mm a');
+    final dateFormat = DateFormat('d MMM, hh:mm a');
+    final sent = logs
+        .where((l) => l.userDecision == UserDecision.approvedOnce)
+        .length;
 
     final c = context.sw;
 
@@ -52,10 +55,7 @@ class AuditHistoryScreen extends ConsumerWidget {
       body: SafeArea(
         child: Column(
           children: [
-            const ScreenBar(
-              title: 'Privacy & audit history',
-              subtitle: 'Every Privacy Firewall decision, kept on this phone',
-            ),
+            const ScreenBar(title: 'Audit history'),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 30),
@@ -63,20 +63,30 @@ class AuditHistoryScreen extends ConsumerWidget {
                   const PathBanner(
                     tone: PathTone.local,
                     icon: Icons.shield_outlined,
-                    text:
-                        'Cloud AI only runs when you tap “Approve & Send Once”. '
-                        'Both approvals and cancellations are recorded here, '
-                        'on your phone.',
+                    text: 'Cloud runs only when you approve; all logged here.',
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
                   if (logs.isEmpty)
                     const EmptyState(
-                      title: 'No disclosures yet',
-                      body:
-                          'Everything so far has been processed on this '
-                          'phone.',
+                      icon: Icons.cloud_off_outlined,
+                      title: 'Nothing sent yet',
                     )
-                  else
+                  else ...[
+                    SwCardGrid(
+                      children: [
+                        SwStatCard(
+                          value: '$sent',
+                          label: 'Sent',
+                          icon: Icons.cloud_upload_outlined,
+                        ),
+                        SwStatCard(
+                          value: '${logs.length - sent}',
+                          label: 'Cancelled',
+                          icon: Icons.block_outlined,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
                     for (final log in logs)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 10),
@@ -84,10 +94,12 @@ class AuditHistoryScreen extends ConsumerWidget {
                           intent: _cleanIntent(log.queryIntent),
                           approved:
                               log.userDecision == UserDecision.approvedOnce,
-                          decision: log.userDecision.value,
-                          meta:
-                              '${dateFormat.format(DateTime.fromMillisecondsSinceEpoch(log.timestamp))}'
-                              ' · ${_cleanDestination(log.destinationProvider)}',
+                          date: dateFormat.format(
+                            DateTime.fromMillisecondsSinceEpoch(log.timestamp),
+                          ),
+                          destination: _cleanDestination(
+                            log.destinationProvider,
+                          ),
                           hash: log.payloadSha256.length > 16
                               ? '${log.payloadSha256.substring(0, 16)}…'
                               : log.payloadSha256,
@@ -97,6 +109,7 @@ class AuditHistoryScreen extends ConsumerWidget {
                           ),
                         ),
                       ),
+                  ],
                 ],
               ),
             ),
@@ -107,20 +120,20 @@ class AuditHistoryScreen extends ConsumerWidget {
   }
 }
 
-/// One decision: purpose, badge, time and destination, audit hash, and
-/// the readable payload behind a disclosure.
+/// One decision: purpose and chips on the card; destination, audit hash and
+/// the readable payload behind the expander.
 class _AuditCard extends StatelessWidget {
   final String intent;
   final bool approved;
-  final String decision;
-  final String meta;
+  final String date;
+  final String destination;
   final String hash;
   final String readable;
   const _AuditCard({
     required this.intent,
     required this.approved,
-    required this.decision,
-    required this.meta,
+    required this.date,
+    required this.destination,
     required this.hash,
     required this.readable,
   });
@@ -135,12 +148,11 @@ class _AuditCard extends StatelessWidget {
       color: c.textMuted,
     );
     return SwTile(
-      padding: const EdgeInsets.fromLTRB(14, 14, 14, 4),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               IconChip(
                 approved ? Icons.cloud_upload_outlined : Icons.block_outlined,
@@ -150,23 +162,22 @@ class _AuditCard extends StatelessWidget {
               ),
               const SizedBox(width: 11),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      intent,
-                      style: AppTypography.cardTitle.copyWith(color: c.text),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(meta, style: mono),
-                    Text('Audit Hash: $hash', style: mono),
-                  ],
+                child: Text(
+                  intent,
+                  style: AppTypography.cardTitle.copyWith(color: c.text),
                 ),
               ),
-              const SizedBox(width: 8),
-              SwaivaBadge(
-                text: decision,
-                type: approved ? BadgeType.blue : BadgeType.neutral,
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              SwStatusChip(date, icon: Icons.schedule_outlined),
+              SwStatusChip(
+                approved ? 'Sent' : 'Cancelled',
+                tone: approved ? SwTone.info : SwTone.neutral,
               ),
             ],
           ),
@@ -188,6 +199,13 @@ class _AuditCard extends StatelessWidget {
                 ),
               ),
               children: [
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text('$destination\nAudit Hash: $hash', style: mono),
+                  ),
+                ),
                 Container(
                   width: double.infinity,
                   constraints: const BoxConstraints(maxHeight: 200),

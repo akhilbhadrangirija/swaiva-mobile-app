@@ -125,10 +125,10 @@ void main() {
         findsOneWidget,
       );
 
-      // Verify encryption explanation
+      // Verify the short unlock hint
       expect(
         find.text(
-          'Your vault is encrypted on this phone. Unlock with your fingerprint or device PIN.',
+          'Unlock with fingerprint or PIN.',
         ),
         findsOneWidget,
       );

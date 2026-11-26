@@ -57,13 +57,26 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Explain results with Google AI'), findsOneWidget);
+      expect(find.textContaining('Test, value, unit, range'), findsOneWidget);
+      expect(find.textContaining('Google (Gemini'), findsOneWidget);
+      expect(find.textContaining('Turn off in Privacy Center'), findsOneWidget);
+      expect(find.text('Each call is logged on this phone'), findsOneWidget);
+      for (final n in ['names', 'phone numbers', 'exact dates']) {
+        expect(find.text(n), findsOneWidget);
+      }
+      // The full long-form notice stays one tap away.
+      await tester.tap(find.byTooltip('Full notice'));
+      await tester.pumpAndSettle();
       expect(
         find.textContaining('test, value, unit, printed range'),
         findsOneWidget,
       );
-      expect(find.textContaining('Google (Gemini'), findsOneWidget);
       expect(find.textContaining('Turn this off any time'), findsOneWidget);
-      expect(find.textContaining('names, phone numbers'), findsOneWidget);
+      expect(
+        find.textContaining('Never sent: names, phone numbers'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('send log'), findsOneWidget);
       expect(find.byKey(const ValueKey('parent-handover')), findsNothing);
     });
 

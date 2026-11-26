@@ -48,7 +48,10 @@ import 'package:swaiva_app/features/family/presentation/family_screen.dart';
 import 'package:swaiva_app/features/family/presentation/invite_sheet.dart';
 import 'package:swaiva_app/features/home/presentation/home_screen.dart';
 import 'package:swaiva_app/features/onboarding/presentation/onboarding_screen.dart';
+import 'package:swaiva_app/core/security/pii_scrubber.dart';
 import 'package:swaiva_app/features/privacy_firewall/presentation/audit_history_screen.dart';
+import 'package:swaiva_app/features/privacy_firewall/presentation/lock_screen.dart';
+import 'package:swaiva_app/features/privacy_firewall/presentation/widgets/disclosure_modal.dart';
 import 'package:swaiva_app/features/privacy_firewall/presentation/privacy_vault_center_screen.dart';
 import 'package:swaiva_app/features/provenance_viewer/presentation/provenance_viewer_screen.dart';
 import 'package:swaiva_app/core/ai/ai_engine_types.dart';
@@ -476,6 +479,37 @@ void main() {
   _screen(
     'audit-history',
     (e, m) => _materialApp(const AuditHistoryScreen(), m),
+  );
+  _screen('lock', (e, m) => _materialApp(const LockScreen(), m));
+  _screen(
+    'disclosure',
+    (e, m) => _materialApp(
+      Scaffold(
+        body: Align(
+          alignment: Alignment.bottomCenter,
+          child: DisclosureModal(
+            intent: 'VISIT_BRIEF',
+            payload: SanitizedPayload(
+              rawMap: const {'intent': 'VISIT_BRIEF'},
+              formattedJson: '{\n  "intent": "VISIT_BRIEF"\n}',
+              payloadSha256: 'demo',
+              removedIdentifiers: const ['Name', 'Phone', 'UHID'],
+            ),
+            outboundPayload: const {
+              'intent': 'VISIT_BRIEF',
+              'minimized_context': {
+                'observations': [
+                  {'code': 'HBA1C', 'val': 6.8},
+                ],
+              },
+            },
+            redactedFields: const ['Name', 'Phone', 'UHID'],
+          ),
+        ),
+      ),
+      m,
+    ),
+    fold: false,
   );
 
   Widget onboarding(ThemeMode m) =>

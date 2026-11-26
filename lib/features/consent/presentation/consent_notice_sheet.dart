@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/theme/app_typography.dart';
 import '../../../app/theme/swaiva_colors.dart';
 import '../../../core/database/models/consent_record.dart';
+import '../../../shared/widgets/sw_cards.dart';
 import '../../../shared/widgets/sw_components.dart';
 import '../data/consent_repository.dart';
 import '../domain/purpose_copy.dart';
@@ -31,65 +32,123 @@ class ConsentNoticeSheet extends ConsumerWidget {
       context,
       useRootNavigator: true,
       dismissible: false,
-      (_) =>
-          ConsentNoticeSheet(profileId: profileId, purpose: purpose),
+      (_) => ConsentNoticeSheet(profileId: profileId, purpose: purpose),
     );
     return agreed ?? false;
+  }
+
+  void _showFull(BuildContext context, PurposeCopy copy) {
+    showSwInfo(
+      context,
+      title: 'Full notice',
+      points: [
+        SwInfoPoint(icon: Icons.flag_outlined, text: copy.whatFor),
+        SwInfoPoint(
+          icon: Icons.upload_outlined,
+          text: 'Sent: ${copy.dataSent.join(' ')}',
+        ),
+        SwInfoPoint(
+          icon: Icons.block_outlined,
+          text: 'Never sent: ${copy.notSent.join(', ')}.',
+        ),
+        SwInfoPoint(icon: Icons.cloud_outlined, text: copy.receiver),
+        if (purpose.isGemini)
+          const SwInfoPoint(
+            icon: Icons.receipt_long_outlined,
+            text:
+                'Every call is written to the send log on this phone: what '
+                'for, how many facts, how many characters.',
+          ),
+        SwInfoPoint(icon: Icons.toggle_off_outlined, text: copy.turnOff),
+      ],
+    );
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.sw;
     final copy = PurposeCopy.of(purpose);
-    final bodyStyle = TextStyle(fontSize: 13, height: 1.45, color: c.text);
+    final lineStyle = AppTypography.bodyMedium.copyWith(color: c.text);
 
     return SwSheet(
       children: [
-        const Eyebrow('Before anything leaves this phone'),
-        Padding(
-          padding: const EdgeInsets.only(top: 10, bottom: 8),
-          child: Text(
-            copy.title,
-            style: AppTypography.sheetTitle.copyWith(color: c.title),
-          ),
+        Row(
+          children: [
+            const IconChip(Icons.shield_outlined, size: 36),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Eyebrow('Before anything leaves this phone'),
+                  const SizedBox(height: 4),
+                  Text(
+                    copy.title,
+                    style: AppTypography.sheetTitle.copyWith(color: c.title),
+                  ),
+                ],
+              ),
+            ),
+            SwInfoButton(
+              tooltip: 'Full notice',
+              onTap: () => _showFull(context, copy),
+            ),
+          ],
         ),
-        _Kv(label: 'Purpose', child: Text(copy.whatFor, style: bodyStyle)),
-        _Kv(
-          label: 'Sent',
+        const SizedBox(height: 12),
+        _NoticeCard(
+          icon: Icons.upload_outlined,
+          heading: 'Sent',
+          trailing: SwStatusChip(
+            'To ${copy.receiverShort}',
+            icon: Icons.cloud_outlined,
+            tone: SwTone.info,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (final d in copy.dataSent)
+              for (final d in copy.dataSentShort)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 2),
-                  child: Text('• $d', style: bodyStyle),
+                  child: Text('• $d', style: lineStyle),
                 ),
             ],
           ),
         ),
-        _Kv(
-          label: 'Never sent',
-          child: Text(
-            copy.notSent.join(', '),
-            style: bodyStyle.copyWith(color: c.dangerFg),
+        const SizedBox(height: 8),
+        _NoticeCard(
+          icon: Icons.block_outlined,
+          heading: 'Never sent',
+          danger: true,
+          child: Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final n in copy.notSent)
+                SwStatusChip(n, icon: Icons.close, tone: SwTone.high),
+            ],
           ),
         ),
-        _Kv(label: 'Sent to', child: Text(copy.receiver, style: bodyStyle)),
-        if (purpose.isGemini)
-          _Kv(
-            label: 'Kept here',
-            child: Text(
-              'Every call is written to the send log on this phone: what '
-              'for, how many facts, how many characters.',
-              style: bodyStyle,
-            ),
+        const SizedBox(height: 8),
+        _NoticeCard(
+          icon: Icons.toggle_on_outlined,
+          heading: 'Stop any time',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(copy.turnOffShort, style: lineStyle),
+              if (purpose.isGemini)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(
+                    'Each call is logged on this phone',
+                    style: lineStyle.copyWith(color: c.textSoft),
+                  ),
+                ),
+            ],
           ),
-        _Kv(
-          label: 'Turn off',
-          last: true,
-          child: Text(copy.turnOff, style: bodyStyle),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
         SwButton(
           'I agree',
           key: const ValueKey('consent-agree'),
@@ -100,7 +159,7 @@ class ConsentNoticeSheet extends ConsumerWidget {
         ),
         const SizedBox(height: 8),
         SwButton.ghost(
-          'Not now, keep it on this phone',
+          'Not now · keep on phone',
           key: const ValueKey('consent-decline'),
           onPressed: () {
             ref.read(consentRepositoryProvider).revoke(profileId, purpose);
@@ -125,42 +184,48 @@ class ConsentNoticeSheet extends ConsumerWidget {
   }
 }
 
-/// `.kv`: a 96px mono label column and the value, hairline below.
-class _Kv extends StatelessWidget {
-  final String label;
+/// One notice card: icon chip, heading, optional trailing chip, then content.
+class _NoticeCard extends StatelessWidget {
+  final IconData icon;
+  final String heading;
   final Widget child;
-  final bool last;
-  const _Kv({required this.label, required this.child, this.last = false});
+  final Widget? trailing;
+  final bool danger;
+  const _NoticeCard({
+    required this.icon,
+    required this.heading,
+    required this.child,
+    this.trailing,
+    this.danger = false,
+  });
 
   @override
   Widget build(BuildContext context) {
     final c = context.sw;
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 11),
-      decoration: BoxDecoration(
-        border: last ? null : Border(bottom: BorderSide(color: c.lineSoft)),
-      ),
-      child: Row(
+    return SwTile(
+      color: danger ? c.highBg : null,
+      radius: c.radiusTile,
+      padding: const EdgeInsets.all(12),
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            width: 96,
-            child: Padding(
-              padding: const EdgeInsets.only(top: 2, right: 10),
-              child: Text(
-                label.toUpperCase(),
-                style: TextStyle(
-                  fontFamily: AppTypography.fontMono,
-                  fontSize: 11,
-                  height: 1.6,
-                  fontWeight: FontWeight.w500,
-                  letterSpacing: 0.76,
-                  color: c.textMuted,
+          Row(
+            children: [
+              IconChip(icon, size: 28, iconSize: 14),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  heading,
+                  style: AppTypography.cardTitle.copyWith(
+                    color: danger ? c.highFg : c.title,
+                  ),
                 ),
               ),
-            ),
+              if (trailing != null) Flexible(child: trailing!),
+            ],
           ),
-          Expanded(child: child),
+          const SizedBox(height: 8),
+          child,
         ],
       ),
     );
@@ -179,5 +244,9 @@ Future<bool> ensureCloudConsent(
   if (repo.isGranted(profileId, purpose)) return true;
   if (repo.hasDecided(profileId, purpose)) return false;
   if (!context.mounted) return false;
-  return ConsentNoticeSheet.show(context, profileId: profileId, purpose: purpose);
+  return ConsentNoticeSheet.show(
+    context,
+    profileId: profileId,
+    purpose: purpose,
+  );
 }
