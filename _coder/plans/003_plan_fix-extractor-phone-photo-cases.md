@@ -101,3 +101,10 @@ Answers [issue 008](../issues/008_issue_extractor-bugs-from-the-phone-photo-fiel
   - Tests: step 2 group in `extractor_issue008_test.dart` (7; 6 failed before, the "unchanged rows" guard passed). Fixture 13 committed: 6/6 on every measure, no flags.
   - Synthetic 107/107 rows, values 106/107, units and ranges 106/106. Real 01–15: ranges 119/138 (was 118), right values flagged 6 (was 7). Photos 12–15, runner / deskewed: ranges 22/27 / 24/30 (was 21 / 21): basophils on both, urea and creatinine on the deskewed text (their names are cut on the runner's). Runner albumin now shows "> 5.2" (OCR read "3.5 - 5.2" as "3.5 > 5.2") instead of the age band "20-60": wrong either way. No fixture worse.
   - `flutter analyze` clean; `flutter test` 714 passed.
+- **Step 2 committed** as `936473a`.
+- **Step 3 done (26 Nov 2026).**
+  - Measured as planned (a scratch test, not kept): lines that give a right row have at most 8 words (an LDL row with three bands), none with a sentence break; the six lines that gave false rows have 15–23 words, five with a sentence break. Cut-off: more than 12 words, or more than 8 with a sentence break (`isProse`). Applied in the text loop, the layout rows, the layout lines and `_nextRole` (a paragraph is never joined as a bare name's value).
+  - Glued numbers (`_gluedToWord`) as planned.
+  - Tests: step 3 group in `extractor_issue008_test.dart` (6; failed to compile without `isProse`; with a stub, 4 failed and the two guards passed). Fixture 14 committed: 4/4 on every measure, no extra rows.
+  - Synthetic 111/111 rows, values 110/111, units and ranges 110/110, names 11/11. Real 01–15: extra rows 0 (was 1). Photos 12–15, runner / deskewed: extra rows 0 / 0 (were 1 / 1); deskewed values 30/35 (was 29), units 12/30, ranges 25/30, names 27/30 (GGT 48 read under its own name). No fixture worse.
+  - `flutter analyze` clean; `flutter test` 720 passed.

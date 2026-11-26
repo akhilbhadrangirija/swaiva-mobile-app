@@ -1,0 +1,12 @@
+Greenfield Diagnostics
+Patient : Mr. Arjun Rao
+Report Date : 18/10/2026
+LIVER FUNCTION TEST WITH GGT, SERUM ' : 7d
+Test Result Unit Reference Range
+Bilirubin Total 0.8 mg/dL 0.3 - 1.2
+SGPT (ALT) 32 U/L 0 - 45
+Albumin = 4.2 g/dL 3.5 - 5.2
+GAMMA GLUTAMYL TRANSFERASE (GGT) 48 U/L < 60
+Interpretation
+In patients aged 50 years or more and NLR = 3.3, 46.1% of patients with mild disease became severe. By contrast, when NLR < 3.3 the risk stayed low.
+A CRP above 10 mg/L with an MCV under 80 fL points to the anaemia of chronic disease; repeat both tests after 6 weeks.

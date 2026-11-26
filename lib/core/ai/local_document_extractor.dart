@@ -173,6 +173,24 @@ class LocalDocumentExtractor {
   /// limit of 2, as the lab printed it (issue 008).
   static final _upToBefore = RegExp(r'(?:<=|<|≤)\s*$');
 
+  static final _flagAfter = RegExp(r'^[HL](?![A-Za-z])');
+  static final _slashUnitAfter = RegExp(r'^[A-Za-zµμ]+/');
+
+  /// True when letters follow the number ending at [end] in [text] and they
+  /// are not a unit ("8.1mg/dl", "7.8fL"), a one-letter H/L flag ("14.2H")
+  /// or an OCR'd unit with a slash ("0.82mg/dt"). Such a number is part of
+  /// a word, not a value: "7d" after a panel title naming GGT took the GGT
+  /// row (issue 008).
+  static bool _gluedToWord(String text, int end) {
+    if (end >= text.length || !RegExp(r'[A-Za-zµμ]').hasMatch(text[end])) {
+      return false;
+    }
+    final rest = text.substring(end);
+    return _unitRegex.matchAsPrefix(text, end) == null &&
+        !_flagAfter.hasMatch(rest) &&
+        !_slashUnitAfter.hasMatch(rest);
+  }
+
   /// Where the matched test name ends in [text], so digits in the name
   /// (HbA1c, Free T4, Vitamin B12, 25-OH) are not read as the result.
   static int _nameEnd(String text, BiomarkerDefinition? def) {
@@ -254,6 +272,33 @@ class LocalDocumentExtractor {
   /// an age was read as Transferrin Saturation 33 % (issue 007).
   static bool isPatientDetail(String line) => _patientDetail.hasMatch(line);
 
+
+  /// More words than any result row: rows in the draft benchmark have at
+  /// most 8 (an LDL row with three interpretation bands), the
+  /// interpretation lines that gave false rows 15 to 23 (issue 008).
+  static const proseWords = 12;
+
+  /// With a sentence break, a line this long is prose too.
+  static const proseWordsWithBreak = 8;
+
+  static final _sentenceBreak = RegExp(r'[a-z]\.\s+[A-Z]');
+  static final _word = RegExp(r'\S*[A-Za-z]\S*[A-Za-z]\S*');
+
+  /// True when [line] is a sentence, not a result row: more than
+  /// [proseWords] words (tokens with two or more letters), or more than
+  /// [proseWordsWithBreak] with a sentence break (". " between a lowercase
+  /// and a capital letter). An interpretation paragraph naming NLR with
+  /// "= 3.3" was read as an NLR result (issue 008).
+  static bool isProse(String line) {
+    final words = _word.allMatches(line).length;
+    return words > proseWords ||
+        (words > proseWordsWithBreak && _sentenceBreak.hasMatch(line));
+  }
+
+  /// A line that is never a result row: a patient detail or prose. Checked
+  /// on single lines only, never on two joined.
+  static bool _notARow(String line) => isPatientDetail(line) || isProse(line);
+
   /// What the line after a test name with no value is to that row
   /// (issue 007): its value ([_Next.join]); the same test's own row under a
   /// section header ([_Next.replace]: read it alone, so its printed name
@@ -266,7 +311,7 @@ class LocalDocumentExtractor {
     String? next,
   ) {
     if (next == null || _hasValueAfterName(text, def)) return _Next.none;
-    if (isPatientDetail(next)) return _Next.none;
+    if (_notARow(next)) return _Next.none;
     final nextCode = dictionary.matchCanonicalCode(next);
     if (nextCode != null &&
         _hasValueAfterName(next, dictionary.getDefinition(nextCode))) {
@@ -564,7 +609,7 @@ class LocalDocumentExtractor {
       final row = spatialRows[i];
       final rowText = row.text.trim();
       if (rowText.length < 3) continue;
-      if (isPatientDetail(rowText)) continue;
+      if (_notARow(rowText)) continue;
 
       // Check if row matches a known biomarker in the dictionary
       final canonicalCode = dictionary.matchCanonicalCode(rowText);
@@ -623,7 +668,7 @@ class LocalDocumentExtractor {
         final line = allLines[i];
         final lineText = line.text.trim();
         if (lineText.length < 3) continue;
-        if (isPatientDetail(lineText)) continue;
+        if (_notARow(lineText)) continue;
 
         final canonicalCode = dictionary.matchCanonicalCode(lineText);
         if (canonicalCode != null &&
@@ -756,7 +801,7 @@ class LocalDocumentExtractor {
     for (int i = 0; i < lines.length; i++) {
       final lineText = lines[i].trim();
       if (lineText.length < 3) continue;
-      if (isPatientDetail(lineText)) continue;
+      if (_notARow(lineText)) continue;
 
       final canonicalCode = dictionary.matchCanonicalCode(lineText);
       if (canonicalCode != null &&
@@ -1343,7 +1388,7 @@ class LocalDocumentExtractor {
     }
 
     // 2. The value: the first number outside the range, the bands and the
-    // units ("10^6/µL" holds digits).
+    // units ("10^6/µL" holds digits), and not glued to a word ("7d").
     final units = _unitRegex.allMatches(valueAndRangeText).toList();
     final skip = [
       if (rangeStart != -1) (rangeStart, rangeEnd),
@@ -1355,6 +1400,7 @@ class LocalDocumentExtractor {
       if (skip.any((r) => numMatch.start >= r.$1 && numMatch.end <= r.$2)) {
         continue;
       }
+      if (_gluedToWord(valueAndRangeText, numMatch.end)) continue;
       valueMatch = numMatch;
       break;
     }

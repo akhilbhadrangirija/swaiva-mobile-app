@@ -1,0 +1,11 @@
+{
+  "source": "synthetic",
+  "layout": "A panel title naming GGT with a stray glued digit ('7d') above the real GGT row, a row with '=' before its value, and an interpretation paragraph that names NLR, CRP and MCV with numbers.",
+  "report_date": "2026-10-18",
+  "rows": [
+    {"code": "BILI_TOTAL", "value": "0.8", "unit": "mg/dL", "range": "0.3 - 1.2"},
+    {"code": "SGPT_ALT", "value": "32", "unit": "U/L", "range": "0 - 45"},
+    {"code": "ALBUMIN", "value": "4.2", "unit": "g/dL", "range": "3.5 - 5.2"},
+    {"code": "GGT", "value": "48", "unit": "U/L", "range": "< 60", "name": "GAMMA GLUTAMYL TRANSFERASE (GGT)"}
+  ]
+}

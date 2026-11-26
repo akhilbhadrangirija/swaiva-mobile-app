@@ -255,4 +255,88 @@ void main() {
       expect(DraftResult.parseRange('1-2'), (1.0, 2.0));
     });
   });
+  group('step 3: rows that are not results', () {
+    const nlrRunner =
+        'sid and NLR = 3.3, 46.1% COVID-19 patients with mild disease might '
+        'become severe. By contrast, when age < 49.5 years old and NLR <';
+    const nlrSynthetic =
+        'In patients aged 50 years or more and NLR = 3.3, 46.1% of patients '
+        'with mild disease became severe. By contrast, when NLR < 3.3 the '
+        'risk stayed low.';
+    const crpMcv =
+        'A CRP above 10 mg/L with an MCV under 80 fL points to the anaemia of '
+        'chronic disease; repeat both tests after 6 weeks.';
+    const reference =
+        'role of NLR, d-NLR and PLR in COVIO-19 patients A.-P, Yang, et al. '
+        'International Immunopharmacology 84 (2020) 106504';
+
+    test('an interpretation paragraph gives no row', () {
+      for (final line in [nlrRunner, nlrSynthetic, crpMcv, reference]) {
+        expect(LocalDocumentExtractor.isProse(line), isTrue, reason: line);
+        expect(extract(line), isEmpty, reason: line);
+        expect(extractLayout([line]), isEmpty, reason: line);
+      }
+    });
+
+    test('result rows are not prose', () {
+      for (final line in [
+        'LDL Cholesterol 141 mg/dL Optimal: <100 Near optimal: 100-129 '
+            'Borderline high: 130-159',
+        'BLOOD UREA NITROGEN 6 Adult(<60 yrs) : 6 to 20 mg/dL',
+        'Hemoglobin 13.5 g/dL Ref. Range 13.0 - 17.0',
+        'ALANINE AMINOTRANSFERASE (ALT/SGPT) 12 Adults : < 45 U/L',
+      ]) {
+        expect(LocalDocumentExtractor.isProse(line), isFalse, reason: line);
+      }
+      expect(
+        extract('Hemoglobin = 13.5 g/dL')['HEMOGLOBIN']!.valueNumeric,
+        13.5,
+      );
+    });
+
+    test('a paragraph is never joined as a bare name\'s value', () {
+      final rows = extract(
+        'UREA\n'
+        'Values above 40 mg/dL are seen in kidney disease, dehydration, high '
+        'protein intake and with some drugs.\n',
+      );
+      expect(rows['UREA'], isNull);
+    });
+
+    test('a number glued to letters is not a value', () {
+      expect(extract("LIVER FUNCTION TEST WITH GGT, SERUM ' : 7d"), isEmpty);
+    });
+
+    test('a panel title with a stray digit leaves the real row its test', () {
+      const lines = [
+        "LIVER FUNCTION TEST WITH GGT, SERUM ' : 7d",
+        'Test Result Unit Reference Range',
+        'GAMMA GLUTAMYL TRANSFERASE (GGT) 48 U/L < 60',
+      ];
+      final ggt = extract(lines.join('\n'))['GGT']!;
+      expect(ggt.valueNumeric, 48);
+      expect(ggt.rawTestName, 'GAMMA GLUTAMYL TRANSFERASE (GGT)');
+      expect(ggt.refRangeRaw, '< 60');
+      expect(extractLayout(lines)['GGT']!.valueNumeric, 48);
+    });
+
+    test('a value glued to its unit or flag still reads', () {
+      expect(
+        extract('Hemoglobin 14.2H 13.0 - 17.0')['HEMOGLOBIN']!.valueNumeric,
+        14.2,
+      );
+      expect(
+        extract('Creatinine 8.1mg/dl 0.6 - 1.2')['CREATININE']!.valueNumeric,
+        8.1,
+      );
+      expect(extract('MPV 7.8fL 6.8 - 10.9')['MPV']!.valueNumeric, 7.8);
+      // An OCR'd unit with a slash: the row is not lost.
+      expect(
+        extract('CREATININE 0.82mg/dt 0.9 - 1.3')['CREATININE']!.valueNumeric,
+        0.82,
+      );
+      // "1st" is not the value.
+      expect(extract('ESR 1st hour 12 mm/hr 0 - 20')['ESR']!.valueNumeric, 12);
+    });
+  });
 }
