@@ -220,6 +220,8 @@ void _screen(
   bool fold = true,
 }) {
   testWidgets(name, (tester) async {
+    // Tests paint shadows unblurred by default; phones blur them.
+    debugDisableShadows = false;
     addTearDown(tester.view.reset);
     final e = await _env(tester);
     for (final mode in [ThemeMode.light, ThemeMode.dark]) {
@@ -239,6 +241,7 @@ void _screen(
         await _capture(tester, h == _tallH ? '$name-$tag' : '$name-fold-$tag');
       }
     }
+    debugDisableShadows = true;
   });
 }
 

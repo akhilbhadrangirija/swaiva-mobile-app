@@ -798,7 +798,7 @@ class SwSegmented extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontFamily: AppTypography.fontSans,
-                          fontSize: 13,
+                          fontSize: 14,
                           fontWeight: i == selected
                               ? FontWeight.w600
                               : FontWeight.w500,
@@ -1180,7 +1180,7 @@ class EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.sw;
-    return CustomPaint(
+    final box = CustomPaint(
       painter: DashedRRectPainter(
         color: c.chipLine,
         borderRadius: c.radiusCard,
@@ -1188,6 +1188,7 @@ class EmptyState extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 26),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
             if (icon != null) ...[IconChip(icon!), const SizedBox(height: 12)],
             Text(
@@ -1208,6 +1209,7 @@ class EmptyState extends StatelessWidget {
         ),
       ),
     );
+    return SizedBox(width: double.infinity, child: box);
   }
 }
 

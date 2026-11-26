@@ -29,7 +29,7 @@ A clickable prototype: 24 screens, each in light and dark, all inline styles (no
 
 ## Steps
 
-One page per commit. Each: `flutter analyze` clean, full `flutter test` green, screenshots (`tool/screens/screens_test.dart`) checked in both themes against the design outline.
+One page per commit. Page 1 ran in this worktree; at the owner's request ("use subagents") pages 2–7 then ran in parallel, each in its own worktree (`feat/emerald-p2` … `p7`, from `0c701b8`), and were merged here. Each: `flutter analyze` clean, full `flutter test` green, screenshots (`tool/screens/screens_test.dart`) checked in both themes against the design outline.
 
 | # | Page | Main files |
 |---|---|---|
@@ -49,3 +49,11 @@ One page per commit. Each: `flutter analyze` clean, full `flutter test` green, s
 |---|---|---|---|
 | — | Plan | `f250d4a` | |
 | 0 | Foundation | `fed7b92` | Tokens, fonts (about 520 KB), type, kit, shell, drawer, Records route, D-052. 749 tests. Contrast-driven changes from the design listed in D-052. |
+| 1 | Home + Records | `b926712` | Owner and paired profile cards (`records/presentation/widgets/profile_card.dart`), family alert row, quick actions, history range pills, recent card. Quiet "Your records stay on this phone." line replaces the hero chips. +5 tests. |
+| 2 | Timeline + Trends | `b85c59e` | Shared `TimelineViewsHeader` with the Timeline/Trends switch; featured trend card + 2-column grid. No page-level range pills on Trends (range stays in the detail sheet). +1 test. |
+| 3 | Ask + visit brief | `7c1ab76` | Ask/Visit prep switch, path notice that states only what the current writer does, writer chip on every answer, visible disclaimer. Not built: urgent-care red card, template amber note, "sent to Google" box (would need grounding changes). |
+| 4 | Import + review + viewer | `8d21e97` | Add sheet, import steps, one card per draft row (amber when to check), white report paper with emerald highlight. Not built: the ShareIn confirm sheet (the app saves shared files directly; adding a step changes behaviour). |
+| 5 | Privacy + consent + send log | `c9709d8` | Hero with real stats, writer radios, consent rows in one card, Appearance as a segmented control, send-log card + filtered log screen, consent sheet as labelled rows. |
+| 6 | Family | `c5b24d9` | Indigo pair card with stats, share-alerts switch, alert list, QR sheet, scan screen. Not built: Show/Scan switch and design-only action cards. |
+| 7 | Onboarding + lock | `d97f43a` | Four slides in the new look; lock screen with Unlock button and the no-screen-lock notice. Not built: "Open Android settings" (no native channel). |
+| — | Merges + sweep | `09c02d0`, `03e52bc` | Harness conflicts resolved by keeping every page's captures. Arrow glyph fallback to Swaiva Display; lab prefix dropped from recent titles; colour-literal allowlist tightened. 755 tests. |
