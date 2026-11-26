@@ -1,0 +1,91 @@
+---
+title: Fix the extractor cases from the image field test
+description: Plan for issue 007. Misfiles first, then values, units and ranges as printed, then dictionary gaps, then a "check this value" hint on draft rows that look misread. Each case gets a failing fixture before its fix.
+status: open
+createdDate: 2026-11-26
+modifiedDate: 2026-11-26
+---
+
+Answers [issue 007](../issues/007_issue_extractor-cases-from-the-image-field-test.md).
+
+## Ground rules
+
+- The spec keeps on-device extraction as it is. Changes in `lib/core/ai/local_document_extractor.dart` and the dictionary are bug fixes (the extractor reads what is printed, under the right test), as in D-045. They reach the flagship path too, so each goes in `docs/DECISIONS.md`.
+- New behaviour (the "check this value" hint) lives only in the draft path (`OnDeviceDrafts`, `DraftReviewScreen`), as in D-042 and D-044. The flagship path does not change beyond the fixes.
+- Every case gets a failing test or fixture first. Synthetic fixtures use fictional names. One commit per step.
+- The layout path (`extractFromRecognizedText`) shares `_parseObservationValues`, `_nameEnd` and the dictionary, so steps 2–4 and 6 reach it. Steps that change the text loop (1a, 1d) need the same rule in the layout path's row join; it can only be tested on a phone.
+
+## Step 0: baseline and fixtures
+
+1. The runner is committed (`d4e59ad`, psm 4 on a 2x greyscale copy). Add SVG input: decode the embedded PNG.
+2. Save the 11 OCR texts to the git-ignored `test/benchmark/fixtures/draft_reports/real/`, with names, IDs, phones and every date except the report date removed. Write each `expected.json` from the image, not the app (the row values are on the results page linked in issue 007). The benchmark prints these without gating: this is the baseline.
+3. Add synthetic fixtures `08`–`11`, one per group below, each failing before its step:
+   - `08_misfiles`: patient line with "sat", IgE, ionic calcium, section header followed by another test, PDW-CV + PDW-SD.
+   - `09_printed_values`: negative value, `10^6/µL` / `10^3/µL` / `10^9/L` units, cu.mm and lac/cmm spellings, a stray digit before the value.
+   - `10_bands_and_names`: lipid row with an interpretation band, header glued to its row, OCR junk before names.
+   - `11_cbc_spellings`: Total Leucocytes Count, Neutrophil Percentage, Plateletcrit, P-LCR, P-LCC, Blood Sugar Random.
+
+## Step 1: a value never lands under the wrong test (issue items 1–5)
+
+- **1a. Patient-detail lines are not result rows.** Skip a line when it carries a patient or report label (name, age, sex/gender, `NN years/yrs` + male/female, ref by, registered/collected/received/reported on, phone/mobile, UHID/patient ID/PID, sample ID, barcode, lab no., bill/invoice). Text loop and layout rows. Test: the exact age line gives no row; a real row containing "male" or a date in its method text still reads.
+- **1b. Aliases that lose a symbol when cleaned match only exactly.** Today only `sat %` → `sat` (`na+`, `k+`, `cl-` already fall under the 3-character skip). Keep the rule general: when `_cleanString(alias)` differs from the alias and is under 4 characters, it is exact-only.
+- **1c. The substring fallback must start at a word.** In `matchCanonicalCode`'s last loop, require the key at the start of a word (`(^|\s)key`), so `globulin` no longer matches inside `immunoglobulin`. Keep the glued-suffix case it exists for (`hemoglobin13 5`). Add an IgE test (`IGE_TOTAL`: `ige`, `total ige`, `serum ige`, `immunoglobulin e`, `immunoglobulin ige`; no default range, the cut-off depends on the lab).
+- **1d. Don't join a header with another test's row.** In the text loop, don't append the next line when it matches a test and has its own value after the name. When it matches the same test, parse the next line alone, so its name wins ("Hemoglobin (Hb)", not "HEMOGLOBIN Hemoglobin (Hb)"). Same rule in the layout path's next-line join (`_extractObservationFromLine`).
+- **1e. PDW-CV and PDW-SD get their own codes**, as RDW did in D-043. Plain "PDW" stays on `PDW`.
+- **1f. `CALCIUM_IONIZED` gains `ionic calcium`.**
+- Tests: `test/unit/ai/extractor_issue007_test.dart` and `dictionary_coverage_test.dart` (no alias claimed twice, the IgE line → `IGE_TOTAL`, "Globulin" alone still → `GLOBULIN`).
+
+## Step 2: the value is the printed value (items 6, 8)
+
+- **2a. Keep a minus sign** that sits right before the value and is not a range separator (preceded by start, space or `:`, not by a digit). `valueText` "-23.5", `valueNumeric` -23.5. Ranges unchanged.
+- **2b. Mark an ambiguous value.** When two or more bare numbers sit between the name and the unit or range, keep taking the first (layouts with "result, previous result" depend on it) but set the row's `confidence` below the draft threshold (0.5 instead of 0.92). No schema change: `ObservationEntry.confidence` exists. Step 5 turns it into a hint.
+
+## Step 3: units and ranges as printed (items 7, 10, 11)
+
+- **3a. Power-of-ten units.** `_unitRegex` gains `10^3/µL`, `10^6/µL`, `10^9/L`, `10^3 cells/µL`, `x10³/µL`, `10³/µL` with OCR variants (`10°6`, `10*6`, spaces around `^` and `/`). Because the scan runs left to right, these win over the trailing `/µL`. `standardizeUnit`: `10⁶/µL` → `million/μL` (same unit, keeps trends joinable), `10³/µL` and `thou/µL` → `10³/μL`, `10⁹/L` → `10⁹/L`. `OnDeviceDrafts`' printed-unit check accepts the printed spellings. Record the mapping in DECISIONS (trends never mix units, so the choice matters).
+- **3b. Count and mass spellings:** `mil/cu.mm`, `mill/cumm`, `million/cu.mm` → `million/μL`; `cell(s)/cu.mm`, `/cu.mm`, a bare `cumm` after a count → `/μL`; `lac(s)/cmm`, `lakh/cmm` → `lakh/μL`; `gms/dl` → `g/dL`; `g%` → `g/dL`; `kUA/L` kept as is.
+- **3c. Interpretation bands are not ranges.** A range followed (after optional `-` or `:`) or preceded by a category word (desirable, borderline, optimal, near optimal, normal, high, low, risk, deficient, insufficient, sufficient, toxic) is a band. When the only range-like text on the row is bands, leave the printed range empty (the draft shows none; the flagship path keeps its dictionary default as today).
+
+## Step 4: dictionary 1.2.0 (item 13)
+
+- `WBC_COUNT`: `total leucocytes count`, `total leucocyte count`, `leucocyte count`, `total leukocytes count`.
+- `NEUTROPHILS`, `LYMPHOCYTES`, `MONOCYTES`, `EOSINOPHILS`, `BASOPHILS`: singular name, `<name> percentage`, `<name> %`. Test: the absolute counts still resolve to their `_ABS` codes (the existing "CBC with absolute counts" test, plus the 323-style lines).
+- New tests: `PCT` (plateletcrit; `plateletcrit`, `platelet haematocrit`, `platelet hematocrit`), `P_LCR`, `P_LCC`, `PDW_CV`, `PDW_SD`, `IGE_TOTAL`.
+- `GLU_RANDOM`: `blood sugar random`, `blood sugar (random)`, `glucose random`.
+- Bare `pct` exact-only for now: in biochemistry, PCT means procalcitonin (not in the dictionary yet). Decide when procalcitonin is added.
+- Version 1.1.0 → 1.2.0. Same integrity tests as D-043.
+
+## Step 5: "check this value" on draft rows (item 9, plus 2a and 2b)
+
+- `DraftResult.check`: null, or a short reason. `OnDeviceDrafts` sets it when:
+  - the printed range is closed (low > 0 and high) and the value is over 5× the high or under a fifth of the low;
+  - the value is negative and the printed low is 0 or more;
+  - the extractor marked the value ambiguous (confidence below 0.6, step 2b).
+- Open ranges (`< 5`) only get the negative check: CRP or IgE many times the cut-off is a real result.
+- `DraftReviewScreen` shows "Check this value against the report" under the value field, from `SwaivaColors` tokens only. Saving is still allowed; the person decides.
+- Tune the factor on the synthetic set and the 11 `real/` fixtures, and record the false flags. Known trade-off: a very low real platelet count (20,000 against 150,000–450,000) gets the hint. The wording stays neutral.
+- On the field-test set this catches creatinine 84, calcium 82, Hb 125 (psm 6), MCHC 3, lymphocytes 2, the two negative monocyte values and basophils 105. It cannot catch misreads that stay in range (MCH 26.7 → 27) or that hit the range too (MCH 326 against a misread 260–320).
+- Tests: `on_device_drafts_test.dart` (each trigger, no hint on normal or open-range highs), widget test for the hint.
+
+## Step 6: names (item 12)
+
+- Drop leading OCR junk from the printed name: tokens with no letters, a lone lowercase letter, or a short token starting with a bracket or symbol (`©`, `[sm`, `|`, `\`, `a`, `ro)`). Keep the rest of the printed name ("Total Red Blood Cell (RBC)").
+- The D-044 guard stays: a cleaned name must still lead back to its test.
+
+## Step 7: close out
+
+- Raise the synthetic floors to the new numbers. Rerun the runner on the 11 images and the benchmark on `real/`, and add the before and after numbers here. Expected on the field-test set: about 100 of 138 rows right, against 89. The rest are OCR misreads, small images and report misprints.
+- DECISIONS: D-046 (extractor and dictionary fixes, items 1–4 and 6), D-047 (draft-row check hint).
+- `flutter analyze` clean, `flutter test` all passing; close issue 007.
+- On a phone, when one is connected: import the same 11 images, compare ML Kit's rows with the tesseract numbers, and decide whether small images need an "image too small, retake" prompt.
+
+## Not in this plan
+
+- Two reports in one image (needs a report split, not a parser fix).
+- Word results (Negative, morphology): needs section awareness, as plan 001 noted for urine routine.
+- Report misprints (MCHC labelled as MCH, "Blood Morphology 12.4 %"): drafts show what is printed; step 5 flags the impossible ones.
+- OCR quality itself (tesseract vs ML Kit, small or annotated photos).
+
+## Progress
+
+- Not started.
