@@ -1,21 +1,33 @@
 #!/usr/bin/env bash
 # Builds an APK and copies it to dist/ with the version and build number from
-# pubspec.yaml in its name:
+# pubspec.yaml in its name. Every run first raises the build number (the `+N`
+# in `version:`) by one, so no two builds share a number or versionCode:
 #   tool/build_apk.sh          -> dist/swaiva-<version>-build<N>-release-arm64.apk
 #   tool/build_apk.sh x64      -> dist/swaiva-<version>-build<N>-release-x64.apk
 #   tool/build_apk.sh universal -> dist/swaiva-<version>-build<N>-release-universal.apk
 #   tool/build_apk.sh debug    -> dist/swaiva-<version>-build<N>-debug.apk
+# Commit the pubspec.yaml change with the work the build ships.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 mode="${1:-release}"
+case "$mode" in
+  release | x64 | universal | debug) ;;
+  *)
+    echo "usage: $0 [release|x64|universal|debug]" >&2
+    exit 2
+    ;;
+esac
+
 full=$(grep -m1 -E '^version:' pubspec.yaml | sed 's/^version:[[:space:]]*//' | tr -d '[:space:]')
 if [[ ! "$full" =~ ^([0-9]+\.[0-9]+\.[0-9]+)\+([0-9]+)$ ]]; then
   echo "pubspec.yaml version must look like 1.2.3+4, got: '$full'" >&2
   exit 1
 fi
 version="${BASH_REMATCH[1]}"
-build="${BASH_REMATCH[2]}"
+build=$((BASH_REMATCH[2] + 1))
+sed -i -E "0,/^version:.*/s//version: ${version}+${build}/" pubspec.yaml
+echo "Build number: ${BASH_REMATCH[2]} -> ${build} (version ${version}+${build})"
 
 case "$mode" in
   release)
@@ -37,10 +49,6 @@ case "$mode" in
   debug)
     flutter build apk --debug
     suffix=debug
-    ;;
-  *)
-    echo "usage: $0 [release|x64|universal|debug]" >&2
-    exit 2
     ;;
 esac
 
