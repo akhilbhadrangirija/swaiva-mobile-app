@@ -10,7 +10,6 @@ import 'package:swaiva_app/features/privacy_firewall/presentation/lock_screen.da
 import 'package:swaiva_app/features/privacy_firewall/presentation/privacy_vault_center_screen.dart';
 import 'package:swaiva_app/features/privacy_firewall/presentation/widgets/app_lock_guard.dart';
 import 'package:swaiva_app/features/vault/presentation/vault_providers.dart';
-import 'package:swaiva_app/shared/widgets/swaiva_logo.dart';
 
 class MockLocalAuth extends Fake implements LocalAuthentication {
   bool shouldSucceed = true;
@@ -112,30 +111,15 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Verify Swaiva logo is present
-      expect(find.byType(SwaivaLogo), findsOneWidget);
-
-      // Verify "Swaiva is locked." title
+      expect(find.text('SWAIVA'), findsOneWidget);
+      expect(find.text('Unlock your Health Memory'), findsOneWidget);
       expect(
-        find.textContaining('Swaiva is', findRichText: true),
+        find.textContaining('Records stay encrypted until you do.'),
         findsOneWidget,
       );
-      expect(
-        find.textContaining('locked.', findRichText: true),
-        findsOneWidget,
-      );
-
-      // Verify the short unlock hint
-      expect(
-        find.text(
-          'Unlock with fingerprint or PIN.',
-        ),
-        findsOneWidget,
-      );
-
-      // Verify fingerprint icon button and touch to unlock label
-      expect(find.byIcon(Icons.fingerprint), findsOneWidget);
-      expect(find.text('TOUCH TO UNLOCK'), findsOneWidget);
+      expect(find.text('Unlock'), findsOneWidget);
+      expect(find.byIcon(Icons.fingerprint), findsWidgets);
+      expect(find.byKey(const Key('lock_no_screen_lock_notice')), findsNothing);
     });
 
     testWidgets('tap on fingerprint unlocks when authentication succeeds', (
@@ -161,7 +145,7 @@ void main() {
       expect(notifier.state.isLocked, isTrue);
 
       // Tap fingerprint button
-      await tester.tap(find.byIcon(Icons.fingerprint));
+      await tester.tap(find.byIcon(Icons.fingerprint).first);
       await tester.pumpAndSettle();
 
       expect(notifier.state.isLocked, isFalse);
@@ -188,7 +172,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Tap fingerprint button
-      await tester.tap(find.byIcon(Icons.fingerprint));
+      await tester.tap(find.byIcon(Icons.fingerprint).first);
       await tester.pumpAndSettle();
 
       expect(notifier.state.isLocked, isTrue);
@@ -245,10 +229,10 @@ void main() {
 
       // Verify Lock Screen is displayed on top
       expect(find.byType(LockScreen), findsOneWidget);
-      expect(find.text('TOUCH TO UNLOCK'), findsOneWidget);
+      expect(find.text('Unlock'), findsOneWidget);
 
       // Tapping the underlying button area should be blocked by lock screen
-      await tester.tap(find.text('TOUCH TO UNLOCK'));
+      await tester.tap(find.text('Unlock'));
       expect(buttonClicked, isFalse);
     });
 

@@ -35,6 +35,8 @@ import 'package:swaiva_app/core/firebase/firebase_bootstrap.dart';
 import 'package:swaiva_app/core/firebase/firebase_providers.dart';
 import 'package:swaiva_app/core/security/encrypted_vault.dart';
 import 'package:swaiva_app/core/security/keystore_provider.dart';
+import 'package:swaiva_app/core/security/app_lock_provider.dart';
+import 'package:swaiva_app/core/security/biometric_service.dart';
 import 'package:swaiva_app/features/consent/presentation/consent_notice_sheet.dart';
 import 'package:swaiva_app/features/demo/demo_seed.dart';
 import 'package:swaiva_app/shared/widgets/sw_cards.dart';
@@ -727,5 +729,24 @@ void main() {
       m,
     ),
     family: true,
+  );
+
+  // page 7 captures
+  _screen(
+    'lock-nolock',
+    (e, m) => _materialApp(
+      ProviderScope(
+        overrides: [
+          appLockProvider.overrideWith(
+            (ref) => AppLockNotifier(
+              BiometricService(deviceSecure: () async => false),
+              initialLocked: true,
+            ),
+          ),
+        ],
+        child: const LockScreen(),
+      ),
+      m,
+    ),
   );
 }
