@@ -47,4 +47,5 @@ One page per commit. Each: `flutter analyze` clean, full `flutter test` green, s
 
 | # | Page | Commit | Notes |
 |---|---|---|---|
-| — | Plan | | |
+| — | Plan | `f250d4a` | |
+| 0 | Foundation | `fed7b92` | Tokens, fonts (about 520 KB), type, kit, shell, drawer, Records route, D-052. 749 tests. Contrast-driven changes from the design listed in D-052. |
