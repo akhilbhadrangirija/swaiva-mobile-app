@@ -270,6 +270,7 @@ class ReviewField extends StatelessWidget {
   final ValueChanged<String>? onChanged;
   final bool isNumeric;
   final Key? fieldKey;
+  final Color? borderColor;
 
   const ReviewField({
     super.key,
@@ -280,27 +281,28 @@ class ReviewField extends StatelessWidget {
     this.onChanged,
     this.isNumeric = false,
     this.fieldKey,
+    this.borderColor,
   });
 
   @override
   Widget build(BuildContext context) {
     final c = context.sw;
     OutlineInputBorder border(Color color) => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(c.isLight ? 12 : 10),
+      borderRadius: BorderRadius.circular(10),
       borderSide: BorderSide(color: color),
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          label,
+          label.toUpperCase(),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            fontFamily: AppTypography.fontMono,
+            fontFamily: AppTypography.fontSans,
             fontSize: 11,
-            fontWeight: FontWeight.w500,
-            letterSpacing: 0.72,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.66,
             color: labelColor ?? c.textMuted,
           ),
         ),
@@ -323,8 +325,8 @@ class ReviewField extends StatelessWidget {
             isDense: true,
             filled: true,
             fillColor: c.field,
-            border: border(c.line),
-            enabledBorder: border(c.line),
+            border: border(borderColor ?? c.line),
+            enabledBorder: border(borderColor ?? c.line),
             focusedBorder: border(c.focus),
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 10,

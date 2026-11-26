@@ -192,7 +192,7 @@ class _ProvenanceViewerScreenState
           children: [
             ScreenBar(
               title: title,
-              subtitle: reportDate,
+              subtitle: '$reportDate · decrypted in memory',
               close: true,
               onBack: () => Navigator.pop(context),
               actions: [
@@ -731,18 +731,18 @@ class _ProvenanceViewerScreenState
 /// (brief exception), as in the design's `.docpage` / `.dtab` / `.hl`.
 class _DocInk {
   _DocInk._();
-  static const paper = Color(0xFFFBFCFD);
-  static const ink = Color(0xFF243645);
-  static const muted = Color(0xFF60798D);
-  static const rule = Color(0xFF2A4A66);
-  static const thLine = Color(0xFFCFDBE5);
-  static const tdLine = Color(0xFFEDF1F4);
-  static const hlFill = Color(0x406FB1FF);
-  static const hlBorder = Color(0xFF6FB1FF);
-  static const hlTagBg = Color(0xFF6FB1FF);
-  static const hlTagFg = Color(0xFF08223C);
-  static const boxFill = Color(0x336FB1FF); // box drawn over a photo
-  static const abnormal = Color(0xFFB04A1C);
+  static const paper = Color(0xFFFFFFFF);
+  static const ink = Color(0xFF2A2D33);
+  static const muted = Color(0xFF6B6F76);
+  static const rule = Color(0xFF4A4F57);
+  static const thLine = Color(0xFFDADCE1);
+  static const tdLine = Color(0xFFECEEF1);
+  static const hlFill = Color(0x2410B981);
+  static const hlBorder = Color(0xFF10B981);
+  static const hlTagBg = Color(0xFF047857);
+  static const hlTagFg = Color(0xFFFFFFFF);
+  static const boxFill = Color(0x2410B981); // box drawn over a photo
+  static const abnormal = Color(0xFFB42318);
 }
 
 /// Pill used for pages, zoom and result chips: filled with the primary

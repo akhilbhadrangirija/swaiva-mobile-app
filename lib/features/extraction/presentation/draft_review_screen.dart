@@ -5,6 +5,7 @@ import '../../../app/theme/swaiva_colors.dart';
 import '../../../shared/widgets/sw_cards.dart';
 import '../../../shared/widgets/sw_components.dart';
 import '../domain/draft_result.dart';
+import 'record_widgets.dart';
 import 'review_screen.dart';
 
 /// Result of the review: rows to save and the report date, or null if the
@@ -82,14 +83,22 @@ class _DraftReviewScreenState extends State<DraftReviewScreen> {
             ScreenBar(
               key: const ValueKey('draft-cancel'),
               title: 'Check results',
-              subtitle: widget.reportTitle,
               close: true,
               onBack: () => Navigator.of(context).pop(),
             ),
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
                 children: [
+                  SubviewHeader(
+                    eyebrow: widget.reportTitle,
+                    title: 'Review results',
+                  ),
+                  const SizedBox(height: 8),
+                  AddingToRow(verb: 'Saving to', suffix: widget.reportTitle),
+                  const SizedBox(height: 14),
+                  // The chip carries the privacy fact; the full sentence is
+                  // behind the info button (as before).
                   Row(
                     children: [
                       Flexible(
@@ -182,8 +191,8 @@ class _DraftReviewScreenState extends State<DraftReviewScreen> {
   }
 }
 
-/// One result row as a compact card: test name headline + remove, then
-/// value, unit and range side by side, and a "Check" chip when flagged.
+/// One result row as a card: the test name as a small caps header with the
+/// "Check" chip and remove button, then test name, range, value and unit.
 class _RowEditor extends StatelessWidget {
   final int index;
   final DraftResult row;
@@ -201,31 +210,43 @@ class _RowEditor extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.sw;
+    final flagged = row.check != null;
+    final heading = row.testName.trim().isEmpty
+        ? 'ROW ${index + 1}'
+        : row.testName.trim().toUpperCase();
     return Container(
-      margin: const EdgeInsets.only(top: 9),
-      padding: const EdgeInsets.fromLTRB(12, 10, 4, 12),
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.fromLTRB(14, 10, 6, 14),
       decoration: BoxDecoration(
-        color: c.isLight ? c.surface : c.tile,
-        borderRadius: BorderRadius.circular(c.radiusTile),
-        border: c.cardBorder,
+        color: c.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: flagged ? c.warnBorder : c.line),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Expanded(
-                child: ReviewField(
-                  label: 'Test',
-                  fieldKey: ValueKey('draft-test-$index'),
-                  initialValue: row.testName,
-                  onChanged: (v) {
-                    row.testName = v;
-                    onChanged();
-                  },
+                child: Text(
+                  heading,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.72,
+                    color: c.textMuted,
+                  ),
                 ),
               ),
+              if (flagged)
+                SwStatusChip(
+                  'Check',
+                  key: ValueKey('draft-check-$index'),
+                  icon: Icons.visibility_outlined,
+                  tone: SwTone.review,
+                ),
               IconButton(
                 key: ValueKey('draft-remove-$index'),
                 tooltip: 'Remove this result',
@@ -234,38 +255,24 @@ class _RowEditor extends StatelessWidget {
               ),
             ],
           ),
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: ReviewField(
+              label: 'Test',
+              fieldKey: ValueKey('draft-test-$index'),
+              initialValue: row.testName,
+              onChanged: (v) {
+                row.testName = v;
+                onChanged();
+              },
+            ),
+          ),
           const SizedBox(height: 8),
           Padding(
             padding: const EdgeInsets.only(right: 8),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  flex: 9,
-                  child: ReviewField(
-                    label: 'Value',
-                    fieldKey: ValueKey('draft-value-$index'),
-                    initialValue: row.valueText,
-                    isNumeric: true,
-                    onChanged: (v) {
-                      row.valueText = v;
-                      // The person has looked at it.
-                      row.check = null;
-                      onChanged();
-                    },
-                  ),
-                ),
-                const SizedBox(width: 7),
-                Expanded(
-                  flex: 9,
-                  child: ReviewField(
-                    label: 'Unit',
-                    fieldKey: ValueKey('draft-unit-$index'),
-                    initialValue: row.unit,
-                    onChanged: (v) => row.unit = v,
-                  ),
-                ),
-                const SizedBox(width: 7),
                 Expanded(
                   flex: 12,
                   child: ReviewField(
@@ -275,21 +282,44 @@ class _RowEditor extends StatelessWidget {
                     onChanged: (v) => row.refText = v,
                   ),
                 ),
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 9,
+                  child: ReviewField(
+                    label: 'Value',
+                    fieldKey: ValueKey('draft-value-$index'),
+                    initialValue: row.valueText,
+                    isNumeric: true,
+                    borderColor: flagged ? c.warnBorder : null,
+                    onChanged: (v) {
+                      row.valueText = v;
+                      // The person has looked at it.
+                      row.check = null;
+                      onChanged();
+                    },
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 9,
+                  child: ReviewField(
+                    label: 'Unit',
+                    fieldKey: ValueKey('draft-unit-$index'),
+                    initialValue: row.unit,
+                    onChanged: (v) => row.unit = v,
+                  ),
+                ),
               ],
             ),
           ),
-          if (row.check != null) ...[
-            const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: SwStatusChip(
-                'Check',
-                key: ValueKey('draft-check-$index'),
-                icon: Icons.visibility_outlined,
-                tone: SwTone.review,
+          if (flagged)
+            Padding(
+              padding: const EdgeInsets.only(top: 10, right: 8),
+              child: Text(
+                row.check!,
+                style: TextStyle(fontSize: 12, color: c.warnFg),
               ),
             ),
-          ],
         ],
       ),
     );
