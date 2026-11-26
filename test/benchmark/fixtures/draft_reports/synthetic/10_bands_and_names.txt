@@ -1,0 +1,16 @@
+Lakeview Diagnostics
+Report Date : 21/07/2026
+LIPID PROFILE
+Test Result Unit Reference
+Total Cholesterol 212 mg/dL 0 - 200
+HDL Cholesterol 38 mg/dL 40 - 59 - Borderline
+LDL Cholesterol 141 mg/dL Optimal: <100 Near optimal: 100-129 Borderline high: 130-159
+Triglycerides 180 mg/dL Normal: <150 Borderline High: 150-199 High: 200-499
+COMPLETE BLOOD COUNT
+HEMOGLOBIN
+Hemoglobin (Hb) 13.2 g/dL 13.0 - 17.0
+© Mean Corpuscular Volume 88.4 fL 83 - 101
+[sm Packed Cell Volume (PCV) 41.2 % 40 - 50
+a Mean Corpuscular Hemoglobin (MCH) 29.1 pg 27 - 32
+| MCHC 33.0 g/dL 31.5 - 34.5
+ro) Red Cell Distribution Width (RDW-CV) 13.1 % 11.6 - 14.0

@@ -517,4 +517,69 @@ void main() {
       expect(rows['CHOL_TOTAL']!.refRangeRaw, '0 - 200');
     });
   });
+
+  group('6: OCR junk in front of the test name is dropped', () {
+    const junk = {
+      '© Mean Corpuscular Volume 88.4 fL 83 - 101': (
+        'MCV',
+        'Mean Corpuscular Volume',
+      ),
+      '[sm Packed Cell Volume (PCV) 41.2 % 40 - 50': (
+        'PCV',
+        'Packed Cell Volume (PCV)',
+      ),
+      'a Mean Corpuscular Hemoglobin (MCH) 29.1 pg 27 - 32': (
+        'MCH',
+        'Mean Corpuscular Hemoglobin (MCH)',
+      ),
+      '| MCHC 33.0 g/dL 31.5 - 34.5': ('MCHC', 'MCHC'),
+      'ro) Red Cell Distribution Width (RDW-CV) 13.1 % 11.6 - 14.0': (
+        'RDW_CV',
+        'Red Cell Distribution Width (RDW-CV)',
+      ),
+      '/MCH 29.1 pg 27 - 32': ('MCH', 'MCH'),
+      '"ESR 12 mm/hr 0 - 20': ('ESR', 'ESR'),
+      '\\ SERUM CALCIUM 9.4 mg/dL 8.5 - 10.5': ('CALCIUM', 'SERUM CALCIUM'),
+      '‘WBC COUNT 7600 /cumm 4000 - 11000': ('WBC_COUNT', 'WBC COUNT'),
+    };
+
+    test('text path', () {
+      junk.forEach((line, want) {
+        final rows = extract('$line\n');
+        expect(rows[want.$1]?.rawTestName, want.$2, reason: line);
+      });
+    });
+
+    test('layout path', () {
+      junk.forEach((line, want) {
+        final rows = extractLayout([line]);
+        expect(rows[want.$1]?.rawTestName, want.$2, reason: line);
+      });
+    });
+
+    test('the cleaned name still leads back to its test (D-044)', () {
+      junk.forEach((line, want) {
+        final name = extract('$line\n')[want.$1]!.rawTestName;
+        expect(DraftSaver.codeFor(dict, name), want.$1, reason: name);
+      });
+    });
+
+    test('real words and marks that belong to the name stay', () {
+      final rows = extract(
+        'Total Red Blood Cell (RBC) 4.8 10^6/µL 4.5 - 5.5\n'
+        '% Transferrin Saturation 32 % 20 - 50\n'
+        'Serum Creatinine 0.9 mg/dL 0.7 - 1.3\n'
+        'PCV (Haematocrit) 38.4 % 40 - 50\n',
+      );
+      expect(rows['RBC_COUNT']!.rawTestName, 'Total Red Blood Cell (RBC)');
+      expect(rows['TRANSFERRIN_SAT']!.rawTestName, '% Transferrin Saturation');
+      expect(rows['CREATININE']!.rawTestName, 'Serum Creatinine');
+      expect(rows['PCV']!.rawTestName, 'PCV (Haematocrit)');
+    });
+
+    test('only junk before the first real word is dropped', () {
+      final rows = extract('| Total | Cholesterol 212 mg/dL 0 - 200\n');
+      expect(rows['CHOL_TOTAL']?.rawTestName, isNot(startsWith('|')));
+    });
+  });
 }

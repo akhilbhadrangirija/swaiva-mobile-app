@@ -135,3 +135,9 @@ Answers [issue 007](../issues/007_issue_extractor-cases-from-the-image-field-tes
   - Tuning (real set): factor 3 → 7/12 wrong flagged, 7 right flagged; 5 → 7/12, 5; 10 → 6/12, 4. Kept 5. False flags listed in D-047.
   - Tests: `on_device_drafts_test.dart` +7, `test/widget/draft_check_hint_test.dart` (4), contrast +2. Unit tests failed to compile before `check` existed.
   - `flutter analyze` clean; `flutter test` 683 passed.
+- **Step 6 done (26 Nov 2026).** D-046 bullet "OCR junk in front of a name".
+  - `_dropLeadingJunk` in `_parseObservationValues`, so the text, layout and column paths all get it. Rule as planned, limited to the text before the earliest alias and stopped at the first real word; `%` and digits are never junk.
+  - Beyond the plan: "haematocrit" on `PCV` (real report 02 printed "PCV (Haematocrit)" and the name was cut to "PCV").
+  - Fixture 10 (bands and names) committed: 10/10 on every measure (before step 3: ranges 7/10, names 4/10; before this step: names 5/10). Printed names added to four real fixtures (54 rows, local): 45/54 → 54/54.
+  - Tests: `extractor_issue007_test.dart` +5 (4 failed before; the D-044 one passed already).
+  - `flutter analyze` clean; `flutter test` 688 passed.

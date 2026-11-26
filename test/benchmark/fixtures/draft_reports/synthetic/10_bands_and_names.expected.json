@@ -1,0 +1,17 @@
+{
+  "source": "synthetic",
+  "layout": "Lipid rows whose only range text is interpretation bands; a section header naming the next row's test; OCR junk before printed names.",
+  "report_date": "2026-07-21",
+  "rows": [
+    {"code": "CHOL_TOTAL", "value": "212", "unit": "mg/dL", "range": "0 - 200", "name": "Total Cholesterol"},
+    {"code": "CHOL_HDL", "value": "38", "unit": "mg/dL", "range": "", "name": "HDL Cholesterol"},
+    {"code": "CHOL_LDL", "value": "141", "unit": "mg/dL", "range": "", "name": "LDL Cholesterol"},
+    {"code": "TRIGLYCERIDES", "value": "180", "unit": "mg/dL", "range": "", "name": "Triglycerides"},
+    {"code": "HEMOGLOBIN", "value": "13.2", "unit": "g/dL", "range": "13.0 - 17.0", "name": "Hemoglobin (Hb)"},
+    {"code": "MCV", "value": "88.4", "unit": "fL", "range": "83 - 101", "name": "Mean Corpuscular Volume"},
+    {"code": "PCV", "value": "41.2", "unit": "%", "range": "40 - 50", "name": "Packed Cell Volume (PCV)"},
+    {"code": "MCH", "value": "29.1", "unit": "pg", "range": "27 - 32", "name": "Mean Corpuscular Hemoglobin (MCH)"},
+    {"code": "MCHC", "value": "33.0", "unit": "g/dL", "range": "31.5 - 34.5", "name": "MCHC"},
+    {"code": "RDW_CV", "value": "13.1", "unit": "%", "range": "11.6 - 14.0", "name": "Red Cell Distribution Width (RDW-CV)"}
+  ]
+}

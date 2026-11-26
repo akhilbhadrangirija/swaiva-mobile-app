@@ -167,6 +167,38 @@ class LocalDocumentExtractor {
     return end;
   }
 
+  /// [name] without OCR junk in front of the matched test name: marks with
+  /// no letters or digits ("|", "©", "/"), a lone lowercase letter ("a"), a
+  /// short token that starts with a symbol ("[sm") or closes a bracket it
+  /// never opened ("ro)"). Only the text before the earliest alias is
+  /// looked at, and it stops at the first real word, so "Total Red Blood
+  /// Cell (RBC)" and "% Transferrin Saturation" stay whole (issue 007).
+  static String _dropLeadingJunk(String name, BiomarkerDefinition? def) {
+    if (def == null) return name;
+    final lower = name.toLowerCase();
+    var start = -1;
+    for (final candidate in [...def.aliases, def.name, def.code]) {
+      final idx = lower.indexOf(candidate.toLowerCase());
+      if (idx != -1 && (start == -1 || idx < start)) start = idx;
+    }
+    if (start <= 0) return name;
+    var cut = 0;
+    for (final token in RegExp(r'\S+').allMatches(name.substring(0, start))) {
+      if (!_isJunkToken(token.group(0)!)) break;
+      cut = token.end;
+    }
+    return name.substring(cut).trimLeft();
+  }
+
+  static bool _isJunkToken(String t) {
+    if (t == '%') return false;
+    if (!RegExp(r'[\p{L}\p{N}]', unicode: true).hasMatch(t)) return true;
+    if (RegExp(r'^[a-z]$').hasMatch(t)) return true;
+    if (t.length > 3) return false;
+    if (!RegExp(r'^[\p{L}\p{N}(%]', unicode: true).hasMatch(t)) return true;
+    return t.contains(')') && !t.contains('(');
+  }
+
   /// True when a digit follows the test name: the row carries its value.
   /// A digit inside the name ("Free T4") does not count (issue 006).
   static bool _hasValueAfterName(String text, BiomarkerDefinition? def) =>
@@ -1213,9 +1245,12 @@ class LocalDocumentExtractor {
     // Trim separators from the ends only: a hyphen inside the name is part
     // of it ("Non-HDL Cholesterol", "RDW-SD"; D-044, issue 006).
     final rawName = testNameEnd > 0
-        ? text
-              .substring(0, testNameEnd)
-              .replaceAll(RegExp(r'^[\s:=\-\*]+|[\s:=\-\*]+$'), '')
+        ? _dropLeadingJunk(
+            text
+                .substring(0, testNameEnd)
+                .replaceAll(RegExp(r'^[\s:=\-\*]+|[\s:=\-\*]+$'), ''),
+            def,
+          )
         : '';
 
     final valueAndRangeText = testNameEnd > 0
