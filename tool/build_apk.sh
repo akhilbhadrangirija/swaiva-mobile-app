@@ -2,6 +2,8 @@
 # Builds an APK and copies it to dist/ with the version and build number from
 # pubspec.yaml in its name:
 #   tool/build_apk.sh          -> dist/swaiva-<version>-build<N>-release-arm64.apk
+#   tool/build_apk.sh x64      -> dist/swaiva-<version>-build<N>-release-x64.apk
+#   tool/build_apk.sh universal -> dist/swaiva-<version>-build<N>-release-arm64-x64.apk
 #   tool/build_apk.sh debug    -> dist/swaiva-<version>-build<N>-debug.apk
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -20,12 +22,24 @@ case "$mode" in
     flutter build apk --release --target-platform android-arm64
     suffix=release-arm64
     ;;
+  x64)
+    # x86_64 release, for the emulator.
+    SWAIVA_ABIS=x86_64 flutter build apk --release --target-platform android-x64
+    suffix=release-x64
+    mode=release
+    ;;
+  universal)
+    # One release APK for arm64 phones and the x86_64 emulator.
+    SWAIVA_ABIS=arm64-v8a,x86_64 flutter build apk --release --target-platform android-arm64,android-x64
+    suffix=release-arm64-x64
+    mode=release
+    ;;
   debug)
     flutter build apk --debug
     suffix=debug
     ;;
   *)
-    echo "usage: $0 [release|debug]" >&2
+    echo "usage: $0 [release|x64|universal|debug]" >&2
     exit 2
     ;;
 esac

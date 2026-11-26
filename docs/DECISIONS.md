@@ -315,3 +315,9 @@ Plan `_coder/plans/004_plan_card-based-redesign.md`. The owner found the screens
 - **Keep:** every `Key`, tooltip and semantics label; routes; providers and behaviour; colours only from `context.sw`; text of 11 or more; both themes; contrast pairs; no "encrypt" in family strings; no new packages.
 - **Tests:** a test asserting removed prose is updated in the same commit to assert the new short copy or the info sheet; privacy, consent, compliance and DoD assertions keep their meaning.
 - **Corners (owner feedback, 26 Nov):** one tighter scale in both themes: hero 20, card 18, tile 16, button 12, sheet 22 (light was 32/28/28/22/32). Nav bar 18 with a 12 active pill (concentric with its 6 inset); the add button is a 66×66 square matching the nav height. Chips and filter pills stay round.
+
+## D-050 Release APKs for the emulator, and one APK for both (26 Nov 2026)
+- Release builds stay arm64-only by default (D-014). `SWAIVA_ABIS` (read in `android/app/build.gradle.kts`) can name other 64-bit ABIs for one build: `tool/build_apk.sh x64` sets `x86_64` (emulator), `tool/build_apk.sh universal` sets `arm64-v8a,x86_64` (one APK for arm64 phones and the x86_64 emulator, about 118 MB against 76 MB for arm64 alone).
+- The packaging excludes follow the same list, so 32-bit libraries are still never shipped and a 32-bit-only phone still cannot install the app.
+- Gemma's runtime (`libLiteRtLm.so`) ships for arm64 only; on x86_64 the flagship check (`supportedAbis` contains arm64-v8a) is false, so Ask uses the cloud writer (with consent) or the template answer.
+- Before this, `flutter build apk --target-platform android-x64` still produced an arm64-only APK because of `abiFilters`.
