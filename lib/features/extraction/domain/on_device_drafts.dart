@@ -14,6 +14,48 @@ import 'draft_saver.dart';
 class OnDeviceDrafts {
   OnDeviceDrafts._();
 
+  /// How far outside a closed printed range a value must be to look
+  /// misread: over this many times the top, or under the bottom divided by
+  /// it. A lost decimal point is ten times off (creatinine 8.1 read as 84);
+  /// real results this far out are rare. Tuned on the draft benchmark
+  /// (D-047).
+  static const checkFactor = 5.0;
+
+  /// Below this extractor confidence the value was read among other
+  /// numbers (`LocalDocumentExtractor.ambiguousValueConfidence`).
+  static const _ambiguousBelow = 0.6;
+
+  /// Why a pre-filled value should be checked against the report, or null
+  /// (issue 007, D-047):
+  /// - negative where the printed range starts at 0 or more, or is an
+  ///   upper limit ("< 5");
+  /// - over [checkFactor] times the top, or under the bottom divided by
+  ///   it, of a closed printed range whose bottom is above 0 (a range from
+  ///   0 is a cut-off: many times it is a real result, as for CRP or ALT);
+  /// - read among other numbers ([confidence] under 0.6).
+  static String? checkFor({
+    required String valueText,
+    required String refText,
+    required double confidence,
+  }) {
+    final v = double.tryParse(valueText.trim().replaceAll(',', ''));
+    if (v != null && refText.trim().isNotEmpty) {
+      final (low, high) = DraftResult.parseRange(refText);
+      if (v < 0 &&
+          ((low != null && low >= 0) || (low == null && high != null))) {
+        return 'negative';
+      }
+      if (low != null &&
+          low > 0 &&
+          high != null &&
+          (v > high * checkFactor || v < low / checkFactor)) {
+        return 'far outside the printed range';
+      }
+    }
+    if (confidence < _ambiguousBelow) return 'read among other numbers';
+    return null;
+  }
+
   /// Draft rows from extractor [observations], checked against [ocrText].
   /// One row per test (first wins); rows whose value is not printed are
   /// dropped; range text is the printed range only; a unit is kept only
@@ -56,13 +98,19 @@ class OnDeviceDrafts {
       final value = o.valueText.trim();
       if (!DraftResult.isPrintedIn(value, ocrText)) continue;
       final unit = (o.unit ?? '').trim();
+      final refText = (o.refRangeRaw ?? '').trim();
       out.add(
         DraftResult(
           testName: _nameFor(o, dictionary),
           valueText: value,
           unit: unit.isNotEmpty && printed(unit) ? unit : '',
-          refText: (o.refRangeRaw ?? '').trim(),
+          refText: refText,
           source: DraftSource.onDevice,
+          check: checkFor(
+            valueText: value,
+            refText: refText,
+            confidence: o.confidence,
+          ),
         ),
       );
     }

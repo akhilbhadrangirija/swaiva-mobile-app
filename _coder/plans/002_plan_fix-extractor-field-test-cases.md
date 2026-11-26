@@ -128,3 +128,10 @@ Answers [issue 007](../issues/007_issue_extractor-cases-from-the-image-field-tes
   - Tests: `dictionary_coverage_test.dart` +40 (32 failed before), `extractor_issue007_test.dart` +1. Fixture 11 committed: 12/12 on every measure. Real fixtures' `not_in_dictionary` flags removed for the new codes (local, git-ignored).
   - Synthetic 84/84 rows, values 83/84, units 83/83, ranges 83/83. Real: rows 111/134, values 99/134 (was 93), units 87/111, ranges 97/111.
   - `flutter analyze` clean; `flutter test` 670 passed.
+- **Step 5 done (26 Nov 2026).** D-047.
+  - `DraftResult.check`, `OnDeviceDrafts.checkFor` (`checkFactor` 5.0), hint in `DraftReviewScreen` (cleared when the value is edited), contrast pair in `contrast_test.dart`.
+  - Rule as planned. Where the plan disagrees with itself: it lists "basophils 105" among the catches, but its rule (closed range = bottom above 0) treats that row's 0-0.2 as a cut-off, so it is not flagged. The rule was kept; recorded in D-047.
+  - Benchmark: "Wrong, flagged" and "Right, flagged" columns; synthetic floor `maxWrongUnflagged: 0` (fixture 09's stray digit is flagged).
+  - Tuning (real set): factor 3 → 7/12 wrong flagged, 7 right flagged; 5 → 7/12, 5; 10 → 6/12, 4. Kept 5. False flags listed in D-047.
+  - Tests: `on_device_drafts_test.dart` +7, `test/widget/draft_check_hint_test.dart` (4), contrast +2. Unit tests failed to compile before `check` existed.
+  - `flutter analyze` clean; `flutter test` 683 passed.

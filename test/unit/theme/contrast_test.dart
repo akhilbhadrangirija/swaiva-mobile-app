@@ -112,6 +112,12 @@ void main() {
         }
       });
 
+      test('draft row check hint (D-047)', () {
+        // On the draft row card: surface in light, tile in dark.
+        final card = c.isLight ? surface : tile;
+        aa('check hint', c.reviewFg, over(c.reviewBg, card));
+      });
+
       test('Ask', () {
         aa('user bubble', c.onUserBubble, c.userBubble);
         final answer = over(c.answerBg, ground);

@@ -45,6 +45,8 @@ const _syntheticFloors = (
   rangeAccuracy: 1.0,
   nameAccuracy: 1.0,
   maxExtraRows: 0,
+  // Every wrong pre-filled value asks for a check (D-047).
+  maxWrongUnflagged: 0,
 );
 
 void main() {
@@ -114,6 +116,10 @@ void main() {
     );
     expect(t.nameAccuracy, greaterThanOrEqualTo(_syntheticFloors.nameAccuracy));
     expect(t.extraRows, lessThanOrEqualTo(_syntheticFloors.maxExtraRows));
+    expect(
+      t.wrongUnflagged,
+      lessThanOrEqualTo(_syntheticFloors.maxWrongUnflagged),
+    );
   });
 
   test('scoring: values compare as numbers, units and ranges loosely', () {
@@ -240,6 +246,13 @@ class FixtureScore {
   final int rangeOk;
   final int nameScored;
   final int nameOk;
+
+  /// Found rows with a wrong value that carry a check hint, and that don't.
+  final int wrongFlagged;
+  final int wrongUnflagged;
+
+  /// Found rows with a right value that carry a check hint.
+  final int rightFlagged;
   final int extraRows;
   final bool? dateOk; // null: no date in the fixture
   final List<String> invented;
@@ -256,6 +269,9 @@ class FixtureScore {
     required this.rangeOk,
     required this.nameScored,
     required this.nameOk,
+    required this.wrongFlagged,
+    required this.wrongUnflagged,
+    required this.rightFlagged,
     required this.extraRows,
     required this.dateOk,
     required this.invented,
@@ -273,6 +289,9 @@ class FixtureScore {
     'range_ok': rangeOk,
     'name_scored': nameScored,
     'name_ok': nameOk,
+    'wrong_flagged': wrongFlagged,
+    'wrong_unflagged': wrongUnflagged,
+    'right_flagged': rightFlagged,
     'extra_rows': extraRows,
     'date_ok': dateOk,
     'invented': invented,
@@ -294,6 +313,7 @@ FixtureScore _score(
   final misses = <String>[];
   var found = 0, valueOk = 0, unitScored = 0, unitOk = 0;
   var rangeScored = 0, rangeOk = 0, nameScored = 0, nameOk = 0;
+  var wrongFlagged = 0, wrongUnflagged = 0, rightFlagged = 0;
 
   for (final r in f.rows) {
     final d = byCode[r.code];
@@ -302,10 +322,18 @@ FixtureScore _score(
       continue;
     }
     found++;
+    final flag = d.check == null ? '' : ' (flagged: ${d.check})';
     if (_sameValue(d.valueText, r.value)) {
       valueOk++;
+      if (d.check != null) {
+        rightFlagged++;
+        misses.add('${r.code}: right value "${d.valueText}"$flag');
+      }
     } else {
-      misses.add('${r.code}: value "${d.valueText}", expected "${r.value}"');
+      d.check == null ? wrongUnflagged++ : wrongFlagged++;
+      misses.add(
+        '${r.code}: value "${d.valueText}", expected "${r.value}"$flag',
+      );
     }
     if (r.unit != null) {
       unitScored++;
@@ -372,6 +400,9 @@ FixtureScore _score(
     rangeOk: rangeOk,
     nameScored: nameScored,
     nameOk: nameOk,
+    wrongFlagged: wrongFlagged,
+    wrongUnflagged: wrongUnflagged,
+    rightFlagged: rightFlagged,
     extraRows: extras.length,
     dateOk: dateOk,
     invented: [
@@ -425,7 +456,8 @@ bool _sameName(
 
 class Totals {
   final int expected, found, valueOk, unitScored, unitOk, rangeScored, rangeOk;
-  final int nameScored, nameOk, extraRows, datesScored, datesOk;
+  final int nameScored, nameOk, wrongFlagged, wrongUnflagged, rightFlagged;
+  final int extraRows, datesScored, datesOk;
   const Totals(
     this.expected,
     this.found,
@@ -436,6 +468,9 @@ class Totals {
     this.rangeOk,
     this.nameScored,
     this.nameOk,
+    this.wrongFlagged,
+    this.wrongUnflagged,
+    this.rightFlagged,
     this.extraRows,
     this.datesScored,
     this.datesOk,
@@ -453,6 +488,9 @@ class Totals {
       sum((x) => x.rangeOk),
       sum((x) => x.nameScored),
       sum((x) => x.nameOk),
+      sum((x) => x.wrongFlagged),
+      sum((x) => x.wrongUnflagged),
+      sum((x) => x.rightFlagged),
       sum((x) => x.extraRows),
       s.where((x) => x.dateOk != null).length,
       s.where((x) => x.dateOk == true).length,
@@ -473,6 +511,9 @@ class Totals {
     'unit_accuracy': unitAccuracy,
     'range_accuracy': rangeAccuracy,
     'name_accuracy': nameAccuracy,
+    'wrong_flagged': wrongFlagged,
+    'wrong_unflagged': wrongUnflagged,
+    'right_flagged': rightFlagged,
     'extra_rows': extraRows,
     'dates': '$datesOk/$datesScored',
   };
@@ -486,15 +527,18 @@ String _table(List<FixtureScore> scores) {
   final b = StringBuffer()
     ..writeln(
       '| Fixture | Rows | Found | Value right | Unit right | '
-      'Range right | Name right | Extra | Date |',
+      'Range right | Name right | Wrong, flagged | Right, flagged | '
+      'Extra | Date |',
     )
-    ..writeln('|---|---|---|---|---|---|---|---|---|');
+    ..writeln('|---|---|---|---|---|---|---|---|---|---|---|');
   for (final s in scores) {
     b.writeln(
       '| ${s.name} | ${s.expected} | ${_pct(s.found, s.expected)} | '
       '${_pct(s.valueOk, s.expected)} | ${_pct(s.unitOk, s.unitScored)} | '
       '${_pct(s.rangeOk, s.rangeScored)} | '
-      '${_pct(s.nameOk, s.nameScored)} | ${s.extraRows} | '
+      '${_pct(s.nameOk, s.nameScored)} | '
+      '${_pct(s.wrongFlagged, s.wrongFlagged + s.wrongUnflagged)} | '
+      '${s.rightFlagged} | ${s.extraRows} | '
       '${s.dateOk == null ? '–' : (s.dateOk! ? 'yes' : 'no')} |',
     );
   }
@@ -502,7 +546,9 @@ String _table(List<FixtureScore> scores) {
     '| **All** | ${t.expected} | ${_pct(t.found, t.expected)} | '
     '${_pct(t.valueOk, t.expected)} | ${_pct(t.unitOk, t.unitScored)} | '
     '${_pct(t.rangeOk, t.rangeScored)} | '
-    '${_pct(t.nameOk, t.nameScored)} | ${t.extraRows} | '
+    '${_pct(t.nameOk, t.nameScored)} | '
+    '${_pct(t.wrongFlagged, t.wrongFlagged + t.wrongUnflagged)} | '
+    '${t.rightFlagged} | ${t.extraRows} | '
     '${t.datesOk}/${t.datesScored} |',
   );
   return b.toString();

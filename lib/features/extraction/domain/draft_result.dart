@@ -9,12 +9,17 @@ class DraftResult {
   /// Where the row came from, for the review screen.
   final DraftSource source;
 
+  /// Why the pre-filled value should be checked against the report (it
+  /// looks misread), or null. Cleared when the person edits the value.
+  String? check;
+
   DraftResult({
     this.testName = '',
     this.valueText = '',
     this.unit = '',
     this.refText = '',
     this.source = DraftSource.manual,
+    this.check,
   });
 
   double? get valueNumeric => double.tryParse(valueText.trim().replaceAll(',', ''));

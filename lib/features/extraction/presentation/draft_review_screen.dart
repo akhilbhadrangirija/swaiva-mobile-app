@@ -252,6 +252,8 @@ class _RowEditor extends StatelessWidget {
                   isNumeric: true,
                   onChanged: (v) {
                     row.valueText = v;
+                    // The person has looked at it.
+                    row.check = null;
                     onChanged();
                   },
                 ),
@@ -267,6 +269,45 @@ class _RowEditor extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+          if (row.check != null) ...[
+            const SizedBox(height: 8),
+            _CheckHint(key: ValueKey('draft-check-$index')),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Under a pre-filled value that looks misread (D-047): a neutral ask to
+/// compare it with the paper. Saving is still allowed.
+class _CheckHint extends StatelessWidget {
+  const _CheckHint({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sw;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: c.reviewBg,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.visibility_outlined, size: 16, color: c.reviewFg),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Check this value against the report',
+              style: TextStyle(
+                fontFamily: AppTypography.fontSans,
+                fontSize: 13,
+                height: 1.35,
+                color: c.reviewFg,
+              ),
+            ),
           ),
         ],
       ),

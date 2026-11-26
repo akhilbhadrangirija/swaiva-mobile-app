@@ -16,6 +16,7 @@ ObservationEntry _obs({
   String? refRaw,
   double? refLow,
   double? refHigh,
+  double confidence = 0.9,
 }) => ObservationEntry(
   id: 'o-$code',
   docId: 'd',
@@ -31,7 +32,7 @@ ObservationEntry _obs({
   observedAt: 0,
   pageNum: 1,
   bboxJson: '[0,0,1,1]',
-  confidence: 0.9,
+  confidence: confidence,
 );
 
 void main() {
@@ -175,5 +176,84 @@ void main() {
       OnDeviceDrafts.fromText('  \n', LocalDocumentExtractor(dictionary: dict)),
       isEmpty,
     );
+  });
+
+  group('check this value (issue 007, plan step 5)', () {
+    /// The draft's check reason for one row; the row's value and range are
+    /// also the OCR text, so they count as printed.
+    String? checkOf(
+      String value,
+      String range, {
+      String code = 'CREATININE',
+      double confidence = 0.92,
+    }) => OnDeviceDrafts.fromObservations(
+      [
+        _obs(
+          code: code,
+          name: 'Test',
+          value: value,
+          refRaw: range.isEmpty ? null : range,
+          confidence: confidence,
+        ),
+      ],
+      ocrText: 'Test $value $range',
+      dictionary: dict,
+    ).single.check;
+
+    test('far outside a closed printed range', () {
+      expect(checkOf('84', '0.55-1.1'), isNotNull); // creatinine 8.1
+      expect(checkOf('82', '8.8- 10.6'), isNotNull); // calcium 8.2
+      expect(checkOf('125', '13.0-17.0'), isNotNull); // Hb 12.5
+      expect(checkOf('3', '315-365'), isNotNull); // MCHC 32.8
+      expect(checkOf('2', '20.0 - 45.0'), isNotNull); // lymphocytes 20
+    });
+
+    test('a negative value where the printed range starts at 0 or more', () {
+      expect(checkOf('-23.5', '2-10'), isNotNull);
+      expect(checkOf('-2467.5', '200-1000'), isNotNull);
+      expect(checkOf('-1', '< 5'), isNotNull);
+      expect(checkOf('-1', '0 - 5'), isNotNull);
+    });
+
+    test('a value the extractor read among other numbers', () {
+      expect(checkOf('2', '', confidence: 0.5), isNotNull);
+    });
+
+    test('no hint on ordinary results', () {
+      expect(checkOf('13.5', '13-17'), isNull);
+      expect(checkOf('250', '70-100'), isNull); // 2.5 times the top
+      expect(checkOf('11.8', '13.0 - 17.0'), isNull); // low, not far
+      expect(checkOf('9999', ''), isNull); // nothing printed to compare
+    });
+
+    test('many times an open cut-off is a real result', () {
+      expect(checkOf('150', '< 5'), isNull); // CRP
+      expect(checkOf('160.50', '< 64.00'), isNull); // IgE
+      expect(
+        checkOf('480', '0-41'),
+        isNull,
+      ); // ALT: a range from 0 is a cut-off
+    });
+
+    test('known trade-off: a very low real count gets the hint', () {
+      expect(checkOf('20000', '150000 - 450000'), isNotNull);
+    });
+
+    test('fromText flags the field-test misreads', () {
+      final rows = {
+        for (final r in OnDeviceDrafts.fromText(
+          'SERUM CREATININE H 84 mg/dl 0.55-1.1\n'
+          'LYMPHOCYTES 2 20 * 20.0 - 45.0\n'
+          'Monocytes Percentage -23.5 % 2-10\n'
+          'Hemoglobin 15 g/dl 13-18\n',
+          LocalDocumentExtractor(dictionary: dict),
+        ))
+          DraftSaver.codeFor(dict, r.testName): r.check,
+      };
+      expect(rows['CREATININE'], isNotNull);
+      expect(rows['LYMPHOCYTES'], isNotNull);
+      expect(rows['MONOCYTES'], isNotNull);
+      expect(rows['HEMOGLOBIN'], isNull);
+    });
   });
 }
