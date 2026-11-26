@@ -255,4 +255,67 @@ void main() {
       expect(rows['CALCIUM']!.valueText, '9.4');
     });
   });
+
+  group('2a: a minus sign before the value is kept', () {
+    test('negative values read as printed; ranges unchanged', () {
+      final rows = extract(
+        'Monocytes Percentage -23.5 % 2-10\n'
+        'Monocytes - Absolute Count -2467.5 /cu.mm 200-1000\n'
+        'Hemoglobin 13.5 g/dL 13-17\n',
+      );
+      expect(rows['MONOCYTES']!.valueText, '-23.5');
+      expect(rows['MONOCYTES']!.valueNumeric, -23.5);
+      expect(rows['MONOCYTES']!.refRangeLow, 2);
+      expect(rows['MONOCYTES']!.refRangeHigh, 10);
+      expect(rows['MONOCYTES_ABS']!.valueText, '-2467.5');
+      expect(rows['HEMOGLOBIN']!.valueText, '13.5');
+      expect(rows['HEMOGLOBIN']!.refRangeLow, 13);
+      final layout = extractLayout(['Monocytes Percentage -23.5 % 2-10']);
+      expect(layout['MONOCYTES']!.valueText, '-23.5');
+    });
+
+    test('a hyphen after a letter is not a sign', () {
+      final rows = extract('TSH-3.2 µIU/mL 0.27-4.20\n');
+      expect(rows['TSH']!.valueText, '3.2');
+      expect(rows['TSH']!.refRangeLow, 0.27);
+    });
+
+    test('a value after "name - " with a space is not negative', () {
+      final rows = extract('Haemoglobin - 13.5 g/dL 13.0 - 17.0\n');
+      expect(rows['HEMOGLOBIN']!.valueText, '13.5');
+    });
+  });
+
+  group('2b: two bare numbers before the unit or range mark the value', () {
+    test('a stray digit before the value: first kept, marked', () {
+      final rows = extract(
+        'LYMPHOCYTES 2 20 * 20.0 - 45.0\n'
+        'MCHC 3 328 a% 315-365\n',
+      );
+      expect(rows['LYMPHOCYTES']!.valueText, '2');
+      expect(rows['LYMPHOCYTES']!.confidence, lessThan(0.6));
+      expect(rows['MCHC']!.valueText, '3');
+      expect(rows['MCHC']!.confidence, lessThan(0.6));
+      final layout = extractLayout(['LYMPHOCYTES 2 20 * 20.0 - 45.0']);
+      expect(layout['LYMPHOCYTES']!.confidence, lessThan(0.6));
+    });
+
+    test('result then previous result: the first is kept and marked', () {
+      final row = extract('Hemoglobin 13.5 12.9 g/dL 13-17\n')['HEMOGLOBIN']!;
+      expect(row.valueText, '13.5');
+      expect(row.confidence, lessThan(0.6));
+    });
+
+    test('one value, flags and words do not mark it', () {
+      final rows = extract(
+        'Haemoglobin 11.8 L g/dL 13.0- 17.0 @ Low\n'
+        'ESR 28 mm 1st hr 0-15\n'
+        'Vitamin B12 245 pg/mL 211 - 911\n'
+        'Total Cholesterol 212 H mg/dL < 200\n',
+      );
+      for (final o in rows.values) {
+        expect(o.confidence, greaterThan(0.9), reason: o.canonicalCode);
+      }
+    });
+  });
 }

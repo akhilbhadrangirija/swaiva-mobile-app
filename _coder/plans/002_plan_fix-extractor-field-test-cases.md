@@ -108,3 +108,9 @@ Answers [issue 007](../issues/007_issue_extractor-cases-from-the-image-field-tes
   - Tests: `test/unit/ai/extractor_issue007_test.dart` (written first, failed to compile without `isPatientDetail`), `dictionary_coverage_test.dart` +14 (9 failed before). Fixture 08 committed: 10/10 rows, values, ranges; units 10/10.
   - Synthetic 62/62 rows and values, units 60/61, ranges 61/61. Real: rows 105/134, values 91/134 (was 87), units 67/105, ranges 90/105, extra rows 0 (was 2).
   - `flutter analyze` clean; `flutter test` 617 passed.
+- **Step 2 done (26 Nov 2026).** In `_parseObservationValues`, so every path gets it.
+  - 2a minus sign kept per the rule; `_pairColumns` value lines accept `-`.
+  - 2b "bare" means a number with whitespace or the line's ends on both sides, so "1st" (ESR "mm 1st hr") and "10^6" do not count. The boundary is the first unit or range after the value; with neither, nothing is marked. Confidence is the lower of the path's own and 0.5.
+  - Tests: +6 in `extractor_issue007_test.dart` (3 failed before; one test line was itself wrong, "13- 15.2" is a range, and was replaced).
+  - Real: values 93/134 (was 91: the two negative monocyte values). Synthetic unchanged (fixture 09 waits for step 3's units).
+  - `flutter analyze` clean; `flutter test` 623 passed.

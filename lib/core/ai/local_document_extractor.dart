@@ -61,6 +61,20 @@ class LocalDocumentExtractor {
   static double? _parseNum(String s) =>
       double.tryParse(s.replaceAll(',', ''));
 
+  /// A number standing alone: not glued to letters or symbols ("1st",
+  /// "10^6"), so not part of a word or a unit.
+  static final _bareNumRegex = RegExp('(?<=^|\\s)(?:$_num)(?=\\s|\$)');
+
+  /// Confidence of a row whose value is ambiguous: two or more bare numbers
+  /// sit between the name and the unit or range (issue 007). Below the 0.6
+  /// at which a draft row asks the person to check the value.
+  static const ambiguousValueConfidence = 0.5;
+
+  static double _confidence(double base, _ParsedLineValues parsed) =>
+      parsed.ambiguous && base > ambiguousValueConfidence
+      ? ambiguousValueConfidence
+      : base;
+
   /// Units as whole tokens, so `g/dL` is never read inside `µg/dL` or `fl`
   /// inside `flag` (issue 006). At one position the first listed spelling
   /// wins, so longer spellings come first.
@@ -700,7 +714,7 @@ class LocalDocumentExtractor {
   }) {
     final lines = [for (final l in rawLines) l.trim()];
     final valueOnly = RegExp(
-      '^($_num)\\s*(?:[HL*]|high|low)?\$',
+      '^-?($_num)\\s*(?:[HL*]|high|low)?\$',
       caseSensitive: false,
     );
     final rangeOnly = RegExp(
@@ -851,7 +865,7 @@ class LocalDocumentExtractor {
       observedAt: reportDate,
       pageNum: 1,
       bboxJson: jsonEncode(normalizedBbox),
-      confidence: tokenVerify.adjustedConfidence,
+      confidence: _confidence(tokenVerify.adjustedConfidence, parsed),
       isUserVerified: false,
     );
   }
@@ -999,7 +1013,7 @@ class LocalDocumentExtractor {
       observedAt: reportDate,
       pageNum: 1,
       bboxJson: jsonEncode(normalizedBbox),
-      confidence: tokenVerify.adjustedConfidence,
+      confidence: _confidence(tokenVerify.adjustedConfidence, parsed),
       isUserVerified: false,
     );
   }
@@ -1110,7 +1124,7 @@ class LocalDocumentExtractor {
       observedAt: reportDate,
       pageNum: 1,
       bboxJson: '[0.1, 0.2, 0.9, 0.25]',
-      confidence: 0.92,
+      confidence: _confidence(0.92, parsed),
       isUserVerified: false,
     );
   }
@@ -1189,12 +1203,35 @@ class LocalDocumentExtractor {
 
     if (valueMatch == null) return null;
 
-    final valText = valueMatch.group(1)!;
+    // A minus sign right before the value is part of it unless it is a
+    // range separator: it follows the start, a space or ':', not a digit
+    // or a letter (issue 007).
+    final valueStart = (testNameEnd > 0 ? testNameEnd : 0) + valueMatch.start;
+    final negative =
+        valueStart >= 1 &&
+        text[valueStart - 1] == '-' &&
+        (valueStart == 1 || ' \t:'.contains(text[valueStart - 2]));
+    final valText = '${negative ? '-' : ''}${valueMatch.group(1)!}';
     final valNumeric = _parseNum(valText);
     if (valNumeric == null) return null;
 
     // 3. Extract Unit if present
     final unitMatch = _unitRegex.firstMatch(valueAndRangeText);
+
+    // Two or more bare numbers between the name and the unit or range: a
+    // stray digit ("MCHC 3 328 %") or a previous result. The first is kept,
+    // as layouts with "result, previous result" need, but the row is marked
+    // so the review screen asks for a check (issue 007).
+    var end = -1;
+    for (final e in [rangeStart, unitMatch?.start ?? -1]) {
+      if (e > valueMatch.start && (end == -1 || e < end)) end = e;
+    }
+    final ambiguous =
+        end != -1 &&
+        _bareNumRegex
+                .allMatches(valueAndRangeText.substring(valueMatch.start, end))
+                .length >=
+            2;
     final standardizedUnit = unitMatch != null
         ? dictionary.standardizeUnit(unitMatch.group(1))
         : (def?.canonicalUnit ?? '');
@@ -1207,6 +1244,7 @@ class LocalDocumentExtractor {
       refLow: refLow,
       refHigh: refHigh,
       refRangeRaw: refRaw,
+      ambiguous: ambiguous,
     );
   }
 
@@ -1396,6 +1434,9 @@ class _ParsedLineValues {
   final double? refHigh;
   final String? refRangeRaw;
 
+  /// Two or more bare numbers before the unit or range; the first was taken.
+  final bool ambiguous;
+
   const _ParsedLineValues({
     required this.rawTestName,
     required this.valueNumeric,
@@ -1404,6 +1445,7 @@ class _ParsedLineValues {
     this.refLow,
     this.refHigh,
     this.refRangeRaw,
+    this.ambiguous = false,
   });
 }
 
