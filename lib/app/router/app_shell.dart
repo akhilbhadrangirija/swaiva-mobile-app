@@ -5,7 +5,6 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 
 import '../../app/theme/swaiva_colors.dart';
@@ -113,13 +112,9 @@ class _AppShellState extends ConsumerState<AppShell> {
 
     if (totalIngested > 0 && mounted) {
       ref.read(documentListProvider.notifier).refresh();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            '$totalIngested shared record(s) encrypted into vault!',
-          ),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('$totalIngested file(s) saved')));
     }
   }
 
@@ -127,10 +122,6 @@ class _AppShellState extends ConsumerState<AppShell> {
   Widget build(BuildContext context) {
     final c = context.sw;
     final currentIndex = widget.navigationShell.currentIndex;
-    final now = DateTime.now();
-    final dateStr =
-        '${DateFormat('EEEE').format(now)} · ${DateFormat('d MMMM').format(now)}'
-            .toUpperCase();
 
     // Ask (3) is full screen: no header, nav or add button over its input.
     final onAsk = currentIndex == 3;
@@ -145,7 +136,7 @@ class _AppShellState extends ConsumerState<AppShell> {
           children: [
             Column(
               children: [
-                if (!onAsk) ...[_buildHeader(context), _buildGreeting(dateStr)],
+                if (!onAsk) ...[_buildHeader(context), _buildGreeting()],
                 Expanded(child: widget.navigationShell),
               ],
             ),
@@ -236,8 +227,8 @@ class _AppShellState extends ConsumerState<AppShell> {
     );
   }
 
-  /// `.greeting`: time-of-day greeting and the date.
-  Widget _buildGreeting(String dateStr) {
+  /// `.greeting`: time-of-day greeting.
+  Widget _buildGreeting() {
     final c = context.sw;
     final db = ref.watch(databaseProvider);
     final name = db.getSetting('user_profile_name') ?? 'Alex';
@@ -260,14 +251,6 @@ class _AppShellState extends ConsumerState<AppShell> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: 13, color: c.textSoft),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Text(
-            dateStr,
-            style: AppTypography.eyebrow.copyWith(
-              letterSpacing: 1.0,
-              color: c.isLight ? c.textSoft : c.textMuted,
             ),
           ),
         ],

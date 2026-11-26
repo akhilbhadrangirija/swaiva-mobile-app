@@ -59,8 +59,8 @@ void main() {
 
     // Verify Modal Bottom Sheet contains Scan document and Import PDF/image options
     expect(find.text('Add a record'), findsOneWidget);
-    expect(find.text('Scan a report'), findsOneWidget);
-    expect(find.text('Upload PDF or image'), findsOneWidget);
+    expect(find.text('Scan report'), findsOneWidget);
+    expect(find.text('Upload file'), findsOneWidget);
     expect(find.text('AES-256 VAULT · OCR ON THIS PHONE'), findsOneWidget);
 
     // Dismiss sheet

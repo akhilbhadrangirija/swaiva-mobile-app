@@ -6,6 +6,7 @@ import 'package:swaiva_app/features/home/presentation/home_screen.dart';
 import 'package:swaiva_app/features/vault/presentation/vault_providers.dart';
 import 'package:swaiva_app/shared/widgets/dashed_rrect_painter.dart';
 import 'package:swaiva_app/shared/widgets/sw_components.dart';
+import 'package:swaiva_app/shared/widgets/sw_cards.dart';
 
 void main() {
   group('HomeScreen "Add a report" tile', () {
@@ -51,8 +52,8 @@ void main() {
         findsOneWidget,
       );
       // No inline scan/upload buttons on Home any more: the sheet has them.
-      expect(find.text('Scan a report'), findsNothing);
-      expect(find.text('Upload PDF or image'), findsNothing);
+      expect(find.text('Scan report'), findsNothing);
+      expect(find.text('Upload file'), findsNothing);
     });
 
     testWidgets('tapping the tile opens the sheet with scan and upload', (
@@ -65,15 +66,9 @@ void main() {
 
       expect(find.byType(SwSheet), findsOneWidget);
       expect(find.text('Add a record'), findsOneWidget);
-      expect(
-        find.widgetWithText(SwOption, 'Scan a report'),
-        findsOneWidget,
-      );
-      expect(
-        find.widgetWithText(SwOption, 'Upload PDF or image'),
-        findsOneWidget,
-      );
-      expect(find.widgetWithText(SwOption, 'Use sample reports'), findsOneWidget);
+      expect(find.widgetWithText(SwActionCard, 'Scan report'), findsOneWidget);
+      expect(find.widgetWithText(SwActionCard, 'Upload file'), findsOneWidget);
+      expect(find.widgetWithText(SwActionCard, 'Samples'), findsOneWidget);
 
       // Dismiss the sheet.
       await tester.tapAt(const Offset(20, 20));
@@ -93,7 +88,7 @@ void main() {
       await tester.pumpAndSettle();
 
       await openSheet(tester);
-      await tester.tap(find.text('Scan a report'));
+      await tester.tap(find.text('Scan report'));
       await tester.pumpAndSettle();
 
       expect(scanTapped, isTrue);
@@ -115,7 +110,7 @@ void main() {
       await tester.pumpAndSettle();
 
       await openSheet(tester);
-      await tester.tap(find.text('Upload PDF or image'));
+      await tester.tap(find.text('Upload file'));
       await tester.pumpAndSettle();
 
       expect(uploadTapped, isTrue);
@@ -123,36 +118,39 @@ void main() {
       expect(find.text('Add a record'), findsNothing); // sheet closed
     });
 
-    test('DashedRRectPainter executes painting and shouldRepaint correctly', () {
-      const painter = DashedRRectPainter(
-        color: Color(0x4D6FB1FF),
-        strokeWidth: 1.0,
-        dashWidth: 6.0,
-        dashSpace: 4.0,
-        borderRadius: 22.0,
-      );
+    test(
+      'DashedRRectPainter executes painting and shouldRepaint correctly',
+      () {
+        const painter = DashedRRectPainter(
+          color: Color(0x4D6FB1FF),
+          strokeWidth: 1.0,
+          dashWidth: 6.0,
+          dashSpace: 4.0,
+          borderRadius: 22.0,
+        );
 
-      const samePainter = DashedRRectPainter(
-        color: Color(0x4D6FB1FF),
-        strokeWidth: 1.0,
-        dashWidth: 6.0,
-        dashSpace: 4.0,
-        borderRadius: 22.0,
-      );
+        const samePainter = DashedRRectPainter(
+          color: Color(0x4D6FB1FF),
+          strokeWidth: 1.0,
+          dashWidth: 6.0,
+          dashSpace: 4.0,
+          borderRadius: 22.0,
+        );
 
-      const diffPainter = DashedRRectPainter(
-        color: Colors.red,
-        strokeWidth: 2.0,
-        dashWidth: 8.0,
-        dashSpace: 5.0,
-        borderRadius: 18.0,
-      );
+        const diffPainter = DashedRRectPainter(
+          color: Colors.red,
+          strokeWidth: 2.0,
+          dashWidth: 8.0,
+          dashSpace: 5.0,
+          borderRadius: 18.0,
+        );
 
-      const primaryPainter = DashedRRectPainter.primary();
+        const primaryPainter = DashedRRectPainter.primary();
 
-      expect(painter.shouldRepaint(samePainter), isFalse);
-      expect(painter.shouldRepaint(diffPainter), isTrue);
-      expect(primaryPainter.gradient, isNotNull);
-    });
+        expect(painter.shouldRepaint(samePainter), isFalse);
+        expect(painter.shouldRepaint(diffPainter), isTrue);
+        expect(primaryPainter.gradient, isNotNull);
+      },
+    );
   });
 }
