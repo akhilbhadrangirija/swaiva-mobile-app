@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,15 +8,18 @@ import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 
 import '../../app/theme/swaiva_colors.dart';
 import '../../app/theme/app_typography.dart';
+import '../../features/family/presentation/family_providers.dart';
+import '../../shared/widgets/sw_components.dart';
+import 'app_menu_drawer.dart';
 import '../../core/ai/local_document_extractor.dart';
 import '../../features/vault/presentation/document_ingestion_service.dart';
 import '../../features/vault/presentation/vault_providers.dart';
 import '../../shared/widgets/swaiva_icon_button.dart';
-import '../../shared/widgets/swaiva_logo.dart';
 import '../../features/extraction/presentation/report_read_flow.dart';
 
-/// Top-level application shell with custom HTML-matching Header,
-/// Greeting bar, Floating Bottom Navigation, and Ingestion Action Sheet.
+/// Top-level shell (Emerald, D-052): header with the menu and the
+/// family-alerts bell, the icon nav, the floating add button, the menu
+/// drawer and the add-record sheet.
 class AppShell extends ConsumerStatefulWidget {
   final StatefulNavigationShell navigationShell;
 
@@ -118,6 +120,8 @@ class _AppShellState extends ConsumerState<AppShell> {
     }
   }
 
+  final _scaffoldKey = GlobalKey<ScaffoldState>();
+
   @override
   Widget build(BuildContext context) {
     final c = context.sw;
@@ -125,168 +129,125 @@ class _AppShellState extends ConsumerState<AppShell> {
 
     // Ask (3) is full screen: no header, nav or add button over its input.
     final onAsk = currentIndex == 3;
-    // Both themes: the add button sits left of the pill nav on every tab
-    // but Ask. Only the colours differ by theme.
-    final showFab = !onAsk;
 
     return Scaffold(
+      key: _scaffoldKey,
       backgroundColor: c.ground,
+      drawer: AppMenuDrawer(
+        onFamily: () => context.push('/family'),
+        onPrivacy: () => widget.navigationShell.goBranch(4),
+        onSendLog: () => context.push('/audit-history'),
+      ),
+      drawerScrimColor: c.scrim,
       body: SafeArea(
         child: Stack(
           children: [
             Column(
               children: [
-                if (!onAsk) ...[_buildHeader(context), _buildGreeting()],
+                if (!onAsk) _buildHeader(context),
                 Expanded(child: widget.navigationShell),
               ],
             ),
-            if (showFab)
-              Positioned(left: 14, bottom: 12, child: _buildFab(context)),
-            if (!onAsk)
+            if (!onAsk) ...[
               Positioned(
-                left: 90,
-                right: 14,
-                bottom: 12,
+                left: 16,
+                right: 16,
+                bottom: 20,
                 child: _buildBottomNav(currentIndex),
               ),
+              Positioned(right: 20, bottom: 100, child: _buildFab(context)),
+            ],
           ],
         ),
       ),
     );
   }
 
-  /// `.header`: brand on the left, Privacy Center and alerts on the right.
+  /// Header: menu button and wordmark on the left, the family-alerts bell
+  /// (with an unread dot) on the right, a fading hairline under it.
   Widget _buildHeader(BuildContext context) {
     final c = context.sw;
-    return Container(
-      height: 70,
-      padding: const EdgeInsets.fromLTRB(18, 16, 16, 8),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    final unread = ref
+        .watch(familyInboxProvider)
+        .where((e) => !e.isRead)
+        .length;
+    return SizedBox(
+      height: 60,
+      child: Stack(
         children: [
-          Semantics(
-            button: true,
-            label: 'Swaiva home',
-            child: InkWell(
-              onTap: () => widget.navigationShell.goBranch(0),
-              borderRadius: BorderRadius.circular(12),
-              child: Row(
-                children: [
-                  SwaivaLogo(size: 30, color: c.title),
-                  const SizedBox(width: 9),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        'swaiva',
-                        style: TextStyle(
-                          fontFamily: AppTypography.fontSans,
-                          fontSize: 19,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: -0.76,
-                          height: 0.85,
-                          color: c.title,
-                        ),
-                      ),
-                      const SizedBox(height: 5),
-                      Text(
-                        'PRIVATE HEALTH MEMORY',
-                        style: TextStyle(
-                          fontFamily: AppTypography.fontMono,
-                          fontSize: 7,
-                          fontWeight: FontWeight.w500,
-                          letterSpacing: 0.91,
-                          height: 1,
-                          color: c.textMuted,
-                        ),
-                      ),
-                    ],
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 16, 0),
+            child: Row(
+              children: [
+                Tooltip(
+                  message: 'Menu',
+                  child: SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: InkWell(
+                      key: const Key('shell-menu'),
+                      customBorder: const CircleBorder(),
+                      onTap: () => _scaffoldKey.currentState?.openDrawer(),
+                      child: Icon(Icons.menu_rounded, size: 24, color: c.text),
+                    ),
                   ),
-                ],
-              ),
+                ),
+                const SizedBox(width: 4),
+                Semantics(
+                  button: true,
+                  label: 'Swaiva home',
+                  excludeSemantics: true,
+                  child: InkWell(
+                    onTap: () => widget.navigationShell.goBranch(0),
+                    borderRadius: BorderRadius.circular(8),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: Text(
+                        'SWAIVA',
+                        style: AppTypography.wordmark.copyWith(color: c.title),
+                      ),
+                    ),
+                  ),
+                ),
+                const Spacer(),
+                SwaivaIconButton(
+                  icon: const Icon(Icons.notifications_none_rounded),
+                  tooltip: unread > 0
+                      ? 'Family alerts, $unread unread'
+                      : 'Family alerts',
+                  badge: unread > 0,
+                  onPressed: () => context.push('/family'),
+                ),
+              ],
             ),
           ),
-          Row(
-            children: [
-              SwaivaIconButton(
-                icon: const Icon(Icons.notifications_none_rounded),
-                tooltip: 'Family alerts',
-                onPressed: () => context.push('/family'),
-              ),
-              const SizedBox(width: 4),
-              SwaivaIconButton(
-                icon: const Icon(Icons.shield_outlined),
-                tooltip: 'Privacy Center',
-                onPressed: () => widget.navigationShell.goBranch(4),
-              ),
-            ],
+          const Positioned(
+            left: 20,
+            right: 20,
+            bottom: 0,
+            child: SwFadeDivider(),
           ),
         ],
       ),
     );
   }
 
-  /// `.greeting`: time-of-day greeting.
-  Widget _buildGreeting() {
-    final c = context.sw;
-    final db = ref.watch(databaseProvider);
-    final name = db.getSetting('user_profile_name') ?? 'Alex';
-    final hour = DateTime.now().hour;
-    final part = hour < 12
-        ? 'morning'
-        : hour < 17
-        ? 'afternoon'
-        : 'evening';
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(19, 4, 19, 12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
-        children: [
-          Expanded(
-            child: Text(
-              'Good $part, $name',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 13, color: c.textSoft),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// `.fab`: the 58x66 add button left of the pill nav (blue on dark, ink
-  /// on light).
+  /// The 56x56 add button, floating above the nav on the right.
   Widget _buildFab(BuildContext context) {
     final c = context.sw;
-    const w = 66.0;
-    const h = 66.0;
-    final r = BorderRadius.circular(18);
+    final r = BorderRadius.circular(16);
     return Semantics(
       button: true,
       label: 'Add a record',
+      excludeSemantics: true,
       child: Container(
-        width: w,
-        height: h,
+        key: const Key('shell-add'),
+        width: 56,
+        height: 56,
         decoration: BoxDecoration(
           borderRadius: r,
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: c.fabGradient,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: c.shadow,
-              blurRadius: 30,
-              offset: const Offset(0, 12),
-            ),
-            if (!c.isLight)
-              const BoxShadow(color: Color(0x4D6FB1FF), blurRadius: 24),
-          ],
+          color: c.fabBg,
+          boxShadow: c.fabShadow,
         ),
         child: Material(
           color: Colors.transparent,
@@ -300,93 +261,66 @@ class _AppShellState extends ConsumerState<AppShell> {
     );
   }
 
-  /// `.bottom-nav`: the pill nav with a filled pill behind the active item.
-  /// Same shape in both themes; dark's bar is translucent, so it blurs what
-  /// scrolls under it.
+  /// The icon nav: a card-coloured bar (radius 10) with five 48x48 icon
+  /// buttons; the active one sits on an accent-tint square. Labels are
+  /// semantics and tooltips only (the design shows no text).
   Widget _buildBottomNav(int currentIndex) {
     final c = context.sw;
     const items = [
       _NavItem(Icons.home_outlined, Icons.home_rounded, 'Home'),
-      _NavItem(Icons.adjust_rounded, Icons.adjust_rounded, 'Timeline'),
-      _NavItem(Icons.trending_up_rounded, Icons.trending_up_rounded, 'Trends'),
+      _NavItem(Icons.view_timeline_outlined, Icons.view_timeline, 'Timeline'),
+      _NavItem(Icons.folder_open_outlined, Icons.folder_rounded, 'Records'),
       _NavItem(Icons.auto_awesome_outlined, Icons.auto_awesome, 'Ask'),
       _NavItem(Icons.person_outline_rounded, Icons.person_rounded, 'You'),
     ];
-    final radius = BorderRadius.circular(18);
-
-    final bar = Container(
-      height: 66,
-      padding: const EdgeInsets.all(6),
+    return Container(
+      key: const Key('shell-nav'),
+      height: 72,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
         color: c.navBg,
-        borderRadius: radius,
-        border: Border.all(color: c.navBorder),
-        boxShadow: [
-          BoxShadow(
-            color: c.shadow,
-            blurRadius: 30,
-            offset: const Offset(0, 12),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(c.radiusTile),
+        boxShadow: c.cardShadow,
       ),
       child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           for (var i = 0; i < items.length; i++)
-            Expanded(child: _navButton(items[i], i, currentIndex == i)),
+            _navButton(items[i], i, currentIndex == i),
         ],
-      ),
-    );
-
-    return ClipRRect(
-      borderRadius: radius,
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-        child: bar,
       ),
     );
   }
 
   Widget _navButton(_NavItem item, int index, bool selected) {
     final c = context.sw;
-    final fg = selected ? c.navActiveFg : c.navFg;
-    final icon = Icon(
-      selected ? item.selectedIcon : item.icon,
-      size: 20,
-      color: fg,
-    );
-    final label = Text(
-      item.label,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: TextStyle(
-        fontFamily: AppTypography.fontSans,
-        fontSize: 11,
-        fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-        color: fg,
-      ),
-    );
-
     return Semantics(
       button: true,
       selected: selected,
       label: item.label,
       excludeSemantics: true,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: () => widget.navigationShell.goBranch(
-          index,
-          initialLocation: index == widget.navigationShell.currentIndex,
-        ),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          margin: const EdgeInsets.symmetric(horizontal: 1),
-          decoration: BoxDecoration(
-            color: selected ? c.navActiveBg : Colors.transparent,
-            borderRadius: BorderRadius.circular(12),
+      child: Tooltip(
+        message: item.label,
+        child: InkWell(
+          key: Key('nav-${item.label.toLowerCase()}'),
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => widget.navigationShell.goBranch(
+            index,
+            initialLocation: index == widget.navigationShell.currentIndex,
           ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [icon, const SizedBox(height: 3), label],
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              color: selected ? c.navActiveBg : Colors.transparent,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(
+              selected ? item.selectedIcon : item.icon,
+              size: 24,
+              color: selected ? c.navActiveFg : c.navFg,
+            ),
           ),
         ),
       ),

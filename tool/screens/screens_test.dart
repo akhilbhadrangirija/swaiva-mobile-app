@@ -8,8 +8,8 @@
 // screen). Lives outside test/ so plain `flutter test` never runs it.
 //
 // Notes for callers:
-//  * Fonts: Roboto from the Flutter SDK stands in for 'Manrope', 'DM Mono'
-//    and 'Roboto'; MaterialIcons is loaded too (see _loadFonts).
+//  * Fonts: the app's Swaiva Sans / Swaiva Display from assets/fonts, Roboto
+//    from the Flutter SDK, and MaterialIcons (see _loadFonts).
 //  * Data: in-memory DB seeded with DemoSeed (fictional), a fake keystore and
 //    a temp vault dir, so no platform plugins are needed.
 //  * Firebase is never initialised: cloudAvailabilityProvider is left unset
@@ -83,14 +83,31 @@ Future<void> _loadFonts() async {
   final dir = '$root/bin/cache/artifacts/material_fonts';
   Future<ByteData> bytes(String f) async =>
       ByteData.sublistView(await File('$dir/$f').readAsBytes());
-  for (final family in ['Manrope', 'DM Mono', 'Roboto']) {
+  final roboto = FontLoader('Roboto');
+  for (final f in [
+    'Roboto-Regular.ttf',
+    'Roboto-Medium.ttf',
+    'Roboto-Bold.ttf',
+  ]) {
+    roboto.addFont(bytes(f));
+  }
+  await roboto.load();
+  // The app's own fonts (D-052), from assets/fonts.
+  Future<ByteData> asset(String f) async =>
+      ByteData.sublistView(await File('assets/fonts/$f').readAsBytes());
+  for (final (family, files) in [
+    (
+      'Swaiva Sans',
+      ['Regular', 'Medium', 'SemiBold', 'Bold'].map((w) => 'SwaivaSans-$w.ttf'),
+    ),
+    (
+      'Swaiva Display',
+      ['Medium', 'SemiBold', 'Bold'].map((w) => 'SwaivaDisplay-$w.ttf'),
+    ),
+  ]) {
     final loader = FontLoader(family);
-    for (final f in [
-      'Roboto-Regular.ttf',
-      'Roboto-Medium.ttf',
-      'Roboto-Bold.ttf',
-    ]) {
-      loader.addFont(bytes(f));
+    for (final f in files) {
+      loader.addFont(asset(f));
     }
     await loader.load();
   }
@@ -347,6 +364,29 @@ void main() {
       themeMode: m,
       routerConfig: createAppRouter(initialLocation: '/home'),
     ),
+  );
+  _screen(
+    'shell-records',
+    (e, m) => MaterialApp.router(
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.lightTheme,
+      darkTheme: AppTheme.darkTheme,
+      themeMode: m,
+      routerConfig: createAppRouter(initialLocation: '/records'),
+    ),
+  );
+  _screen(
+    'shell-menu',
+    (e, m) => MaterialApp.router(
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.lightTheme,
+      darkTheme: AppTheme.darkTheme,
+      themeMode: m,
+      routerConfig: createAppRouter(initialLocation: '/home'),
+    ),
+    after: (t) async {
+      await t.tap(find.byKey(const Key('shell-menu')));
+    },
   );
   _screen(
     'home',

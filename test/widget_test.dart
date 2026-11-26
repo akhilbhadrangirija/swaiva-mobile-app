@@ -40,14 +40,16 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Verify Title and Privacy Shield Action in AppBar
-    expect(find.text('swaiva'), findsOneWidget);
-    expect(find.byTooltip('Privacy Center'), findsOneWidget);
+    // Header: menu, wordmark and the family-alerts bell (D-052)
+    expect(find.text('SWAIVA'), findsOneWidget);
+    expect(find.byTooltip('Menu'), findsOneWidget);
+    expect(find.byTooltip('Family alerts'), findsOneWidget);
 
-    // Verify Bottom Navigation Destinations
-    expect(find.text('Timeline'), findsOneWidget);
-    expect(find.text('Trends'), findsOneWidget);
-    expect(find.text('Ask'), findsOneWidget);
+    // Icon nav: five tabs, labelled for screen readers
+    for (final tab in ['home', 'timeline', 'records', 'ask', 'you']) {
+      expect(find.byKey(Key('nav-$tab')), findsOneWidget);
+    }
+    expect(find.bySemanticsLabel('Records'), findsOneWidget);
 
     // Verify initial Timeline empty state
     expect(find.text('No records yet'), findsOneWidget);
@@ -67,13 +69,13 @@ void main() {
     await tester.tapAt(const Offset(20, 20));
     await tester.pumpAndSettle();
 
-    // Tap Trends Tab
-    await tester.tap(find.text('Trends'));
+    // Records tab
+    await tester.tap(find.byKey(const Key('nav-records')));
     await tester.pumpAndSettle();
-    expect(find.text('No trends yet'), findsOneWidget);
+    expect(find.byKey(const Key('records-add')), findsOneWidget);
 
     // Tap Ask & Prep Tab
-    await tester.tap(find.text('Ask'));
+    await tester.tap(find.byKey(const Key('nav-ask')));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Visit brief'), findsOneWidget);
     expect(find.byKey(const ValueKey('ask-path-chip')), findsOneWidget);
@@ -82,15 +84,27 @@ void main() {
     await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
 
-    // Tap Privacy Shield Icon in AppBar to open Privacy & Vault Center
-    await tester.tap(find.byTooltip('Privacy Center'));
+    // Open Privacy Center from the menu drawer
+    await tester.tap(find.byTooltip('Menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('menu-privacy')));
     await tester.pumpAndSettle();
     expect(find.text('Private by design.'), findsOneWidget);
     expect(find.text('Records stay\non this phone'), findsOneWidget);
     expect(find.text('Biometric App Lock'), findsOneWidget);
 
-    // Verify "You" tab in bottom navigation is selected with title inside selection
-    expect(find.text('You'), findsOneWidget);
+    // The "You" tab is selected
+    final youSquare =
+        tester
+                .widget<AnimatedContainer>(
+                  find.descendant(
+                    of: find.byKey(const Key('nav-you')),
+                    matching: find.byType(AnimatedContainer),
+                  ),
+                )
+                .decoration!
+            as BoxDecoration;
+    expect(youSquare.color, SwaivaColors.light.navActiveBg);
 
     // Tap "Wipe vault" setting to verify sheet opens unobstructed
     await tester.ensureVisible(find.text('Wipe vault'));
@@ -110,7 +124,7 @@ void main() {
   });
 
   testWidgets(
-    'Navbar selection includes both icon and title within the selection container',
+    'Nav: the active tab sits on the accent square with its filled icon',
     (WidgetTester tester) async {
       final testDb = AppDatabase.openInMemory();
 
@@ -122,68 +136,41 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Tap 'Timeline' tab to ensure selection
-      await tester.tap(find.text('Timeline'));
+      // Tap the Timeline tab: its icon sits on the accent square.
+      await tester.tap(find.byKey(const Key('nav-timeline')));
       await tester.pumpAndSettle();
 
-      // Find the AnimatedContainer ancestor of the Timeline text:
-      final timelineTextFinder = find.text('Timeline');
-      expect(timelineTextFinder, findsOneWidget);
+      BoxDecoration squareOf(String tab) =>
+          tester
+                  .widget<AnimatedContainer>(
+                    find.descendant(
+                      of: find.byKey(Key('nav-$tab')),
+                      matching: find.byType(AnimatedContainer),
+                    ),
+                  )
+                  .decoration!
+              as BoxDecoration;
 
-      final selectedContainerFinder = find.ancestor(
-        of: timelineTextFinder,
-        matching: find.byType(AnimatedContainer),
-      );
-      expect(selectedContainerFinder, findsOneWidget);
-
-      final AnimatedContainer container = tester.widget<AnimatedContainer>(
-        selectedContainerFinder,
-      );
-      final BoxDecoration decoration = container.decoration as BoxDecoration;
-      expect(decoration.color, SwaivaColors.light.navActiveBg);
-
-      // Both the icon and title text are descendants of the selection container
+      expect(squareOf('timeline').color, SwaivaColors.light.navActiveBg);
+      expect(squareOf('home').color, Colors.transparent);
       expect(
         find.descendant(
-          of: selectedContainerFinder,
-          matching: find.byIcon(Icons.adjust_rounded),
-        ),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(
-          of: selectedContainerFinder,
-          matching: find.text('Timeline'),
+          of: find.byKey(const Key('nav-timeline')),
+          matching: find.byIcon(Icons.view_timeline),
         ),
         findsOneWidget,
       );
 
-      // Switch to 'You' tab
-      await tester.tap(find.text('You'));
+      // Switch to the You tab
+      await tester.tap(find.byKey(const Key('nav-you')));
       await tester.pumpAndSettle();
-
-      final youTextFinder = find.text('You');
-      final youContainerFinder = find.ancestor(
-        of: youTextFinder,
-        matching: find.byType(AnimatedContainer),
-      );
-      final AnimatedContainer youContainer = tester.widget<AnimatedContainer>(
-        youContainerFinder,
-      );
-      final BoxDecoration youDecoration =
-          youContainer.decoration as BoxDecoration;
-      expect(youDecoration.color, SwaivaColors.light.navActiveBg);
-
-      // Both 'You' icon and title are inside the selection container
+      expect(squareOf('you').color, SwaivaColors.light.navActiveBg);
+      expect(squareOf('timeline').color, Colors.transparent);
       expect(
         find.descendant(
-          of: youContainerFinder,
+          of: find.byKey(const Key('nav-you')),
           matching: find.byIcon(Icons.person_rounded),
         ),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(of: youContainerFinder, matching: find.text('You')),
         findsOneWidget,
       );
 
@@ -238,18 +225,18 @@ void main() {
       await tester.pumpAndSettle();
 
       // Navigate to Timeline tab
-      await tester.tap(find.text('Timeline'));
+      await tester.tap(find.byKey(const Key('nav-timeline')));
       await tester.pumpAndSettle();
 
       // Verify card rendered on Timeline
       expect(find.text('Comprehensive Metabolic Panel'), findsOneWidget);
 
       // Switch to Home tab
-      await tester.tap(find.text('Home'));
+      await tester.tap(find.byKey(const Key('nav-home')));
       await tester.pumpAndSettle();
 
       // Switch back to Timeline tab
-      await tester.tap(find.text('Timeline'));
+      await tester.tap(find.byKey(const Key('nav-timeline')));
       await tester.pumpAndSettle();
 
       expect(find.text('Comprehensive Metabolic Panel'), findsOneWidget);
@@ -272,25 +259,20 @@ void main() {
       await tester.pumpAndSettle();
 
       // On initial tab (Timeline), header and navbar are visible
-      expect(find.text('Timeline'), findsOneWidget);
-      expect(find.text('Ask'), findsOneWidget);
-      expect(find.text('PRIVATE HEALTH MEMORY'), findsOneWidget);
-      expect(find.textContaining(', Alex'), findsOneWidget);
+      expect(find.byKey(const Key('shell-nav')), findsOneWidget);
+      expect(find.text('SWAIVA'), findsOneWidget);
 
       // Navigate to Ask & Prep tab
-      await tester.tap(find.text('Ask'));
+      await tester.tap(find.byKey(const Key('nav-ask')));
       await tester.pumpAndSettle();
 
       // Verify Ask & Prep screen is displayed
       expect(find.text('Ask your records'), findsOneWidget);
 
-      // Verify Top Header and Greeting Bar are hidden on Ask & Prep
-      expect(find.text('PRIVATE HEALTH MEMORY'), findsNothing);
-      expect(find.textContaining(', Alex'), findsNothing);
-
-      // Verify Floating Bottom Navigation Bar is hidden (navigation labels gone)
-      expect(find.text('Timeline'), findsNothing);
-      expect(find.text('Trends'), findsNothing);
+      // Verify the header, nav and add button are hidden on Ask & Prep
+      expect(find.text('SWAIVA'), findsNothing);
+      expect(find.byKey(const Key('shell-nav')), findsNothing);
+      expect(find.byKey(const Key('shell-add')), findsNothing);
 
       // Verify bottom input bar / text field is accessible
       expect(find.byType(TextField), findsOneWidget);
@@ -300,12 +282,9 @@ void main() {
       await tester.tap(find.byTooltip('Close'));
       await tester.pumpAndSettle();
 
-      // Verify returned to Home screen and top header & bottom navigation bar are visible again
-      expect(find.text('Timeline'), findsOneWidget);
-      expect(find.text('Trends'), findsOneWidget);
-      expect(find.text('Ask'), findsOneWidget);
-      expect(find.text('PRIVATE HEALTH MEMORY'), findsOneWidget);
-      expect(find.textContaining(', Alex'), findsOneWidget);
+      // Verify returned to Home screen and header & nav are visible again
+      expect(find.byKey(const Key('shell-nav')), findsOneWidget);
+      expect(find.text('SWAIVA'), findsOneWidget);
 
       testDb.dispose();
     },
@@ -366,7 +345,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Go to timeline
-      await tester.tap(find.text('Timeline'));
+      await tester.tap(find.byKey(const Key('nav-timeline')));
       await tester.pumpAndSettle();
 
       // Tap on document card to open Document Detail / Provenance Viewer

@@ -91,6 +91,28 @@ flutter:
   assets:
     - assets/data/
     - assets/icon/
+    - assets/fonts/OFL-SwaivaSans.txt
+    - assets/fonts/OFL-SwaivaDisplay.txt
+  # Emerald design fonts (D-052): static OFL instances, see assets/fonts/README.md.
+  fonts:
+    - family: Swaiva Sans
+      fonts:
+        - asset: assets/fonts/SwaivaSans-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/SwaivaSans-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/SwaivaSans-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/SwaivaSans-Bold.ttf
+          weight: 700
+    - family: Swaiva Display
+      fonts:
+        - asset: assets/fonts/SwaivaDisplay-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/SwaivaDisplay-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/SwaivaDisplay-Bold.ttf
+          weight: 700
 
 dependency_overrides:
   path_provider_foundation: 2.4.1

@@ -1,38 +1,40 @@
 import 'package:flutter/material.dart';
 
-/// Colour roles for both themes (D-038). Dark keeps the Cosmic Slate values
-/// the app always had; light is the same slate-blue family on a cool light
-/// ground, laid out like the design's light mode (borderless filled cards,
-/// a dark pill nav). Every text/background pair is checked for WCAG AA
-/// contrast in `test/unit/theme/contrast_test.dart`.
+/// Colour roles for both themes (D-038, Emerald palette D-052). Light is a
+/// neutral grey ground with white cards and an emerald accent; dark is the
+/// same layout on near-black with mint. Both themes share one layout: cards
+/// are borderless with a soft shadow ([cardShadow]). Every text/background
+/// pair is checked for WCAG AA contrast in
+/// `test/unit/theme/contrast_test.dart`.
 ///
 /// Read with `context.sw` (see [SwaivaColorsX]).
 @immutable
 class SwaivaColors extends ThemeExtension<SwaivaColors> {
-  /// True for the light theme. Only used where the two themes differ in
-  /// layout, not colour (borders vs. filled cards). The nav and add button
-  /// share one layout in both themes.
+  /// True for the light theme. Layout is the same in both themes; use this
+  /// only for platform details such as the status bar icons.
   final bool isLight;
 
   // Grounds and surfaces
   final Color ground; // scaffold
-  final Color deep; // darkest wells (code blocks, inputs on dark)
-  final Color surface; // settings groups, answer cards, phone card
-  final Color surfaceSub; // chips, insight rows, inner boxes on surface
-  final Color tile; // quick-action tiles, list cards on ground
-  final Color sheet; // bottom sheets
+  final Color deep; // wells: segmented-control track, code blocks
+  final Color surface; // cards, settings groups, answer cards
+  final Color surfaceSub; // chips, inner boxes on a card ("LAST UPDATED")
+  final Color tile; // cards on the ground (same as surface)
+  final Color sheet; // bottom sheets (cards inside them are outlined)
   final Color dock; // sticky bottom bars on full screens
   final Color field; // input fill
-  final Color line; // borders
-  final Color lineSoft; // row dividers
+  final Color line; // borders: round header buttons, inputs, outlined cards
+  final Color lineSoft; // row dividers inside a card
+  final Color chipLine; // outlined pills ("View All", range filters)
+  final Color fade; // the hairline fade under the header and inside cards
 
-  // Text on ground / surface
+  // Text
   final Color title;
   final Color text;
   final Color textSoft;
   final Color textMuted;
 
-  // The light "paper" cards (health story, trends, timeline preview)
+  // Paper (rendered report pages): white in both themes
   final Color paper;
   final Color paperStrong;
   final Color paperBody;
@@ -41,23 +43,38 @@ class SwaivaColors extends ThemeExtension<SwaivaColors> {
   final Color paperTint; // insight / icon fill on paper
   final Color paperAccent; // icons and links on paper
 
-  // Actions
+  // Primary / accent
   final Color primary; // primary buttons, selected chips, send
   final Color onPrimary;
   final List<Color> primaryGradient;
-  final Color highlight; // "on" fill: selected option, active toggle (light)
+  final Color highlight; // "on" fill: selected option, active toggle
   final Color onHighlight;
-  final Color highlightSoft; // selected option background
+  final Color highlightSoft; // selected option background, active nav square
   final Color link; // text buttons and links on ground/surface
   final Color focus;
+  final Color accent; // emerald icons and chart strokes on cards
 
-  // Icon chips (square on dark, white circles on light)
+  // Icon chips (tinted square behind an icon)
   final Color iconChipBg;
   final Color iconChipFg;
   final Color iconChipVioletBg;
   final Color iconChipVioletFg;
   final Color iconChipGreenBg;
   final Color iconChipGreenFg;
+
+  // Category tiles and chips (Home stat tiles, record types)
+  final Color catBlueBg;
+  final Color catBlueFg;
+  final Color catPinkBg;
+  final Color catPinkFg;
+  final Color catVioletBg;
+  final Color catVioletFg;
+
+  // Family (paired phone): indigo
+  final Color familyFg;
+  final Color familyBg;
+  final Color familyBorder;
+  final Color familyDot; // unread dot on the bell
 
   // Navigation
   final Color navBg;
@@ -75,9 +92,10 @@ class SwaivaColors extends ThemeExtension<SwaivaColors> {
   final Color toggleTrackOn;
   final Color toggleKnobOn;
 
-  // Status (badges): foreground + tinted background
+  // Status (flags)
   final Color highFg;
   final Color highBg;
+  final Color highBorder;
   final Color lowFg;
   final Color lowBg;
   final Color reviewFg;
@@ -86,16 +104,21 @@ class SwaivaColors extends ThemeExtension<SwaivaColors> {
   final Color okBg;
   final Color infoFg;
   final Color infoBg;
+  final Color infoBorder;
   final Color neutralFg;
   final Color neutralBg;
 
-  // Status on paper cards
+  // Status on paper (same in both themes)
   final Color paperHighFg;
   final Color paperLowFg;
   final Color paperReviewFg;
   final Color paperOkFg;
+  final Color paperHighBg;
+  final Color paperLowBg;
+  final Color paperReviewBg;
+  final Color paperOkBg;
 
-  // Data paths (where a record or answer went)
+  // Privacy path chips
   final Color localFg;
   final Color localBg;
   final Color localBorder;
@@ -112,7 +135,7 @@ class SwaivaColors extends ThemeExtension<SwaivaColors> {
   final Color citeFg;
   final Color citeBg;
 
-  // Warnings
+  // Notices
   final Color warnFg;
   final Color warnBg;
   final Color warnBorder;
@@ -126,23 +149,30 @@ class SwaivaColors extends ThemeExtension<SwaivaColors> {
   final Color toastFg;
   final Color shadow;
 
-  // Hero (home) gradient and glow
+  /// The soft two-layer shadow under every card and the nav bar.
+  final List<BoxShadow> cardShadow;
+
+  /// The deeper shadow under the add button.
+  final List<BoxShadow> fabShadow;
+
+  // Hero (onboarding, lock) background and glow
   final List<Color> heroGradient;
   final Color heroBorder;
-  final Color heroGlow;
-  final Color heroEm; // the highlighted word in the hero title
-  final Color? heroEmUnderline; // light: marker underline behind the word
+  final Color heroGlow; // the radial glow in the top-right of Home
+  final Color heroEm; // the highlighted word in a hero title
+  final Color? heroEmUnderline; // marker underline behind the word, if any
 
   // Charts
   final Color chartLine;
   final Color chartFill;
 
-  // Radii (light uses rounder, borderless cards)
+  // Radii: one scale in both themes
   final double radiusHero;
-  final double radiusCard;
-  final double radiusTile;
-  final double radiusButton;
-  final double radiusSheet;
+  final double radiusCard; // cards
+  final double radiusTile; // inner tiles, icon chips, menu rows
+  final double radiusButton; // full-width buttons
+  final double radiusSmall; // small buttons ("View Details")
+  final double radiusSheet; // top corners of sheets, drawer edge
 
   const SwaivaColors({
     required this.isLight,
@@ -156,6 +186,8 @@ class SwaivaColors extends ThemeExtension<SwaivaColors> {
     required this.field,
     required this.line,
     required this.lineSoft,
+    required this.chipLine,
+    required this.fade,
     required this.title,
     required this.text,
     required this.textSoft,
@@ -175,12 +207,23 @@ class SwaivaColors extends ThemeExtension<SwaivaColors> {
     required this.highlightSoft,
     required this.link,
     required this.focus,
+    required this.accent,
     required this.iconChipBg,
     required this.iconChipFg,
     required this.iconChipVioletBg,
     required this.iconChipVioletFg,
     required this.iconChipGreenBg,
     required this.iconChipGreenFg,
+    required this.catBlueBg,
+    required this.catBlueFg,
+    required this.catPinkBg,
+    required this.catPinkFg,
+    required this.catVioletBg,
+    required this.catVioletFg,
+    required this.familyFg,
+    required this.familyBg,
+    required this.familyBorder,
+    required this.familyDot,
     required this.navBg,
     required this.navBorder,
     required this.navFg,
@@ -195,6 +238,7 @@ class SwaivaColors extends ThemeExtension<SwaivaColors> {
     required this.toggleKnobOn,
     required this.highFg,
     required this.highBg,
+    required this.highBorder,
     required this.lowFg,
     required this.lowBg,
     required this.reviewFg,
@@ -203,12 +247,17 @@ class SwaivaColors extends ThemeExtension<SwaivaColors> {
     required this.okBg,
     required this.infoFg,
     required this.infoBg,
+    required this.infoBorder,
     required this.neutralFg,
     required this.neutralBg,
     required this.paperHighFg,
     required this.paperLowFg,
     required this.paperReviewFg,
     required this.paperOkFg,
+    required this.paperHighBg,
+    required this.paperLowBg,
+    required this.paperReviewBg,
+    required this.paperOkBg,
     required this.localFg,
     required this.localBg,
     required this.localBorder,
@@ -232,6 +281,8 @@ class SwaivaColors extends ThemeExtension<SwaivaColors> {
     required this.toastBg,
     required this.toastFg,
     required this.shadow,
+    required this.cardShadow,
+    required this.fabShadow,
     required this.heroGradient,
     required this.heroBorder,
     required this.heroGlow,
@@ -243,221 +294,284 @@ class SwaivaColors extends ThemeExtension<SwaivaColors> {
     required this.radiusCard,
     required this.radiusTile,
     required this.radiusButton,
+    required this.radiusSmall,
     required this.radiusSheet,
   });
 
-  /// Cosmic Slate: the app's existing dark palette.
-  static const dark = SwaivaColors(
-    isLight: false,
-    ground: Color(0xFF0B0E12),
-    deep: Color(0xFF070A0E),
-    surface: Color(0xFF131B25),
-    surfaceSub: Color(0x0AFFFFFF),
-    tile: Color(0x09FFFFFF),
-    sheet: Color(0xFF10171F),
-    dock: Color(0xF50B0E12),
-    field: Color(0x0DFFFFFF),
-    line: Color(0x1FCADDEF),
-    lineSoft: Color(0x14CADDEF),
-    title: Color(0xFFEEF7FF),
-    text: Color(0xFFDCE7EF),
-    textSoft: Color(0xFF9DB5C8),
-    textMuted: Color(0xFF8296A7),
-    paper: Color(0xFFEDF3F8),
-    paperStrong: Color(0xFF1F3447),
-    paperBody: Color(0xFF4D6579),
-    paperMuted: Color(0xFF536B7F),
-    paperLine: Color(0x171F3447),
-    paperTint: Color(0x2E6FB1FF),
-    paperAccent: Color(0xFF155E9F),
-    primary: Color(0xFFB4D7FF),
-    onPrimary: Color(0xFF0B0E12),
-    primaryGradient: [Color(0xFFB4D7FF), Color(0xFF8FB9F5)],
-    highlight: Color(0xFFB4D7FF),
-    onHighlight: Color(0xFF0B0E12),
-    highlightSoft: Color(0x14B4D7FF),
-    link: Color(0xFF6FB1FF),
-    focus: Color(0xFF6FB1FF),
-    iconChipBg: Color(0x2E6FB1FF),
-    iconChipFg: Color(0xFFB4D7FF),
-    iconChipVioletBg: Color(0x33B6A2FF),
-    iconChipVioletFg: Color(0xFFD8CCFF),
-    iconChipGreenBg: Color(0x333D9A7A),
-    iconChipGreenFg: Color(0xFF8FE0BD),
-    navBg: Color(0xEB0F1821),
-    navBorder: Color(0x2BCADDEF),
-    navFg: Color(0xFF8296A7),
-    navActiveFg: Color(0xFFB4D7FF),
-    navActiveBg: Color(0x266FB1FF),
-    fabBg: Color(0xFFB4D7FF),
-    fabGradient: [Color(0xFFB4D7FF), Color(0xFF8FB9F5)],
-    fabFg: Color(0xFF0B0E12),
-    toggleTrackOff: Color(0xFF2A3846),
-    toggleKnobOff: Color(0xFFC7D4DF),
-    toggleTrackOn: Color(0xFF3479B9),
-    toggleKnobOn: Color(0xFFFFFFFF),
-    highFg: Color(0xFFE08A57),
-    highBg: Color(0x26D9773F),
-    lowFg: Color(0xFFA297F5),
-    lowBg: Color(0x298B7CF0),
-    reviewFg: Color(0xFFE2B53A),
-    reviewBg: Color(0x29D3A21C),
-    okFg: Color(0xFF56B893),
-    okBg: Color(0x243D9A7A),
-    infoFg: Color(0xFF6FB1FF),
-    infoBg: Color(0x266FB1FF),
-    neutralFg: Color(0xFF9FB2C2),
-    neutralBg: Color(0x1F8CA0B1),
-    paperHighFg: Color(0xFF93451B),
-    paperLowFg: Color(0xFF5B4BC4),
-    paperReviewFg: Color(0xFF715706),
-    paperOkFg: Color(0xFF1F6B52),
-    localFg: Color(0xFF8FE0BD),
-    localBg: Color(0x1A3D9A7A),
-    localBorder: Color(0x593D9A7A),
-    cloudFg: Color(0xFFD8CCFF),
-    cloudBg: Color(0x1AB6A2FF),
-    cloudBorder: Color(0x4DB6A2FF),
-    userBubble: Color(0xFF1D4ED8),
-    onUserBubble: Color(0xFFFFFFFF),
-    answerBg: Color(0xFF131B25),
-    answerBorder: Color(0x2E6FB1FF),
-    answerText: Color(0xFFDBE6EE),
-    citeFg: Color(0xFF9FCBFF),
-    citeBg: Color(0x246FB1FF),
-    warnFg: Color(0xFFEFCF73),
-    warnBg: Color(0x1FD3A21C),
-    warnBorder: Color(0x4DD3A21C),
-    dangerFg: Color(0xFFFFB0A0),
-    dangerBg: Color(0x24D95A3F),
-    dangerBorder: Color(0x66FF8C6E),
-    scrim: Color(0x99030609),
-    toastBg: Color(0xFFE9F2FA),
-    toastFg: Color(0xFF1F3447),
-    shadow: Color(0x73000000),
-    heroGradient: [Color(0xFF101923), Color(0xFF0D1721), Color(0xFF10233A)],
-    heroBorder: Color(0x218FC5FF),
-    heroGlow: Color(0x336FB1FF),
-    heroEm: Color(0xFF89C6FF),
-    heroEmUnderline: null,
-    chartLine: Color(0xFF3479B9),
-    chartFill: Color(0x406FB1FF),
-    radiusHero: 20,
-    radiusCard: 18,
-    radiusTile: 16,
-    radiusButton: 12,
-    radiusSheet: 22,
-  );
-
-  /// Light: the same slate-blue family on a cool light ground. Ink takes the
-  /// design's black, pastel blue takes its "on" accent.
+  /// Emerald light: grey ground, white cards, ink text, emerald accent.
   static const light = SwaivaColors(
     isLight: true,
-    ground: Color(0xFFE3E9EF),
-    deep: Color(0xFFDDE4EB),
-    surface: Color(0xFFFBFCFD),
-    surfaceSub: Color(0xFFEEF2F6),
-    tile: Color(0xFFEBF0F4),
-    sheet: Color(0xFFF2F5F8),
-    dock: Color(0xF5E3E9EF),
-    field: Color(0xFFFBFCFD),
-    line: Color(0x1A0B0E12),
-    lineSoft: Color(0x120B0E12),
-    title: Color(0xFF0B0E12),
-    text: Color(0xFF0B0E12),
-    textSoft: Color(0xFF3E4E5C),
-    textMuted: Color(0xFF56677A),
-    paper: Color(0xFFFBFCFD),
-    paperStrong: Color(0xFF0B0E12),
-    paperBody: Color(0xFF3E4E5C),
-    paperMuted: Color(0xFF56677A),
-    paperLine: Color(0x120B0E12),
-    paperTint: Color(0xFFEEF2F6),
-    paperAccent: Color(0xFF155E9F),
-    primary: Color(0xFF0B0E12),
-    onPrimary: Color(0xFFF2F5F8),
-    primaryGradient: [Color(0xFF0B0E12), Color(0xFF0B0E12)],
-    highlight: Color(0xFFB4D7FF),
-    onHighlight: Color(0xFF0B0E12),
-    highlightSoft: Color(0xFFDCEBFF),
-    link: Color(0xFF155E9F),
-    focus: Color(0xFF155E9F),
-    iconChipBg: Color(0xFFFFFFFF),
-    iconChipFg: Color(0xFF0B0E12),
-    iconChipVioletBg: Color(0xFFFFFFFF),
-    iconChipVioletFg: Color(0xFF0B0E12),
-    iconChipGreenBg: Color(0xFFFFFFFF),
-    iconChipGreenFg: Color(0xFF0B0E12),
-    navBg: Color(0xFF0B0E12),
+    ground: Color(0xFFF5F6FA),
+    deep: Color(0xFFE9EBEF),
+    surface: Color(0xFFFFFFFF),
+    surfaceSub: Color(0xFFF1F2F4),
+    tile: Color(0xFFFFFFFF),
+    sheet: Color(0xFFF5F6FA),
+    dock: Color(0xF5F5F6FA),
+    field: Color(0xFFFFFFFF),
+    line: Color(0xFFE4E6EB),
+    lineSoft: Color(0xFFF0F1F4),
+    chipLine: Color(0xFFDADCE1),
+    fade: Color(0x4D80858F),
+    title: Color(0xFF1C1C1E),
+    text: Color(0xFF1C1C1E),
+    textSoft: Color(0xFF4A4F57),
+    textMuted: Color(
+      0xFF676B72,
+    ), // design #6B6F76, darkened for AA on tinted tiles
+    paper: Color(0xFFFFFFFF),
+    paperStrong: Color(0xFF1C1C1E),
+    paperBody: Color(0xFF4A4F57),
+    paperMuted: Color(0xFF6B6F76),
+    paperLine: Color(0x14101828),
+    paperTint: Color(0xFFE7F8F0),
+    paperAccent: Color(0xFF047857),
+    primary: Color(0xFF047857),
+    onPrimary: Color(0xFFFFFFFF),
+    primaryGradient: [Color(0xFF047857), Color(0xFF047857)],
+    highlight: Color(0xFF047857),
+    onHighlight: Color(0xFFFFFFFF),
+    highlightSoft: Color(0xFFE7F8F0),
+    link: Color(0xFF047857),
+    focus: Color(0xFF047857),
+    accent: Color(0xFF059669),
+    iconChipBg: Color(0xFFE7F8F0),
+    iconChipFg: Color(0xFF047857),
+    iconChipVioletBg: Color(0xFFEEEAFD),
+    iconChipVioletFg: Color(0xFF5B48B8),
+    iconChipGreenBg: Color(0xFFE7F8F0),
+    iconChipGreenFg: Color(0xFF047857),
+    catBlueBg: Color(0xFFE3F2FD),
+    catBlueFg: Color(0xFF2F86C8),
+    catPinkBg: Color(0xFFFDE8EC),
+    catPinkFg: Color(0xFFE0537A),
+    catVioletBg: Color(0xFFEEEAFD),
+    catVioletFg: Color(0xFF7C6BE0),
+    familyFg: Color(0xFF3949AB),
+    familyBg: Color(0xFFE8EAF9),
+    familyBorder: Color(0xFFC5CAF0),
+    familyDot: Color(0xFF4F5BD5),
+    navBg: Color(0xFFFFFFFF),
     navBorder: Color(0x00000000),
-    navFg: Color(0xFF9AA9B6),
-    navActiveFg: Color(0xFF0B0E12),
-    navActiveBg: Color(0xFFFBFCFD),
-    fabBg: Color(0xFF0B0E12),
-    fabGradient: [Color(0xFF0B0E12), Color(0xFF0B0E12)],
-    fabFg: Color(0xFFB4D7FF),
-    toggleTrackOff: Color(0xFFDDE4EB),
-    toggleKnobOff: Color(0xFF66778A),
-    toggleTrackOn: Color(0xFFB4D7FF),
-    toggleKnobOn: Color(0xFF0B0E12),
-    highFg: Color(0xFF9A4314),
-    highBg: Color(0xFFF6DCCB),
-    lowFg: Color(0xFF4D3FA0),
-    lowBg: Color(0xFFE6E1F6),
-    reviewFg: Color(0xFF6E5200),
-    reviewBg: Color(0xFFF5E6B3),
-    okFg: Color(0xFF1F6B52),
-    okBg: Color(0xFFD6EFE5),
-    infoFg: Color(0xFF0B0E12),
-    infoBg: Color(0xFFDCEBFF),
-    neutralFg: Color(0xFF3E4E5C),
-    neutralBg: Color(0xFFEBF0F4),
-    paperHighFg: Color(0xFF9A4314),
-    paperLowFg: Color(0xFF4D3FA0),
-    paperReviewFg: Color(0xFF6E5200),
-    paperOkFg: Color(0xFF1F6B52),
-    localFg: Color(0xFF1F6B52),
-    localBg: Color(0xFFD6EFE5),
-    localBorder: Color(0x00000000),
-    cloudFg: Color(0xFF4D3FA0),
-    cloudBg: Color(0xFFEBE6F7),
-    cloudBorder: Color(0x00000000),
-    userBubble: Color(0xFF0B0E12),
-    onUserBubble: Color(0xFFF2F5F8),
-    answerBg: Color(0xFFFBFCFD),
+    navFg: Color(0xFF6B6F76),
+    navActiveFg: Color(0xFF047857),
+    navActiveBg: Color(0xFFE7F8F0),
+    fabBg: Color(0xFF047857),
+    fabGradient: [Color(0xFF047857), Color(0xFF047857)],
+    fabFg: Color(0xFFFFFFFF),
+    toggleTrackOff: Color(0xFFDADCE1),
+    toggleKnobOff: Color(0xFF6B6F76),
+    toggleTrackOn: Color(0xFF047857),
+    toggleKnobOn: Color(0xFFFFFFFF),
+    highFg: Color(0xFFB42318),
+    highBg: Color(0xFFFEECEA),
+    highBorder: Color(0xFFF7C1BB),
+    lowFg: Color(0xFF5B48B8),
+    lowBg: Color(0xFFEFEBFF),
+    reviewFg: Color(0xFF92400E),
+    reviewBg: Color(0xFFFEF3C7),
+    okFg: Color(0xFF047857),
+    okBg: Color(0xFFE7F8F0),
+    infoFg: Color(0xFF0369A1),
+    infoBg: Color(0xFFE0F2FE),
+    infoBorder: Color(0xFFBAE0F8),
+    neutralFg: Color(0xFF3F4A5A),
+    neutralBg: Color(0xFFEEF1F5),
+    paperHighFg: Color(0xFFB42318),
+    paperLowFg: Color(0xFF5B48B8),
+    paperReviewFg: Color(0xFF92400E),
+    paperOkFg: Color(0xFF047857),
+    paperHighBg: Color(0xFFFEECEA),
+    paperLowBg: Color(0xFFEFEBFF),
+    paperReviewBg: Color(0xFFFEF3C7),
+    paperOkBg: Color(0xFFE7F8F0),
+    localFg: Color(0xFF047857),
+    localBg: Color(0xFFE7F8F0),
+    localBorder: Color(0xFFB7E8D2),
+    cloudFg: Color(0xFF0369A1),
+    cloudBg: Color(0xFFE0F2FE),
+    cloudBorder: Color(0xFFBAE0F8),
+    userBubble: Color(0xFF047857),
+    onUserBubble: Color(0xFFFFFFFF),
+    answerBg: Color(0xFFFFFFFF),
     answerBorder: Color(0x00000000),
-    answerText: Color(0xFF0B0E12),
-    citeFg: Color(0xFF155E9F),
-    citeBg: Color(0xFFDCEBFF),
-    warnFg: Color(0xFF6E5200),
-    warnBg: Color(0xFFF5E6B3),
-    warnBorder: Color(0x00000000),
-    dangerFg: Color(0xFFA8361C),
-    dangerBg: Color(0xFFF8E1DA),
-    dangerBorder: Color(0x00000000),
-    scrim: Color(0x4D0B0E12),
-    toastBg: Color(0xFF0B0E12),
-    toastFg: Color(0xFFF2F5F8),
-    shadow: Color(0x330B0E12),
-    heroGradient: [Color(0xFFFBFCFD), Color(0xFFFBFCFD), Color(0xFFF4F8FC)],
+    answerText: Color(0xFF1C1C1E),
+    citeFg: Color(0xFF047857),
+    citeBg: Color(0xFFE7F8F0),
+    warnFg: Color(0xFF92400E),
+    warnBg: Color(0xFFFEF3C7),
+    warnBorder: Color(0xFFF5D58A),
+    dangerFg: Color(0xFFB42318),
+    dangerBg: Color(0xFFFEECEA),
+    dangerBorder: Color(0xFFF7C1BB),
+    scrim: Color(0x73101828),
+    toastBg: Color(0xFF1C1C1E),
+    toastFg: Color(0xFFF2F3F5),
+    shadow: Color(0x1F101828),
+    cardShadow: [
+      BoxShadow(color: Color(0x0A101828), blurRadius: 2, offset: Offset(0, 1)),
+      BoxShadow(color: Color(0x0F101828), blurRadius: 24, offset: Offset(0, 8)),
+    ],
+    fabShadow: [
+      BoxShadow(
+        color: Color(0x47047857),
+        blurRadius: 24,
+        offset: Offset(0, 10),
+      ),
+    ],
+    heroGradient: [Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0xFFF2FBF7)],
     heroBorder: Color(0x00000000),
-    heroGlow: Color(0xB3B4D7FF),
-    heroEm: Color(0xFF0B0E12),
-    heroEmUnderline: Color(0xFFB4D7FF),
-    chartLine: Color(0xFF155E9F),
-    chartFill: Color(0x40B4D7FF),
-    radiusHero: 20,
-    radiusCard: 18,
-    radiusTile: 16,
+    heroGlow: Color(0x2410B981),
+    heroEm: Color(0xFF047857),
+    heroEmUnderline: null,
+    chartLine: Color(0xFF059669),
+    chartFill: Color(0x2410B981),
+    radiusHero: 12,
+    radiusCard: 12,
+    radiusTile: 10,
     radiusButton: 12,
-    radiusSheet: 22,
+    radiusSmall: 9,
+    radiusSheet: 24,
   );
 
-  /// Border for cards and tiles: a hairline on dark, none on light.
-  BorderSide get cardSide =>
-      isLight ? BorderSide.none : BorderSide(color: line);
+  /// Emerald dark: near-black ground, graphite cards, mint accent.
+  static const dark = SwaivaColors(
+    isLight: false,
+    ground: Color(0xFF0F1115),
+    deep: Color(0xFF22262D),
+    surface: Color(0xFF1A1D23),
+    surfaceSub: Color(0xFF262A31),
+    tile: Color(0xFF1A1D23),
+    sheet: Color(0xFF14171C),
+    dock: Color(0xF50F1115),
+    field: Color(0xFF1A1D23),
+    line: Color(0xFF2C3038),
+    lineSoft: Color(0xFF262A31),
+    chipLine: Color(0xFF3A3F48),
+    fade: Color(0x4D80858F),
+    title: Color(0xFFF2F3F5),
+    text: Color(0xFFF2F3F5),
+    textSoft: Color(0xFFC3C7CE),
+    textMuted: Color(0xFF9AA0A8),
+    paper: Color(0xFFFFFFFF),
+    paperStrong: Color(0xFF1C1C1E),
+    paperBody: Color(0xFF4A4F57),
+    paperMuted: Color(0xFF6B6F76),
+    paperLine: Color(0x14101828),
+    paperTint: Color(0xFFE7F8F0),
+    paperAccent: Color(0xFF047857),
+    primary: Color(0xFF34D399),
+    onPrimary: Color(0xFF062E22),
+    primaryGradient: [Color(0xFF34D399), Color(0xFF34D399)],
+    highlight: Color(0xFF34D399),
+    onHighlight: Color(0xFF062E22),
+    highlightSoft: Color(0xFF0F2E24),
+    link: Color(0xFF34D399),
+    focus: Color(0xFF34D399),
+    accent: Color(0xFF34D399),
+    iconChipBg: Color(0xFF0F2E24),
+    iconChipFg: Color(0xFF34D399),
+    iconChipVioletBg: Color(0xFF241F40),
+    iconChipVioletFg: Color(0xFFB9AAF5),
+    iconChipGreenBg: Color(0xFF0F2E24),
+    iconChipGreenFg: Color(0xFF34D399),
+    catBlueBg: Color(0xFF13283A),
+    catBlueFg: Color(0xFF3B9BE0),
+    catPinkBg: Color(0xFF3A1C26),
+    catPinkFg: Color(0xFFE0537A),
+    catVioletBg: Color(0xFF241F40),
+    catVioletFg: Color(0xFF7C6BE0),
+    familyFg: Color(0xFFA5B0F5),
+    familyBg: Color(0xFF1E2547),
+    familyBorder: Color(0xFF36427A),
+    familyDot: Color(0xFF6C78E8),
+    navBg: Color(0xFF1A1D23),
+    navBorder: Color(0x00000000),
+    navFg: Color(0xFF8A9099),
+    navActiveFg: Color(0xFF34D399),
+    navActiveBg: Color(0xFF0F2E24),
+    fabBg: Color(0xFF34D399),
+    fabGradient: [Color(0xFF34D399), Color(0xFF34D399)],
+    fabFg: Color(0xFF062E22),
+    toggleTrackOff: Color(0xFF3A3F48),
+    toggleKnobOff: Color(0xFF9AA0A8),
+    toggleTrackOn: Color(0xFF34D399),
+    toggleKnobOn: Color(0xFF062E22),
+    highFg: Color(0xFFFF8A80),
+    highBg: Color(0xFF3A1A18),
+    highBorder: Color(0xFF6B2A24),
+    lowFg: Color(0xFFB9AAF5),
+    lowBg: Color(0xFF262040),
+    reviewFg: Color(0xFFF5C451),
+    reviewBg: Color(0xFF3A2F10),
+    okFg: Color(0xFF34D399),
+    okBg: Color(0xFF0F2E24),
+    infoFg: Color(0xFF7CC4F2),
+    infoBg: Color(0xFF0F2A3D),
+    infoBorder: Color(0xFF1E4A66),
+    neutralFg: Color(0xFFC3C7CE),
+    neutralBg: Color(0xFF262A31),
+    paperHighFg: Color(0xFFB42318),
+    paperLowFg: Color(0xFF5B48B8),
+    paperReviewFg: Color(0xFF92400E),
+    paperOkFg: Color(0xFF047857),
+    paperHighBg: Color(0xFFFEECEA),
+    paperLowBg: Color(0xFFEFEBFF),
+    paperReviewBg: Color(0xFFFEF3C7),
+    paperOkBg: Color(0xFFE7F8F0),
+    localFg: Color(0xFF34D399),
+    localBg: Color(0xFF0F2E24),
+    localBorder: Color(0xFF1E5A44),
+    cloudFg: Color(0xFF7CC4F2),
+    cloudBg: Color(0xFF0F2A3D),
+    cloudBorder: Color(0xFF1E4A66),
+    userBubble: Color(0xFF34D399),
+    onUserBubble: Color(0xFF062E22),
+    answerBg: Color(0xFF1A1D23),
+    answerBorder: Color(0x00000000),
+    answerText: Color(0xFFF2F3F5),
+    citeFg: Color(0xFF34D399),
+    citeBg: Color(0xFF0F2E24),
+    warnFg: Color(0xFFF5C451),
+    warnBg: Color(0xFF3A2F10),
+    warnBorder: Color(0xFF6B5A1A),
+    dangerFg: Color(0xFFFF8A80),
+    dangerBg: Color(0xFF3A1A18),
+    dangerBorder: Color(0xFF6B2A24),
+    scrim: Color(0x99000000),
+    toastBg: Color(0xFFF2F3F5),
+    toastFg: Color(0xFF1C1C1E),
+    shadow: Color(0x66000000),
+    cardShadow: [
+      BoxShadow(color: Color(0x4D000000), blurRadius: 2, offset: Offset(0, 1)),
+      BoxShadow(color: Color(0x59000000), blurRadius: 24, offset: Offset(0, 8)),
+    ],
+    fabShadow: [
+      BoxShadow(
+        color: Color(0x66000000),
+        blurRadius: 24,
+        offset: Offset(0, 10),
+      ),
+    ],
+    heroGradient: [Color(0xFF1A1D23), Color(0xFF1A1D23), Color(0xFF12241E)],
+    heroBorder: Color(0x00000000),
+    heroGlow: Color(0x1A34D399),
+    heroEm: Color(0xFF34D399),
+    heroEmUnderline: null,
+    chartLine: Color(0xFF34D399),
+    chartFill: Color(0x1A34D399),
+    radiusHero: 12,
+    radiusCard: 12,
+    radiusTile: 10,
+    radiusButton: 12,
+    radiusSmall: 9,
+    radiusSheet: 24,
+  );
 
-  Border? get cardBorder => isLight ? null : Border.all(color: line);
+  /// Cards have no border in either theme; they sit on [cardShadow].
+  BorderSide get cardSide => BorderSide.none;
+
+  Border? get cardBorder => null;
 
   @override
   SwaivaColors copyWith() => this;
@@ -472,5 +586,5 @@ class SwaivaColors extends ThemeExtension<SwaivaColors> {
 extension SwaivaColorsX on BuildContext {
   /// The current theme's colour roles.
   SwaivaColors get sw =>
-      Theme.of(this).extension<SwaivaColors>() ?? SwaivaColors.dark;
+      Theme.of(this).extension<SwaivaColors>() ?? SwaivaColors.light;
 }

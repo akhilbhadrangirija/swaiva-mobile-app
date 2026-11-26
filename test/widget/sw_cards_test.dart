@@ -75,9 +75,10 @@ void main() {
           ),
           findsNWidgets(2),
         );
-        final one = tester.getTopLeft(find.text('One'));
-        final two = tester.getTopLeft(find.text('Two'));
-        final three = tester.getTopLeft(find.text('Three'));
+        // Labels are centred in their tiles (D-052), so compare centres.
+        final one = tester.getCenter(find.text('One'));
+        final two = tester.getCenter(find.text('Two'));
+        final three = tester.getCenter(find.text('Three'));
         expect(two.dx, greaterThan(one.dx));
         expect(three.dy, greaterThan(one.dy));
         expect(three.dx, one.dx);

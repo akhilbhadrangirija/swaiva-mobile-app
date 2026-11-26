@@ -10,6 +10,7 @@ import '../../features/privacy_firewall/presentation/audit_history_screen.dart';
 import '../../features/privacy_firewall/presentation/privacy_vault_center_screen.dart';
 import '../../features/provenance_viewer/presentation/provenance_viewer_screen.dart';
 import '../../features/qa/presentation/ask_prep_screen.dart';
+import '../../features/records/presentation/records_screen.dart';
 import '../../features/timeline/presentation/timeline_screen.dart';
 import '../../features/trends/presentation/trends_screen.dart';
 import 'app_shell.dart';
@@ -22,9 +23,8 @@ final GlobalKey<NavigatorState> _homeNavigatorKey = GlobalKey<NavigatorState>(
 );
 final GlobalKey<NavigatorState> _timelineNavigatorKey =
     GlobalKey<NavigatorState>(debugLabel: 'timeline');
-final GlobalKey<NavigatorState> _trendsNavigatorKey = GlobalKey<NavigatorState>(
-  debugLabel: 'trends',
-);
+final GlobalKey<NavigatorState> _recordsNavigatorKey =
+    GlobalKey<NavigatorState>(debugLabel: 'records');
 final GlobalKey<NavigatorState> _askPrepNavigatorKey =
     GlobalKey<NavigatorState>(debugLabel: 'askPrep');
 final GlobalKey<NavigatorState> _youNavigatorKey = GlobalKey<NavigatorState>(
@@ -58,7 +58,8 @@ GoRouter createAppRouter({String initialLocation = '/timeline'}) => GoRouter(
           ],
         ),
 
-        // Branch 1: Timeline / Memory
+        // Branch 1: Timeline, with Trends as its second view (the design's
+        // "Timeline views" switch); both keep the Timeline tab selected.
         StatefulShellBranch(
           navigatorKey: _timelineNavigatorKey,
           routes: [
@@ -66,16 +67,20 @@ GoRouter createAppRouter({String initialLocation = '/timeline'}) => GoRouter(
               path: '/timeline',
               builder: (context, state) => const TimelineScreen(),
             ),
-          ],
-        ),
-
-        // Branch 2: Trends
-        StatefulShellBranch(
-          navigatorKey: _trendsNavigatorKey,
-          routes: [
             GoRoute(
               path: '/trends',
               builder: (context, state) => const TrendsScreen(),
+            ),
+          ],
+        ),
+
+        // Branch 2: Records
+        StatefulShellBranch(
+          navigatorKey: _recordsNavigatorKey,
+          routes: [
+            GoRoute(
+              path: '/records',
+              builder: (context, state) => const RecordsScreen(),
             ),
           ],
         ),

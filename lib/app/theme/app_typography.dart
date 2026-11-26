@@ -2,67 +2,121 @@ import 'package:flutter/material.dart';
 
 import 'swaiva_colors.dart';
 
-/// Type scale from the design: Manrope for UI and headings, DM Mono for
-/// numbers, codes and eyebrows. Styles here carry no colour; take colours
-/// from `context.sw` (D-038) so both themes work.
+/// Type scale from the Emerald design (D-052): Swaiva Display (Space
+/// Grotesk) for h1–h3 and section heads, Swaiva Sans (Google Sans Flex) for
+/// everything else. Both are bundled in `assets/fonts/`. Styles here carry no
+/// colour; take colours from `context.sw` (D-038) so both themes work.
 class AppTypography {
   AppTypography._();
 
-  static const String fontSans = 'Manrope';
-  static const String fontMono = 'DM Mono';
+  static const String fontSans = 'Swaiva Sans';
+  static const String fontDisplay = 'Swaiva Display';
 
-  /// `.eyebrow`: 500 11px DM Mono, 0.12em, uppercase (11 is the floor). Use with
-  /// `.copyWith(color: c.textMuted)` (or `c.paperMuted` on paper).
+  /// The design has no monospace face; numbers, codes and eyebrows use the
+  /// sans with tabular figures. Kept as a name so older call sites compile.
+  static const String fontMono = fontSans;
+
+  static const List<FontFeature> tabular = [FontFeature.tabularFigures()];
+
+  /// Small caps label ("LAST UPDATED :"): 500 11px, 0.04em, uppercase (11 is
+  /// the floor). Use with `.copyWith(color: c.textSoft)`.
   static const TextStyle eyebrow = TextStyle(
-    fontFamily: fontMono,
+    fontFamily: fontSans,
     fontSize: 11,
     fontWeight: FontWeight.w500,
-    height: 1.0,
-    letterSpacing: 1.2,
+    height: 1.2,
+    letterSpacing: 0.44,
   );
 
-  /// `h1`: 32px, 1.05, -0.055em, 500.
-  static const TextStyle h1 = TextStyle(
+  /// Section head (`h2` "YOUR RECORDS"): Display 15px 500, 0.03em. Pass the
+  /// text upper-cased.
+  static const TextStyle section = TextStyle(
+    fontFamily: fontDisplay,
+    fontSize: 15,
+    fontWeight: FontWeight.w500,
+    height: 1.3,
+    letterSpacing: 0.45,
+  );
+
+  /// Wordmark `SWAIVA`: 700 17px, 0.08em.
+  static const TextStyle wordmark = TextStyle(
     fontFamily: fontSans,
+    fontSize: 17,
+    fontWeight: FontWeight.w700,
+    height: 1.2,
+    letterSpacing: 1.36,
+  );
+
+  /// `h1` ("Health Memory"): Display 32px 500, -0.02em.
+  static const TextStyle h1 = TextStyle(
+    fontFamily: fontDisplay,
     fontSize: 32,
     fontWeight: FontWeight.w500,
-    height: 1.05,
-    letterSpacing: -1.76,
+    height: 1.15,
+    letterSpacing: -0.64,
   );
 
-  /// `h2`: 20px, 1.2, -0.045em, 600.
+  /// Lead line above an h1 ("Welcome back to your"): 18px 400.
+  static const TextStyle lead = TextStyle(
+    fontFamily: fontSans,
+    fontSize: 18,
+    fontWeight: FontWeight.w400,
+    height: 1.3,
+  );
+
+  /// `h2` (screen titles in sub screens): Display 22px 600, -0.01em.
   static const TextStyle h2 = TextStyle(
-    fontFamily: fontSans,
-    fontSize: 20,
-    fontWeight: FontWeight.w600,
-    height: 1.2,
-    letterSpacing: -0.9,
-  );
-
-  /// Sheet title (`.sheet h3`): 20px, -0.03em, 600.
-  static const TextStyle sheetTitle = TextStyle(
-    fontFamily: fontSans,
-    fontSize: 20,
+    fontFamily: fontDisplay,
+    fontSize: 22,
     fontWeight: FontWeight.w600,
     height: 1.25,
-    letterSpacing: -0.6,
+    letterSpacing: -0.22,
   );
 
-  /// `.metric strong`: 27px, -0.05em, 700.
+  /// `h3` (profile card name, card headings): Display 18px 600, -0.01em.
+  static const TextStyle h3 = TextStyle(
+    fontFamily: fontDisplay,
+    fontSize: 18,
+    fontWeight: FontWeight.w600,
+    height: 1.3,
+    letterSpacing: -0.18,
+  );
+
+  /// Sheet title: Display 20px 600.
+  static const TextStyle sheetTitle = TextStyle(
+    fontFamily: fontDisplay,
+    fontSize: 20,
+    fontWeight: FontWeight.w600,
+    height: 1.3,
+    letterSpacing: -0.2,
+  );
+
+  /// Big value ("110 mg/dL"): 24px 600, -0.01em, tabular.
   static const TextStyle metricLarge = TextStyle(
     fontFamily: fontSans,
-    fontSize: 27,
-    fontWeight: FontWeight.w700,
-    letterSpacing: -1.35,
+    fontSize: 24,
+    fontWeight: FontWeight.w600,
+    height: 1.2,
+    letterSpacing: -0.24,
+    fontFeatures: tabular,
+  );
+
+  /// Stat tile value ("03"): 18px 500, tabular.
+  static const TextStyle metricTile = TextStyle(
+    fontFamily: fontSans,
+    fontSize: 18,
+    fontWeight: FontWeight.w500,
+    height: 1.25,
+    fontFeatures: tabular,
   );
 
   static const TextStyle metricUnit = TextStyle(
     fontFamily: fontSans,
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: FontWeight.w500,
   );
 
-  /// Card title (`.qa b`, `.scopy b`, `.opt b`): 14px 600.
+  /// Card / row title: 14px 600.
   static const TextStyle cardTitle = TextStyle(
     fontFamily: fontSans,
     fontSize: 14,
@@ -70,27 +124,36 @@ class AppTypography {
     height: 1.3,
   );
 
-  /// Card subtitle (`.scopy small`): 12px, 1.4.
+  /// Card / row meta line: 12px, 16px line.
   static const TextStyle cardSub = TextStyle(
     fontFamily: fontSans,
     fontSize: 12,
     fontWeight: FontWeight.w400,
-    height: 1.4,
+    height: 1.33,
   );
 
-  /// Badge (`.badge`): 500 11px DM Mono, 0.04em.
+  /// Status pill ("1 high"): 600 11px.
   static const TextStyle badge = TextStyle(
-    fontFamily: fontMono,
+    fontFamily: fontSans,
     fontSize: 11,
-    fontWeight: FontWeight.w500,
-    letterSpacing: 0.4,
+    fontWeight: FontWeight.w600,
+    height: 1.2,
   );
 
-  /// Chip (`.chip`): 500 11px DM Mono.
+  /// Chip text: 600 11px.
   static const TextStyle chip = TextStyle(
-    fontFamily: fontMono,
+    fontFamily: fontSans,
     fontSize: 11,
-    fontWeight: FontWeight.w500,
+    fontWeight: FontWeight.w600,
+    height: 1.2,
+  );
+
+  /// Button label: 600 15px.
+  static const TextStyle button = TextStyle(
+    fontFamily: fontSans,
+    fontSize: 15,
+    fontWeight: FontWeight.w600,
+    height: 1.2,
   );
 
   static const TextStyle bodyLarge = TextStyle(
@@ -98,14 +161,13 @@ class AppTypography {
     fontSize: 16,
     fontWeight: FontWeight.w400,
     height: 1.5,
-    letterSpacing: -0.16,
   );
 
   static const TextStyle bodyMedium = TextStyle(
     fontFamily: fontSans,
     fontSize: 14,
     fontWeight: FontWeight.w400,
-    height: 1.5,
+    height: 1.45,
   );
 
   static const TextStyle bodySmall = TextStyle(
@@ -118,19 +180,15 @@ class AppTypography {
   static TextTheme textTheme(SwaivaColors c) => TextTheme(
     displayLarge: h1.copyWith(color: c.title),
     displayMedium: TextStyle(
-      fontFamily: fontSans,
+      fontFamily: fontDisplay,
       fontSize: 28,
       fontWeight: FontWeight.w600,
-      letterSpacing: -1.4,
+      letterSpacing: -0.28,
       color: c.title,
     ),
+    headlineSmall: h2.copyWith(color: c.title),
     titleLarge: h2.copyWith(color: c.title),
-    titleMedium: TextStyle(
-      fontFamily: fontSans,
-      fontSize: 16,
-      fontWeight: FontWeight.w600,
-      color: c.text,
-    ),
+    titleMedium: h3.copyWith(fontSize: 16, color: c.text),
     titleSmall: cardTitle.copyWith(color: c.text),
     bodyLarge: bodyLarge.copyWith(color: c.text),
     bodyMedium: bodyMedium.copyWith(color: c.textSoft),
@@ -149,10 +207,10 @@ class AppTypography {
       color: c.textMuted,
     ),
     labelSmall: TextStyle(
-      fontFamily: fontMono,
+      fontFamily: fontSans,
       fontSize: 11,
       fontWeight: FontWeight.w500,
-      letterSpacing: 0.8,
+      letterSpacing: 0.44,
       color: c.textMuted,
     ),
   );
