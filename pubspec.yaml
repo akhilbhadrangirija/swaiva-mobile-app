@@ -1,7 +1,7 @@
 name: swaiva_app
 description: "Swaiva - Source-Cited Personal Health Memory"
 publish_to: 'none'
-version: 1.0.2+9
+version: 1.0.3+12
 
 environment:
   sdk: ^3.13.2
