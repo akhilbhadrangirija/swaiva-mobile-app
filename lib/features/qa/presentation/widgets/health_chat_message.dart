@@ -54,7 +54,7 @@ class HealthChatMessage extends StatelessWidget {
 
     final c = context.sw;
     final tail = Radius.circular(c.isLight ? 6 : 4);
-    final round = Radius.circular(c.isLight ? 22 : 18);
+    final round = Radius.circular(c.radiusTile);
 
     final sources = structured.hasSources
         ? structured.sources

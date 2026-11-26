@@ -839,7 +839,7 @@ class _AskPrepScreenState extends ConsumerState<AskPrepScreen> {
             padding: const EdgeInsets.all(5),
             decoration: BoxDecoration(
               color: c.isLight ? c.surface : c.field,
-              borderRadius: BorderRadius.circular(c.isLight ? 26 : 18),
+              borderRadius: BorderRadius.circular(c.radiusTile),
               border: c.isLight ? null : Border.all(color: c.line),
             ),
             child: Row(
@@ -881,7 +881,7 @@ class _AskPrepScreenState extends ConsumerState<AskPrepScreen> {
   }
 
   Widget _quickChip(SwaivaColors c, String label, String question) {
-    final r = BorderRadius.circular(c.isLight ? 18 : 14);
+    final r = BorderRadius.circular(12);
     return Center(
       child: Material(
         color: c.isLight ? c.surface : c.tile,

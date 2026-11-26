@@ -206,7 +206,7 @@ class _RowEditor extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(12, 10, 4, 12),
       decoration: BoxDecoration(
         color: c.isLight ? c.surface : c.tile,
-        borderRadius: BorderRadius.circular(c.isLight ? 22 : 16),
+        borderRadius: BorderRadius.circular(c.radiusTile),
         border: c.cardBorder,
       ),
       child: Column(

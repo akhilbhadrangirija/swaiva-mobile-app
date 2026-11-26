@@ -144,7 +144,7 @@ class _AppShellState extends ConsumerState<AppShell> {
               Positioned(left: 14, bottom: 12, child: _buildFab(context)),
             if (!onAsk)
               Positioned(
-                left: 82,
+                left: 90,
                 right: 14,
                 bottom: 12,
                 child: _buildBottomNav(currentIndex),
@@ -262,9 +262,9 @@ class _AppShellState extends ConsumerState<AppShell> {
   /// on light).
   Widget _buildFab(BuildContext context) {
     final c = context.sw;
-    const w = 58.0;
+    const w = 66.0;
     const h = 66.0;
-    final r = BorderRadius.circular(22);
+    final r = BorderRadius.circular(18);
     return Semantics(
       button: true,
       label: 'Add a record',
@@ -293,7 +293,7 @@ class _AppShellState extends ConsumerState<AppShell> {
           child: InkWell(
             borderRadius: r,
             onTap: () => _openAddRecordSheet(context),
-            child: Center(child: Icon(Icons.add, color: c.fabFg, size: 24)),
+            child: Center(child: Icon(Icons.add, color: c.fabFg, size: 26)),
           ),
         ),
       ),
@@ -312,7 +312,7 @@ class _AppShellState extends ConsumerState<AppShell> {
       _NavItem(Icons.auto_awesome_outlined, Icons.auto_awesome, 'Ask'),
       _NavItem(Icons.person_outline_rounded, Icons.person_rounded, 'You'),
     ];
-    final radius = BorderRadius.circular(26);
+    final radius = BorderRadius.circular(18);
 
     final bar = Container(
       height: 66,
@@ -372,7 +372,7 @@ class _AppShellState extends ConsumerState<AppShell> {
       label: item.label,
       excludeSemantics: true,
       child: InkWell(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(12),
         onTap: () => widget.navigationShell.goBranch(
           index,
           initialLocation: index == widget.navigationShell.currentIndex,
@@ -382,7 +382,7 @@ class _AppShellState extends ConsumerState<AppShell> {
           margin: const EdgeInsets.symmetric(horizontal: 1),
           decoration: BoxDecoration(
             color: selected ? c.navActiveBg : Colors.transparent,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(12),
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,

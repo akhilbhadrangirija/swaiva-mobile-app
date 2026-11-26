@@ -40,7 +40,7 @@ class _SourceCitationSectionState extends State<SourceCitationSection> {
   Widget build(BuildContext context) {
     if (widget.sources.isEmpty) return const SizedBox.shrink();
     final c = context.sw;
-    final radius = BorderRadius.circular(c.isLight ? 18 : 14);
+    final radius = BorderRadius.circular(12);
 
     if (widget.embedded) {
       return Column(

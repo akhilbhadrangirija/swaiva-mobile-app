@@ -23,7 +23,7 @@ class LabTrendSection extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
       decoration: BoxDecoration(
         color: c.surfaceSub,
-        borderRadius: BorderRadius.circular(c.isLight ? 18 : 14),
+        borderRadius: BorderRadius.circular(12),
         border: c.cardBorder,
       ),
       child: Column(

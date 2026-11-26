@@ -644,7 +644,7 @@ class _PrivacyVisual extends StatelessWidget {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: c.isLight ? c.surface : null,
-        borderRadius: BorderRadius.circular(c.isLight ? 30 : 28),
+        borderRadius: BorderRadius.circular(c.radiusHero),
         border: c.isLight ? null : Border.all(color: c.heroBorder),
         gradient: RadialGradient(
           center: Alignment.centerLeft,
@@ -778,7 +778,7 @@ class AppearanceSetting extends ConsumerWidget {
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(c.isLight ? 26 : 18),
+        borderRadius: BorderRadius.circular(c.radiusCard),
         border: c.isLight ? null : Border.all(color: c.line),
       ),
       child: Row(
@@ -820,7 +820,7 @@ class _AppearancePill extends StatelessWidget {
       Appearance.dark => Icons.dark_mode_outlined,
     };
     final fg = selected ? c.onPrimary : c.textSoft;
-    final r = BorderRadius.circular(c.isLight ? 22 : 14);
+    final r = BorderRadius.circular(12);
     return Semantics(
       button: true,
       selected: selected,

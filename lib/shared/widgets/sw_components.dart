@@ -146,7 +146,7 @@ class PathBanner extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(c.isLight ? 16 : 12),
+        borderRadius: BorderRadius.circular(12),
         border: c.isLight ? null : Border.all(color: border),
       ),
       child: Row(
@@ -190,7 +190,7 @@ class SwTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.sw;
-    final r = BorderRadius.circular(radius ?? (c.isLight ? 22 : 18));
+    final r = BorderRadius.circular(radius ?? c.radiusTile);
     final bg =
         color ??
         (selected
@@ -273,7 +273,7 @@ class SettingsGroup extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 2),
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(c.isLight ? 26 : 22),
+        borderRadius: BorderRadius.circular(c.radiusCard),
         border: c.isLight ? null : Border.all(color: const Color(0x0FCADDEF)),
       ),
       child: Column(children: rows),
@@ -675,7 +675,7 @@ class SwOption extends StatelessWidget {
         onTap: onTap,
         selected: selected,
         padding: const EdgeInsets.all(13),
-        radius: c.isLight ? 22 : 16,
+        radius: c.radiusTile,
         child: Row(
           children: [
             IconChip(icon, tone: tone, size: 40, iconSize: 20),

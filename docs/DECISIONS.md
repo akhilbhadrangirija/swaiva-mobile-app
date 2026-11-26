@@ -314,3 +314,4 @@ Plan `_coder/plans/004_plan_card-based-redesign.md`. The owner found the screens
 - **Snackbars:** 6 words or fewer.
 - **Keep:** every `Key`, tooltip and semantics label; routes; providers and behaviour; colours only from `context.sw`; text of 11 or more; both themes; contrast pairs; no "encrypt" in family strings; no new packages.
 - **Tests:** a test asserting removed prose is updated in the same commit to assert the new short copy or the info sheet; privacy, consent, compliance and DoD assertions keep their meaning.
+- **Corners (owner feedback, 26 Nov):** one tighter scale in both themes: hero 20, card 18, tile 16, button 12, sheet 22 (light was 32/28/28/22/32). Nav bar 18 with a 12 active pill (concentric with its 6 inset); the add button is a 66×66 square matching the nav height. Chips and filter pills stay round.
