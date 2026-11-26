@@ -30,7 +30,7 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
     'All',
     'Labs',
     'Meds',
-    'Visits & discharge',
+    'Visits',
     'Out of range',
   ];
 
@@ -57,17 +57,27 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
                 (d.providerName?.toLowerCase().contains(q) ?? false)) {
               return true;
             }
-            final obs = db.getObservationsForDocument(d.id, profileId: profileId);
-            if (obs.any((o) =>
-                o.rawTestName.toLowerCase().contains(q) ||
-                o.canonicalCode.toLowerCase().contains(q) ||
-                '${o.valueText} ${o.unit ?? ""}'.toLowerCase().contains(q))) {
+            final obs = db.getObservationsForDocument(
+              d.id,
+              profileId: profileId,
+            );
+            if (obs.any(
+              (o) =>
+                  o.rawTestName.toLowerCase().contains(q) ||
+                  o.canonicalCode.toLowerCase().contains(q) ||
+                  '${o.valueText} ${o.unit ?? ""}'.toLowerCase().contains(q),
+            )) {
               return true;
             }
-            final meds = db.getMedicationsForDocument(d.id, profileId: profileId);
-            return meds.any((m) =>
-                m.drugNameRaw.toLowerCase().contains(q) ||
-                (m.genericName?.toLowerCase().contains(q) ?? false));
+            final meds = db.getMedicationsForDocument(
+              d.id,
+              profileId: profileId,
+            );
+            return meds.any(
+              (m) =>
+                  m.drugNameRaw.toLowerCase().contains(q) ||
+                  (m.genericName?.toLowerCase().contains(q) ?? false),
+            );
           }).toList();
 
     // Group documents by Month/Year
@@ -85,8 +95,10 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
     final c = context.sw;
     final pillIndex = isAbnormalOnly
         ? _filters.indexOf('Out of range')
-        : _filters.indexWhere((f) =>
-              f != 'Out of range' && _mapFilterToDbChip(f) == selectedFilter);
+        : _filters.indexWhere(
+            (f) =>
+                f != 'Out of range' && _mapFilterToDbChip(f) == selectedFilter,
+          );
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -136,17 +148,9 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
               ),
             ],
 
-            // `.subview` heading
-            const SubviewHeader(
-              eyebrow: 'CONNECTED HISTORY',
-              title: 'Your health,\n',
-              titleEm: 'over time.',
-              lede: 'Every record as part of one connected story.',
-            ),
-
             // `.filters`
             Padding(
-              padding: const EdgeInsets.only(top: 18, bottom: 12),
+              padding: const EdgeInsets.only(top: 4, bottom: 12),
               child: FilterPills(
                 labels: _filters,
                 selected: pillIndex < 0 ? 0 : pillIndex,
@@ -185,25 +189,17 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
                   color: c.text,
                 ),
                 decoration: InputDecoration(
-                  hintText: 'Search tests, labs, medicines…',
+                  hintText: 'Search',
                   hintStyle: TextStyle(
                     fontFamily: AppTypography.fontSans,
                     fontSize: 13.5,
                     color: c.textMuted,
                   ),
-                  prefixIcon: Icon(
-                    Icons.search,
-                    size: 16,
-                    color: c.textMuted,
-                  ),
+                  prefixIcon: Icon(Icons.search, size: 16, color: c.textMuted),
                   suffixIcon: _searchQuery.isNotEmpty
                       ? IconButton(
                           tooltip: 'Clear search',
-                          icon: Icon(
-                            Icons.clear,
-                            size: 16,
-                            color: c.textMuted,
-                          ),
+                          icon: Icon(Icons.clear, size: 16, color: c.textMuted),
                           onPressed: () {
                             _searchController.clear();
                             setState(() {
@@ -234,21 +230,10 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // `.month`
-                    Padding(
-                      padding: const EdgeInsets.only(
-                        top: 16,
-                        bottom: 8,
-                        left: 4,
-                      ),
-                      child: Eyebrow(monthKey),
-                    ),
+                    GroupTitle(monthKey),
 
                     // `.mrec` rows
-                    ...docsInMonth.asMap().entries.map((entry) {
-                      final idx = entry.key;
-                      final doc = entry.value;
-                      final isLast = idx == docsInMonth.length - 1;
+                    ...docsInMonth.map((doc) {
                       final observations = db.getObservationsForDocument(
                         doc.id,
                         profileId: profileId,
@@ -257,7 +242,6 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
                       return TimelineDocumentCard(
                         document: doc,
                         observations: observations,
-                        isLastInGroup: isLast,
                         onExtractTap: () => _extractFactsForDocument(doc),
                         onDeleteTap: () => _confirmDeleteDocument(doc),
                         onTap: () {
@@ -305,7 +289,7 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
         return 'Lab Reports';
       case 'Meds':
         return 'Prescriptions';
-      case 'Visits & discharge':
+      case 'Visits':
         return 'Discharge Summaries';
       default:
         return 'All';
@@ -317,31 +301,25 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
     if (isSearch) {
       return const Padding(
         padding: EdgeInsets.only(top: 14),
-        child: EmptyState(
-          title: 'Nothing matches',
-          body: 'Try a test name, lab or medicine.',
-        ),
+        child: EmptyState(icon: Icons.search_off_rounded, title: 'No matches'),
       );
     }
     return Padding(
       padding: const EdgeInsets.only(top: 14),
       child: EmptyState(
-        title: 'Your Health Timeline is Clean',
-        body: 'No records yet. Tap + to scan or upload your first report, '
-            'or load sample records to test.',
+        icon: Icons.timeline_rounded,
+        title: 'No records yet',
         action: SwButton(
-          'Load Sample Lab Reports',
+          'Load samples',
           icon: Icons.dataset_outlined,
           small: true,
           expand: false,
           onPressed: () async {
             await ref.read(documentListProvider.notifier).seedDemoData();
             if (context.mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Sample lab reports loaded into vault!'),
-                ),
-              );
+              ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(const SnackBar(content: Text('Samples loaded')));
             }
           },
         ),
@@ -350,45 +328,39 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
   }
 
   Future<void> _confirmDeleteDocument(DocumentEntry doc) async {
-    await showSwSheet<void>(
-      context,
-      (ctx) {
-        return SwSheet(
-          title: 'Delete this document?',
-          subtitle:
-              '“${doc.title}” and its linked clinical facts will be permanently removed from the vault. Citations that point to it will disappear.',
-          children: [
-            const SizedBox(height: 4),
-            SwButton.danger(
-              'Delete document',
-              icon: Icons.delete_outline,
-              onPressed: () async {
-                Navigator.pop(ctx);
-                await ref
-                    .read(documentVaultRepositoryProvider)
-                    .deleteDocument(doc.id);
-                ref.read(documentListProvider.notifier).refresh();
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Document and linked facts deleted.'),
-                    ),
-                  );
-                }
-              },
-            ),
-            const SizedBox(height: 8),
-            SwButton.ghost('Cancel', onPressed: () => Navigator.pop(ctx)),
-          ],
-        );
-      },
-    );
+    await showSwSheet<void>(context, (ctx) {
+      return SwSheet(
+        title: 'Delete this document?',
+        subtitle: 'Its results are removed. Answers lose this source.',
+        children: [
+          const SizedBox(height: 4),
+          SwButton.danger(
+            'Delete document',
+            icon: Icons.delete_outline,
+            onPressed: () async {
+              Navigator.pop(ctx);
+              await ref
+                  .read(documentVaultRepositoryProvider)
+                  .deleteDocument(doc.id);
+              ref.read(documentListProvider.notifier).refresh();
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Document deleted')),
+                );
+              }
+            },
+          ),
+          const SizedBox(height: 8),
+          SwButton.ghost('Cancel', onPressed: () => Navigator.pop(ctx)),
+        ],
+      );
+    });
   }
 
   Future<void> _extractFactsForDocument(DocumentEntry doc) async {
     setState(() {
       _isExtracting = true;
-      _extractingStatus = 'Extracting facts from "${doc.title}"...';
+      _extractingStatus = 'Reading results…';
     });
 
     try {
@@ -415,20 +387,15 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              factCount > 0
-                  ? 'Extracted $factCount lab facts from "${doc.title}"!'
-                  : 'No numeric lab facts identified in "${doc.title}".',
+              factCount > 0 ? '$factCount results read' : 'No results found',
             ),
           ),
         );
       }
-    } catch (e) {
+    } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Extraction failed: $e'),
-          ),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Reading failed')));
       }
     } finally {
       if (mounted) {

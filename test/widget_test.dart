@@ -50,7 +50,7 @@ void main() {
     expect(find.text('Ask'), findsOneWidget);
 
     // Verify initial Timeline empty state
-    expect(find.text('Your Health Timeline is Clean'), findsOneWidget);
+    expect(find.text('No records yet'), findsOneWidget);
 
     // Verify FAB (+) exists and opens Add a Record bottom sheet
     expect(find.byIcon(Icons.add), findsOneWidget);
