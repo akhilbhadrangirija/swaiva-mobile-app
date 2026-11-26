@@ -1,7 +1,7 @@
 ---
 title: Emerald redesign of every screen
 description: Restyle the whole app to the Emerald prototype (swaiva-mobile-emerald-2.html), with its palette, fonts, header, icon nav, menu drawer, Records tab and per-screen layouts. Foundation first, then one page per commit on branch feat/emerald-redesign.
-status: wip
+status: closed
 createdDate: 2026-11-26
 modifiedDate: 2026-11-26
 ---
@@ -57,3 +57,11 @@ One page per commit. Page 1 ran in this worktree; at the owner's request ("use s
 | 6 | Family | `c5b24d9` | Indigo pair card with stats, share-alerts switch, alert list, QR sheet, scan screen. Not built: Show/Scan switch and design-only action cards. |
 | 7 | Onboarding + lock | `d97f43a` | Four slides in the new look; lock screen with Unlock button and the no-screen-lock notice. Not built: "Open Android settings" (no native channel). |
 | — | Merges + sweep | `09c02d0`, `03e52bc` | Harness conflicts resolved by keeping every page's captures. Arrow glyph fallback to Swaiva Display; lab prefix dropped from recent titles; colour-literal allowlist tightened. 755 tests. |
+| — | Visual sweep | `46f7fc0` | A review agent checked every capture in both themes. Fixed: full-width empty states, 14px segment labels (design), soft shadows in the harness (tests paint `BoxShadow` unblurred unless `debugDisableShadows` is off; the "grey band" under cards was that, not the app). 755 tests. Debug APK `dist/swaiva-1.0.2-build8-debug.apk`. |
+
+## Open (for the owner)
+
+- **Not built, would change behaviour or need new data:** the ShareIn confirm sheet (shared files are saved directly today), "Open Android settings" on the no-lock screen (needs a native channel), Ask's urgent-care card / template amber note / "sent to Google" box (grounding changes), the Family Show/Scan switch, page-level range pills on Trends, a relationship label for the paired person ("Amma" is the stored name).
+- **Copy kept because tests assert it:** add-sheet tiles "Scan report" / "Upload file" / "Samples", review title "Check results".
+- **To check on a phone:** fonts, shadows and arrows (→ ↗ come from Swaiva Display as a fallback; ▲ ▼ ✓ from the system font).
+- The no-lock notice on the lock screen is reachable only if the lock screen is shown on a phone without a screen lock, which D-037 avoids; it is kept for that state.
