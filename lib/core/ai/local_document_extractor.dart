@@ -15,6 +15,7 @@ import '../database/models/medication_entry.dart';
 import '../database/models/observation_entry.dart';
 import '../normalizer/biomarker_dictionary.dart';
 import '../normalizer/ocr_token_verifier.dart';
+import '../normalizer/printed_number.dart';
 
 class LocalExtractionSummary {
   final String? detectedProvider;
@@ -54,12 +55,12 @@ class LocalDocumentExtractor {
     : _uuid = uuid ?? const Uuid();
 
   /// A printed number: thousands grouping, Indian or Western (`7,800`,
-  /// `2,50,000`), or a plain decimal (issue 006).
-  static const _num = r'\d{1,3}(?:,\d{2,3})+(?:\.\d+)?|\d+(?:\.\d+)?';
+  /// `2,50,000`; issue 006), a decimal comma (`0,17`, `17,0`; issue 008) or
+  /// a plain decimal. See [PrintedNumber].
+  static const _num = PrintedNumber.pattern;
   static final _numRegex = RegExp('($_num)');
 
-  static double? _parseNum(String s) =>
-      double.tryParse(s.replaceAll(',', ''));
+  static double? _parseNum(String s) => PrintedNumber.parse(s);
 
   /// A number standing alone: not glued to letters or symbols ("1st",
   /// "10^6"), so not part of a word or a unit.
@@ -933,7 +934,7 @@ class LocalDocumentExtractor {
 
     final tokenVerify = OcrTokenVerifier.verifyNumericToken(
       valueNumeric: parsed.valueNumeric,
-      valueText: parsed.valueText,
+      valueText: parsed.printedValue,
       rawOcrText: fullOcrText,
       originalConfidence: 0.95,
     );
@@ -999,12 +1000,14 @@ class LocalDocumentExtractor {
       return null;
     }
 
-    final valText = match.group(2)!;
-    final valNumeric = _parseNum(valText);
+    final valNumeric = _parseNum(match.group(2)!);
     if (valNumeric == null) return null;
+    final valText = PrintedNumber.withDecimalPoints(match.group(2)!);
 
     final rawUnit = match.group(3);
-    final rawRange = match.group(4);
+    final rawRange = match.group(4) == null
+        ? null
+        : PrintedNumber.withDecimalPoints(match.group(4)!);
 
     final canonical = rawName.toUpperCase().replaceAll(
       RegExp(r'[^A-Z0-9]'),
@@ -1083,7 +1086,7 @@ class LocalDocumentExtractor {
 
     final tokenVerify = OcrTokenVerifier.verifyNumericToken(
       valueNumeric: parsed.valueNumeric,
-      valueText: parsed.valueText,
+      valueText: parsed.printedValue,
       rawOcrText: fullOcrText,
       originalConfidence: 0.95,
     );
@@ -1151,12 +1154,14 @@ class LocalDocumentExtractor {
       return null;
     }
 
-    final valText = match.group(2)!;
-    final valNumeric = _parseNum(valText);
+    final valNumeric = _parseNum(match.group(2)!);
     if (valNumeric == null) return null;
+    final valText = PrintedNumber.withDecimalPoints(match.group(2)!);
 
     final rawUnit = match.group(3);
-    final rawRange = match.group(4);
+    final rawRange = match.group(4) == null
+        ? null
+        : PrintedNumber.withDecimalPoints(match.group(4)!);
 
     final canonical = rawName.toUpperCase().replaceAll(
       RegExp(r'[^A-Z0-9]'),
@@ -1292,19 +1297,19 @@ class LocalDocumentExtractor {
       rangeEnd = rangeMatch.end;
       refLow = _parseNum(rangeMatch.group(1)!);
       refHigh = _parseNum(rangeMatch.group(2)!);
-      refRaw = rangeMatch.group(0);
+      refRaw = PrintedNumber.withDecimalPoints(rangeMatch.group(0)!);
     } else if (ltMatch != null) {
       rangeStart = ltMatch.start;
       rangeEnd = ltMatch.end;
       refLow = 0.0;
       refHigh = _parseNum(ltMatch.group(1)!);
-      refRaw = ltMatch.group(0);
+      refRaw = PrintedNumber.withDecimalPoints(ltMatch.group(0)!);
     } else if (gtMatch != null) {
       rangeStart = gtMatch.start;
       rangeEnd = gtMatch.end;
       refLow = _parseNum(gtMatch.group(1)!);
       refHigh = null;
-      refRaw = gtMatch.group(0);
+      refRaw = PrintedNumber.withDecimalPoints(gtMatch.group(0)!);
     }
 
     // 2. The value: the first number outside the range, the bands and the
@@ -1334,9 +1339,12 @@ class LocalDocumentExtractor {
         valueStart >= 1 &&
         text[valueStart - 1] == '-' &&
         (valueStart == 1 || ' \t:'.contains(text[valueStart - 2]));
-    final valText = '${negative ? '-' : ''}${valueMatch.group(1)!}';
-    final valNumeric = _parseNum(valText);
+    final printedValue = '${negative ? '-' : ''}${valueMatch.group(1)!}';
+    final valNumeric = _parseNum(printedValue);
     if (valNumeric == null) return null;
+    // Shown and saved with a decimal point: the report prints one and OCR
+    // misread it (issue 008).
+    final valText = PrintedNumber.withDecimalPoints(printedValue);
 
     // 3. Extract Unit if present. "Ratio" before the value is the end of
     // the test's name ("BUN / Creatinine Ratio 3.07"), not its unit.
@@ -1374,6 +1382,7 @@ class LocalDocumentExtractor {
       rawTestName: rawName.isNotEmpty ? rawName : (def?.name ?? ''),
       valueNumeric: valNumeric,
       valueText: valText,
+      printedValue: printedValue,
       unit: standardizedUnit,
       refLow: refLow,
       refHigh: refHigh,
@@ -1563,6 +1572,10 @@ class _ParsedLineValues {
   final String rawTestName;
   final double valueNumeric;
   final String valueText;
+
+  /// The value as printed (`0,17` where [valueText] is `0.17`), for the
+  /// check that it is in the OCR text.
+  final String printedValue;
   final String unit;
   final double? refLow;
   final double? refHigh;
@@ -1575,6 +1588,7 @@ class _ParsedLineValues {
     required this.rawTestName,
     required this.valueNumeric,
     required this.valueText,
+    required this.printedValue,
     required this.unit,
     this.refLow,
     this.refHigh,

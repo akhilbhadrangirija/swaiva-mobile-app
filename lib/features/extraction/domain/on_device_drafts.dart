@@ -1,6 +1,7 @@
 import '../../../core/ai/local_document_extractor.dart';
 import '../../../core/database/models/observation_entry.dart';
 import '../../../core/normalizer/biomarker_dictionary.dart';
+import '../../../core/normalizer/printed_number.dart';
 import 'draft_result.dart';
 import 'draft_saver.dart';
 
@@ -38,7 +39,7 @@ class OnDeviceDrafts {
     required String refText,
     required double confidence,
   }) {
-    final v = double.tryParse(valueText.trim().replaceAll(',', ''));
+    final v = PrintedNumber.parse(valueText);
     if (v != null && refText.trim().isNotEmpty) {
       final (low, high) = DraftResult.parseRange(refText);
       if (v < 0 &&

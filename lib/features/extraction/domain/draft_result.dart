@@ -1,3 +1,5 @@
+import '../../../core/normalizer/printed_number.dart';
+
 /// A result row the user reviews before it is saved (cloud extraction or
 /// manual entry). Nothing is written to the database until "Save".
 class DraftResult {
@@ -22,7 +24,9 @@ class DraftResult {
     this.check,
   });
 
-  double? get valueNumeric => double.tryParse(valueText.trim().replaceAll(',', ''));
+  /// The value as a number: grouping (`1,20,000`) and a decimal comma
+  /// (`0,17`) read as printed ([PrintedNumber], issue 008).
+  double? get valueNumeric => PrintedNumber.parse(valueText);
 
   /// Parses printed ranges like "70-100", "70 – 100", "< 200", "> 40".
   (double?, double?) get refBounds => parseRange(refText);
@@ -32,28 +36,53 @@ class DraftResult {
 
   /// True when [value] is printed in [source] as a whole number token (not
   /// part of a longer number). Rows whose value fails this are never shown.
+  /// A value shown with a decimal point counts when the report has it with
+  /// a decimal comma that reads as the same number (`0.17` for `0,17`, not
+  /// `7.800` for the grouped `7,800`; issue 008).
   static bool isPrintedIn(String value, String source) {
-    final v = RegExp.escape(value.trim());
-    if (v.isEmpty) return false;
-    return RegExp('(?<![\\d.])$v(?![\\d])', caseSensitive: false)
-        .hasMatch(source);
+    final t = value.trim();
+    if (t.isEmpty) return false;
+    if (_printedAsIs(t, source)) return true;
+    if (!t.contains('.')) return false;
+    final comma = t.replaceFirst('.', ',');
+    final n = PrintedNumber.parse(t);
+    return n != null &&
+        PrintedNumber.parse(comma) == n &&
+        _printedAsIs(comma, source);
   }
 
+  static bool _printedAsIs(String value, String source) => RegExp(
+    '(?<![\\d.,])${RegExp.escape(value)}(?![\\d]|,\\d)',
+    caseSensitive: false,
+  ).hasMatch(source);
+
+  static const _n = '(${PrintedNumber.pattern})';
+  static final _between = RegExp('^$_n\\s*[-–—to]+\\s*$_n');
+  static final _below = RegExp(
+    '^(?:<|<=|≤|up to|upto|less than)\\s*$_n',
+    caseSensitive: false,
+  );
+  static final _above = RegExp(
+    '^(?:>|>=|≥|more than|greater than)\\s*$_n',
+    caseSensitive: false,
+  );
+
+  /// Bounds of a printed range: "70-100", "70 – 100", "< 200", "> 40".
+  /// Numbers read as printed ([PrintedNumber]): `13.0 - 17,0` is 13–17,
+  /// `1,50,000 - 4,10,000` is 150000–410000.
   static (double?, double?) parseRange(String text) {
-    final t = text.trim().replaceAll(',', '');
-    final between = RegExp(r'^(\d+(?:\.\d+)?)\s*[-–—to]+\s*(\d+(?:\.\d+)?)')
-        .firstMatch(t);
+    final t = text.trim();
+    final between = _between.firstMatch(t);
     if (between != null) {
-      return (double.parse(between.group(1)!), double.parse(between.group(2)!));
+      return (
+        PrintedNumber.parse(between.group(1)!),
+        PrintedNumber.parse(between.group(2)!),
+      );
     }
-    final below = RegExp(r'^(?:<|<=|≤|up to|upto|less than)\s*(\d+(?:\.\d+)?)',
-            caseSensitive: false)
-        .firstMatch(t);
-    if (below != null) return (null, double.parse(below.group(1)!));
-    final above = RegExp(r'^(?:>|>=|≥|more than|greater than)\s*(\d+(?:\.\d+)?)',
-            caseSensitive: false)
-        .firstMatch(t);
-    if (above != null) return (double.parse(above.group(1)!), null);
+    final below = _below.firstMatch(t);
+    if (below != null) return (null, PrintedNumber.parse(below.group(1)!));
+    final above = _above.firstMatch(t);
+    if (above != null) return (PrintedNumber.parse(above.group(1)!), null);
     return (null, null);
   }
 }

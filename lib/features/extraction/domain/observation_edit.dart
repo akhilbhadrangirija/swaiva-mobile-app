@@ -1,4 +1,5 @@
 import '../../../core/database/models/observation_entry.dart';
+import '../../../core/normalizer/printed_number.dart';
 import 'draft_result.dart';
 import 'draft_saver.dart';
 
@@ -8,15 +9,15 @@ import 'draft_saver.dart';
 class ObservationEdit {
   ObservationEdit._();
 
-  static final _number = RegExp(r'-?\d+(?:\.\d+)?');
+  static final _number = RegExp('-?(?:${PrintedNumber.pattern})');
 
-  /// The single number in [text] ("8.4", "-2.5", "1,20,000", "< 0.5"), or
-  /// null when there is none or more than one ("1 2", "Negative").
+  /// The single number in [text] ("8.4", "-2.5", "1,20,000", "0,17",
+  /// "< 0.5"), or null when there is none or more than one ("1 2",
+  /// "Negative"). Read as printed ([PrintedNumber], issue 008).
   static double? parseValue(String text) {
-    final t = text.trim().replaceAll(',', '');
-    final matches = _number.allMatches(t).toList();
+    final matches = _number.allMatches(text.trim()).toList();
     if (matches.length != 1) return null;
-    return double.tryParse(matches.single.group(0)!);
+    return PrintedNumber.parse(matches.single.group(0)!);
   }
 
   static ObservationEntry apply(

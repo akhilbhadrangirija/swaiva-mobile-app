@@ -1,0 +1,12 @@
+Riverbend Clinical Laboratory
+Patient : Mr. Kiran Pillai
+Report Date : 12/10/2026
+HAEMATOLOGY
+Test Result Unit Reference Range
+Haemoglobin 14.2 g/dL 13.0 - 17,0
+Total RBC Count 4,78 million/µL 4.5 - 5.5
+Total WBC Count 7,800 /cumm 4,000 - 11,000
+Platelet Count 2,50,000 /cumm 1,50,000 - 4,10,000
+MCV 88,5 fL 83 - 101
+Absolute Monocyte Count 0,17 10^3/µL 0.20 - 1.00
+Absolute Eosinophil Count 0,05 10^3/µL 0.02 - 0.50

@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:swaiva_app/core/ai/local_document_extractor.dart';
 import 'package:swaiva_app/core/normalizer/biomarker_dictionary.dart';
+import 'package:swaiva_app/core/normalizer/printed_number.dart';
 import 'package:swaiva_app/features/extraction/domain/draft_result.dart';
 import 'package:swaiva_app/features/extraction/domain/draft_saver.dart';
 import 'package:swaiva_app/features/extraction/domain/on_device_drafts.dart';
@@ -129,6 +130,8 @@ void main() {
     expect(_sameValue('138.0', '138'), isTrue);
     expect(_sameValue('Negative', 'negative'), isTrue);
     expect(_sameValue('7', '7800'), isFalse);
+    expect(_sameValue('0,17', '0.17'), isTrue);
+    expect(_sameValue('0,17', '17'), isFalse);
     expect(_sameUnit('µIU/mL', 'μIU/mL', dict), isTrue);
     expect(_sameUnit('/cumm', '/μL', dict), isTrue);
     expect(_sameUnit('mg / dl', 'mg/dL', dict), isTrue);
@@ -416,11 +419,12 @@ FixtureScore _score(
   );
 }
 
+/// Numbers compare as the app reads them ([PrintedNumber]: `7,800` is
+/// 7800, `0,17` is 0.17), words ignoring case.
 bool _sameValue(String got, String expected) {
-  String n(String s) => s.trim().replaceAll(',', '');
-  final a = double.tryParse(n(got)), b = double.tryParse(n(expected));
+  final a = PrintedNumber.parse(got), b = PrintedNumber.parse(expected);
   if (a != null && b != null) return a == b;
-  return n(got).toLowerCase() == n(expected).toLowerCase();
+  return got.trim().toLowerCase() == expected.trim().toLowerCase();
 }
 
 bool _sameUnit(String got, String expected, BiomarkerDictionary dict) {

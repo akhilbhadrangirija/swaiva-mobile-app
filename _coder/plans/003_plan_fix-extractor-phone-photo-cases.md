@@ -1,7 +1,7 @@
 ---
 title: Fix the extractor cases from the phone-photo field test
 description: Plan for issue 008. Numbers first (decimal comma through every reader), then ranges (age bands, "<1-2"), rows that are not results (prose, panel titles), wrapped names and values on the next line, then OCR'd count units. Each case gets a failing test or fixture before its fix.
-status: open
+status: wip
 createdDate: 2026-11-26
 modifiedDate: 2026-11-26
 ---
@@ -81,4 +81,17 @@ Answers [issue 008](../issues/008_issue_extractor-bugs-from-the-phone-photo-fiel
 
 ## Progress
 
-Not started.
+- **Step 0 done (26 Nov 2026).**
+  - Real fixtures 12–15 as filed. The deskewed psm 6 texts are kept outside the repo (a job folder, one staff name removed from the CBC page's signature line) and scored by swapping them into `real/` for one run and restoring them; both columns are reported below.
+  - Baseline at `40fb56a` matches the plan: real 01–15 169 rows, found 138, values 124, units 96/138, ranges 117/138, names 80/81, extra 1, wrong values flagged 7/14. Photos 12–15, runner / deskewed: found 27 / 30, values 25 / 28, units 9/27 / 11/30, ranges 20/27 / 21/30, extra 1 / 1. `flutter test`: 688 passed.
+  - Synthetic 12–16 written and scored before any fix (then held back; each is committed with the step that makes it pass):
+    - `12_decimal_comma` 7 rows: values 3/7 (4,78, 88,5, 0,17, 0,05 wrong; MCV 88 not flagged), ranges 6/7 (`13.0 - 17`).
+    - `13_age_bands_and_open_ranges` 6 rows: ranges 1/6 (three age bands, `<12` from "Children (<12 yrs)", `1-2` for `<1-2`); creatinine and basophils flagged on right values.
+    - `14_prose_and_panel_titles` 4 rows: GGT 7 from the title (unit, range, name wrong too), 2 extra rows from the paragraph (NLR 3.3, and MCV 80 from "A CRP above 10 mg/L with an MCV under 80 fL"). The CRP line first ended in "iron studies", which matched serum iron and gave no row, so it was reworded.
+    - `15_wrapped_names_and_value_below` 8 rows: MCHC not found, ESR 1 with no unit, AST's name without "(AST/SGOT)". "HEMOGLOBIN …" over "RBC COUNT" and its value line, and a method line under bilirubin, read right (guards for step 4).
+    - `16_ocr_count_units` 7 rows: units 2/7 (mil/pL, thou/pl, lakh/pL, thou/pL, cells/pL blank; "103/pL" rightly blank), name "n% URIC ACID".
+- **Step 1 done (26 Nov 2026).** D-048 started.
+  - `PrintedNumber` (`parse`, `pattern`, `withDecimalPoints`) as planned, used in every reader the plan lists and in the benchmark's `_sameValue`. Beyond the plan: generic layout rows show their value and range text with decimal points too; `isPrintedIn` no longer counts part of a comma number as printed (`17` in `0,17`).
+  - Tests: `test/unit/normalizer/printed_number_test.dart` (9; failed to compile before), `test/unit/ai/extractor_issue008_test.dart` step 1 group (11; 10 failed before, the grouping one passed). Fixture 12 committed: 7/7 on every measure.
+  - Synthetic 101/101 rows, values 100/101 (fixture 09's flagged row), units 100/100, ranges 100/100. Real 01–15: values 125 (was 124), ranges 118/138 (was 117). Photos 12–15, runner / deskewed: values 26 / 29 (absolute monocytes 0.17; deskewed haemoglobin `14,2`), ranges 21/27 / 21/30. No fixture worse.
+  - `flutter analyze` clean; `flutter test` 707 passed.
