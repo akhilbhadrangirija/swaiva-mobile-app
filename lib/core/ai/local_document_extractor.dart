@@ -104,10 +104,12 @@ class LocalDocumentExtractor {
     r'[µμu]g\/dL|mcg\/dL|[µμu]g\/L|ng\/dL|ng\/mL|pg\/mL|'
     r'mg\/dL|mg\/L|mg\/g|gms?\/dL|g\/dL|gm%|g%|'
     r'[µμu]mol\/L|nmol\/L|mmol\/L|mEq\/L|'
-    r'(?:lakhs?|lacs?)\/(?:cumm|cmm|cu\.?\s?mm|[µμu]L)|'
-    r'(?:millions?|mill?)\/(?:cumm|cmm|cu\.?\s?mm|[µμu]L)|'
-    r'thou(?:sands?)?\/(?:cumm|cmm|cu\.?\s?mm|[µμu]L)|'
-    r'cells?\/(?:cumm|cmm|cu\.?\s?mm|[µμu]L|mcL)|'
+    // After a count word, OCR's "p" for µ is µL too ("thou/pL"); a bare
+    // "/pL" is not (picolitre, or a garbled power of ten; issue 008).
+    r'(?:lakhs?|lacs?)\/(?:cumm|cmm|cu\.?\s?mm|[µμup]L)|'
+    r'(?:millions?|mill?)\/(?:cumm|cmm|cu\.?\s?mm|[µμup]L)|'
+    r'thou(?:sands?)?\/(?:cumm|cmm|cu\.?\s?mm|[µμup]L)|'
+    r'cells?\/(?:cumm|cmm|cu\.?\s?mm|[µμup]L|mcL)|'
     // Not glued to digits: "1045/uL" is a garbled 10^5/µL, not /µL.
     r'(?<!\d)\/(?:cumm|cmm|cu\.?\s?mm|[µμu]L)|cumm|\/hpf|'
     // ESR: "mm at 1 hr", "mm/1st hr", "mm in 1st hour", "mm/hour". OCR
@@ -215,7 +217,8 @@ class LocalDocumentExtractor {
   }
 
   /// [name] without OCR junk in front of the matched test name: marks with
-  /// no letters or digits ("|", "©", "/"), a lone lowercase letter ("a"), a
+  /// no letters or digits ("|", "©", "/"), a lone lowercase letter ("a"),
+  /// alone or glued to marks ("n%", "a|"; issue 008), a
   /// short token that starts with a symbol ("[sm") or closes a bracket it
   /// never opened ("ro)"). Only the text before the earliest alias is
   /// looked at, and it stops at the first real word, so "Total Red Blood
@@ -240,7 +243,9 @@ class LocalDocumentExtractor {
   static bool _isJunkToken(String t) {
     if (t == '%') return false;
     if (!RegExp(r'[\p{L}\p{N}]', unicode: true).hasMatch(t)) return true;
-    if (RegExp(r'^[a-z]$').hasMatch(t)) return true;
+    if (RegExp(r'^[a-z][^\p{L}\p{N}]*$', unicode: true).hasMatch(t)) {
+      return true;
+    }
     if (t.length > 3) return false;
     if (!RegExp(r'^[\p{L}\p{N}(%]', unicode: true).hasMatch(t)) return true;
     return t.contains(')') && !t.contains('(');

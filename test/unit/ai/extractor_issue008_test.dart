@@ -463,4 +463,61 @@ void main() {
       expect(extract('ESR 0-20 mm/hr\n\n12 14\n')['ESR'], isNull);
     });
   });
+  group('step 6: OCR count units and name junk', () {
+    test('a count unit with µ read as p', () {
+      const cases = {
+        'RED BLOOD CELL COUNT 4.92 4.5 - 5.5 mil/pL': (
+          'RBC_COUNT',
+          'million/μL',
+        ),
+        'RBC COUNT 4.92 4.5 - 5.5 mill/pL': ('RBC_COUNT', 'million/μL'),
+        'WHITE BLOOD CELL COUNT 8.50 4.0 - 10.0 thou/pl': (
+          'WBC_COUNT',
+          '10³/μL',
+        ),
+        'PLATELET COUNT 262 150 - 410 thou/pL': ('PLATELET_COUNT', '10³/μL'),
+        'PLATELET COUNT 2.45 1.5 - 4.1 lakh/pL': ('PLATELET_COUNT', 'lakh/μL'),
+        'PLATELET COUNT 2.45 1.5 - 4.1 lac/pL': ('PLATELET_COUNT', 'lakh/μL'),
+        'ABSOLUTE LYMPHOCYTE COUNT 1850 1000 - 3000 cells/pL': (
+          'LYMPHOCYTES_ABS',
+          '/μL',
+        ),
+      };
+      for (final MapEntry(key: line, value: (code, unit)) in cases.entries) {
+        expect(extract(line)[code]!.unit, unit, reason: line);
+        expect(drafts('$line\n')[code]!.unit, unit, reason: line);
+      }
+    });
+
+    test('a bare /pL, or one glued to digits, is not read', () {
+      expect(
+        extract(
+          'ABSOLUTE MONOCYTE COUNT 0.42 0.2 - 1.0 103/pL',
+        )['MONOCYTES_ABS']!.unit,
+        '',
+      );
+      expect(
+        extract(
+          'ABSOLUTE MONOCYTE COUNT 420 200 - 1000 /pL',
+        )['MONOCYTES_ABS']!.unit,
+        '',
+      );
+      expect(dict.standardizeUnit('/pL'), '/pL');
+    });
+
+    test('a lone letter glued to a symbol in front of a name is junk', () {
+      final ua = extract('n% URIC ACID 6.1 3.4 - 7.0 mg/dL')['URIC_ACID']!;
+      expect(ua.rawTestName, 'URIC ACID');
+      expect(ua.valueNumeric, 6.1);
+      expect(
+        extract(
+          'a| HEMOGLOBIN 13.5 13.0 - 17.0 g/dL',
+        )['HEMOGLOBIN']!.rawTestName,
+        'HEMOGLOBIN',
+      );
+      // "%" alone is part of the name; the cleaned name leads to its test.
+      final d = drafts('n% URIC ACID 6.1 3.4 - 7.0 mg/dL\n')['URIC_ACID']!;
+      expect(d.testName, 'URIC ACID');
+    });
+  });
 }

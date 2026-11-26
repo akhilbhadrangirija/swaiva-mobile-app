@@ -121,3 +121,9 @@ Answers [issue 008](../issues/008_issue_extractor-bugs-from-the-phone-photo-fiel
   - Tests: step 5 group in `extractor_issue008_test.dart` (4, text, layout and draft paths; 3 failed before, the "never another test's row" guard passed). Fixture 15 committed: 8/8 on every measure.
   - Synthetic 119/119 rows, values 118/119, units and ranges 118/118, names 19/19. Real 01–15: values 127 (was 126), units 98/139. Photos 12–15, runner / deskewed: values 28 / 31, units 11/28 / 13/31; the runner's ESR is 06 mm/hr (was 1, no unit). The deskewed ESR row already had its value; its unit is printed a line above the name there, which no rule here reads. No fixture worse.
   - `flutter analyze` clean; `flutter test` 730 passed.
+- **Step 5 committed** as `d74012e`.
+- **Step 6 done (26 Nov 2026).**
+  - Units and name junk as planned (`mill/pL`, `million/pL`, `lac/pL` too). `standardizeUnit` keeps a bare `/pL` unread: only count words get the `p` spelling.
+  - Tests: step 6 group in `extractor_issue008_test.dart` (3; 2 failed before, the bare `/pL` guard passed). Fixture 16 committed: 7/7 on every measure.
+  - Synthetic 126/126 rows, values 125/126, units and ranges 125/125, names 26/26. Real 01–15: units 101/139 (was 98). Photos 12–15, runner / deskewed: units 14/28 / 14/31 (were 11 / 13), deskewed names 29/31 ("n% URIC ACID"). No fixture worse.
+  - `flutter analyze` clean; `flutter test` 733 passed.

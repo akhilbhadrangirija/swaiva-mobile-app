@@ -1,0 +1,14 @@
+{
+  "source": "synthetic",
+  "layout": "Count units with µ read as 'p' by OCR (mil/pL, thou/pl, thou/pL, lakh/pL, cells/pL), a power-of-ten unit garbled into '103/pL' that must stay unread, and OCR junk 'n%' in front of a name.",
+  "report_date": "2026-10-22",
+  "rows": [
+    {"code": "RBC_COUNT", "value": "4.92", "unit": "mil/µL", "range": "4.5 - 5.5", "name": "RED BLOOD CELL COUNT"},
+    {"code": "WBC_COUNT", "value": "6.40", "unit": "thou/µL", "range": "4.0 - 10.0", "name": "WHITE BLOOD CELL COUNT"},
+    {"code": "PLATELET_COUNT", "value": "2.45", "unit": "lakh/µL", "range": "1.5 - 4.1", "name": "PLATELET COUNT"},
+    {"code": "NEUTROPHILS_ABS", "value": "3.80", "unit": "thou/µL", "range": "2.0 - 7.0", "name": "ABSOLUTE NEUTROPHIL COUNT"},
+    {"code": "LYMPHOCYTES_ABS", "value": "1850", "unit": "cells/µL", "range": "1000 - 3000", "name": "ABSOLUTE LYMPHOCYTE COUNT"},
+    {"code": "MONOCYTES_ABS", "value": "0.42", "unit": "", "range": "0.2 - 1.0", "name": "ABSOLUTE MONOCYTE COUNT"},
+    {"code": "URIC_ACID", "value": "6.1", "unit": "mg/dL", "range": "3.4 - 7.0", "name": "URIC ACID"}
+  ]
+}

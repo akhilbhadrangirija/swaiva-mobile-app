@@ -184,6 +184,9 @@ class BiomarkerDictionary {
     // 10³/μL; 10^9/L stays 10⁹/L.
     final compact = trimmed.replaceAll(RegExp(r'\s+'), '');
     const perUl = r'(?:[µμu]l|mcl|cumm|cmm|cu\.?mm)';
+    // After a count word, OCR's "p" for µ is µL too ("thou/pL"); a bare
+    // "/pL" is not (issue 008).
+    const perUlCount = r'(?:[µμup]l|mcl|cumm|cmm|cu\.?mm)';
     final power = RegExp(
       '^(?:x)?10(?:[\\^°*]([3569])|([³⁵⁶⁹]))(?:cells?)?/($perUl|pl|l)\$',
     ).firstMatch(compact);
@@ -196,17 +199,18 @@ class BiomarkerDictionary {
           : const {'3': '10³/μL', '5': 'lakh/μL', '6': 'million/μL'}[e];
       return unit ?? rawUnit.trim();
     }
-    if (RegExp('^(?:millions?|mill?)/$perUl\$').hasMatch(compact)) {
+    if (RegExp('^(?:millions?|mill?)/$perUlCount\$').hasMatch(compact)) {
       return 'million/μL';
     }
-    if (RegExp('^(?:lakhs?|lacs?)/$perUl\$').hasMatch(compact)) {
+    if (RegExp('^(?:lakhs?|lacs?)/$perUlCount\$').hasMatch(compact)) {
       return 'lakh/μL';
     }
-    if (RegExp('^thou(?:sands?)?/$perUl\$').hasMatch(compact)) {
+    if (RegExp('^thou(?:sands?)?/$perUlCount\$').hasMatch(compact)) {
       return '10³/μL';
     }
     if (compact == 'cumm' ||
-        RegExp('^(?:cells?)?/$perUl\$').hasMatch(compact)) {
+        RegExp('^/$perUl\$').hasMatch(compact) ||
+        RegExp('^cells?/$perUlCount\$').hasMatch(compact)) {
       return '/μL';
     }
     if (compact == 'gms/dl' || compact == 'g%') return 'g/dL';
