@@ -1,7 +1,7 @@
 ---
 title: Card-based redesign of every screen, with far less text
 description: Every screen becomes a stack or grid of simple cards (icon, a few words, one value or control). Explanations move behind an info button; privacy and consent meaning stays. Done page by page, one subagent per page, one commit per page, on branch feat/card-redesign.
-status: wip
+status: closed
 createdDate: 2026-11-26
 modifiedDate: 2026-11-26
 ---
@@ -73,4 +73,31 @@ One subagent per page, run one at a time (pages share the router and tests, so p
 
 ## Results
 
-(updated after each page: commit, tests, open points)
+Every page: `flutter analyze` clean, full `flutter test` 749 passing (733 baseline + 16 card-kit tests), screenshots reviewed in both themes. Visible words are rough counts of UI copy, excluding the user's own data.
+
+| # | Page | Commit | Words before → after | Notes |
+|---|---|---|---|---|
+| — | Plan | `0de559a` | | |
+| 0 | Card kit, harness, D-049 | `7374a5b` | | `sw_cards.dart`; `tool/screens/screens_test.dart` (now 25 captures incl. kit, ask-answers, trends-detail, family-paired, lock, disclosure) |
+| 1 | Shell, add sheet, import steps | `6cc537b` | 90 → 30 | Date line dropped; add sheet = 3 action cards |
+| 2 | Home | `02d4c2f` | 95 → 35 | 2×2 actions, stats, trend card, recent cards |
+| 3 | Timeline | `050826c` | 85 → 30 | Type badge, value count and provider line gone |
+| 4 | Trends | `06ac254` | 125 → 25 | Detail sheet; fixed codes (`CHOL_LDL`) shown instead of names |
+| 5 | Ask landing, AI sheet, brief | `814392e` | 260 → 65 | One path chip replaces banner + footer |
+| 6 | Ask answers | `d7c87f1` | 75 → 40 per answer | Details expander; disclaimer behind ⓘ; GeneralAnswerer label stays visible |
+| 7 | Report viewer | `33866ff` | 55 → 20 | Removed hard-coded "Patient: Alex R." line |
+| 8 | Review + draft review | `ada014f` | 110 → 25 | Banner → chip + ⓘ (tests open the sheet); removed "Bounding box verified" |
+| 9 | You / Privacy Center | `1ae52b0` | 420 → 110 | No invented profile fallback |
+| — | Corners (owner feedback) | `8790d49` | | Radius scale hero 20 / card 18 / tile 16 / button 12 / sheet 22; nav pill 12 in an 18 bar; 66×66 add button |
+| 10 | Consent, disclosure, audit, lock | `2fe4faf` | 225 → 135 | Consent facts all still visible, full notice in ⓘ |
+| 12 | Onboarding | `e03563d` | 330 → 45 | Dropped "Zero AI hallucinations", "zero tracking", "zero egress" |
+| 11 | Family | `3809b6c` | 170 → 45 | No "encrypt"; alerts show test chips, no values |
+| — | Flaky test | `9962e3e` | | `expireAt` milliseconds could contain "110"/"224" |
+
+Checked on the x86_64 emulator with `tool/build_apk.sh debug` builds after page 9, after onboarding and after Family.
+
+Open:
+- Light theme: white icon chips on near-white cards are faint (unchanged from the D-038 design); a tinted chip would read better.
+- `PathBanner`/`PathTone.neutral` banner use and `PaperCard` are now mostly unused; leave until a cleanup.
+- The harness font (Roboto from the SDK) lacks ▲ ▼ ✕; they render on phones.
+- Seen on the owner's emulator data, not caused by this work: a Platelet count trend of +5722% (a reading without a unit or a misread value is compared with the others).
