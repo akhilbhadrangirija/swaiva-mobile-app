@@ -49,6 +49,8 @@ class AppTheme {
       colorScheme: colorScheme,
       extensions: [c],
       fontFamily: AppTypography.fontSans,
+      // Swaiva Sans has no arrows (→ ↗ ↑); Swaiva Display does (D-052).
+      fontFamilyFallback: const [AppTypography.fontDisplay],
       scaffoldBackgroundColor: c.ground,
       canvasColor: c.ground,
       cardColor: c.surface,
