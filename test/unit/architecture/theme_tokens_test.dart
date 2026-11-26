@@ -27,11 +27,6 @@ void main() {
   test('raw colour literals stay in the theme and the listed exceptions', () {
     const allowed = {
       'lib/app/theme/swaiva_colors.dart',
-      // Dark-only decoration inside `c.isLight` branches (gradients, rings).
-      'lib/app/router/app_shell.dart',
-      'lib/features/home/presentation/home_screen.dart',
-      'lib/features/onboarding/presentation/onboarding_screen.dart',
-      'lib/shared/widgets/sw_components.dart',
       'lib/shared/widgets/dashed_rrect_painter.dart',
       // White paper in both themes: document page, PDF preview.
       'lib/features/provenance_viewer/presentation/provenance_viewer_screen.dart',

@@ -75,6 +75,19 @@ class RecentRecordsCard extends StatelessWidget {
     final provider = doc.providerName?.trim() ?? '';
     final dateText = DateFormat('d MMM yyyy').format(date);
     final meta = provider.isEmpty ? dateText : '$provider · $dateText';
+    // Titles often start with the lab ("Riverside Clinical Lab · Diabetes
+    // screening"); the meta line already names it, so show the rest.
+    var title = doc.title;
+    if (provider.isNotEmpty) {
+      for (final sep in [' · ', ' - ', ' – ', ': ']) {
+        final prefix = '$provider$sep';
+        if (title.length > prefix.length &&
+            title.toLowerCase().startsWith(prefix.toLowerCase())) {
+          title = title.substring(prefix.length).trim();
+          break;
+        }
+      }
+    }
     return InkWell(
       onTap: () => context.push(
         '/provenance-viewer',
@@ -102,7 +115,7 @@ class RecentRecordsCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    doc.title,
+                    title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppTypography.cardTitle.copyWith(color: c.text),
