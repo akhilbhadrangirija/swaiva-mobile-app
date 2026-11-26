@@ -5,16 +5,29 @@ import 'package:intl/intl.dart';
 import '../../../app/theme/app_typography.dart';
 import '../../../app/theme/swaiva_colors.dart';
 import '../../../core/database/models/cloud_consent_entry.dart';
+import '../../../core/database/models/consent_record.dart';
+import '../../../core/database/models/send_log_entry.dart';
 import '../../../core/security/pii_scrubber.dart';
 import '../../../shared/widgets/sw_cards.dart';
 import '../../../shared/widgets/sw_components.dart';
+import '../../consent/domain/purpose_copy.dart';
+import '../../privacy_center/presentation/cloud_privacy_section.dart'
+    show SendLogRow;
 import '../../vault/presentation/vault_providers.dart';
 import '../../profiles/presentation/active_profile_provider.dart';
 
-/// Screen displaying the immutable local audit history of all Cloud AI disclosures
-/// matching the Swaiva HTML reference design.
-class AuditHistoryScreen extends ConsumerWidget {
+/// Send log (design `AuditLog`): every cloud call, newest first, filtered by
+/// purpose and grouped Today / Earlier; below it the older disclosure
+/// decisions. Shows only stored metadata, never what was sent.
+class AuditHistoryScreen extends ConsumerStatefulWidget {
   const AuditHistoryScreen({super.key});
+
+  @override
+  ConsumerState<AuditHistoryScreen> createState() => _AuditHistoryScreenState();
+}
+
+class _AuditHistoryScreenState extends ConsumerState<AuditHistoryScreen> {
+  int _filter = 0;
 
   String _cleanDestination(String provider) {
     if (provider.contains('Cloud Run') ||
@@ -39,39 +52,124 @@ class AuditHistoryScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final db = ref.watch(databaseProvider);
     final profileId = ref.watch(activeProfileIdProvider);
     final logs = db.getAllConsentLogs(profileId: profileId);
+    final sendLog = db.getSendLog(profileId: profileId);
     final dateFormat = DateFormat('d MMM, hh:mm a');
     final sent = logs
         .where((l) => l.userDecision == UserDecision.approvedOnce)
         .length;
 
+    const purposes = ConsentPurpose.gemini;
+    final labels = [
+      'All',
+      for (final p in purposes) PurposeCopy.of(p).switchLabel,
+    ];
+    final selected = _filter.clamp(0, labels.length - 1);
+    final shown = selected == 0
+        ? sendLog
+        : [
+            for (final e in sendLog)
+              if (e.purpose == purposes[selected - 1]) e,
+          ];
+    final startOfToday = DateTime.now().copyWith(
+      hour: 0,
+      minute: 0,
+      second: 0,
+      millisecond: 0,
+      microsecond: 0,
+    );
+    bool isToday(SendLogEntry e) =>
+        e.sentAt >= startOfToday.millisecondsSinceEpoch;
+    final today = [
+      for (final e in shown)
+        if (isToday(e)) e,
+    ];
+    final earlier = [
+      for (final e in shown)
+        if (!isToday(e)) e,
+    ];
+
     final c = context.sw;
+
+    Widget group(String title, List<SendLogEntry> rows) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        GroupTitle(title),
+        SwCard(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Column(
+            children: [
+              for (var i = 0; i < rows.length; i++) ...[
+                if (i > 0) const SwFadeDivider(),
+                SendLogRow(entry: rows[i]),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
 
     return Scaffold(
       backgroundColor: c.ground,
       body: SafeArea(
         child: Column(
           children: [
-            const ScreenBar(title: 'Audit history'),
+            const ScreenBar(title: 'Send log'),
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 30),
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 40),
                 children: [
+                  const SubviewHeader(
+                    eyebrow: 'Every cloud call',
+                    title: 'Send log',
+                    lede:
+                        'The log records what each call was for and how much '
+                        'was sent. It never stores the text that was sent.',
+                  ),
+                  const SizedBox(height: 8),
                   const PathBanner(
                     tone: PathTone.local,
                     icon: Icons.shield_outlined,
                     text: 'Cloud runs only when you approve; all logged here.',
                   ),
-                  const SizedBox(height: 12),
-                  if (logs.isEmpty)
+                  const SizedBox(height: 14),
+                  if (sendLog.isNotEmpty) ...[
+                    FilterPills(
+                      labels: labels,
+                      selected: selected,
+                      onSelected: (i) => setState(() => _filter = i),
+                    ),
+                    if (today.isNotEmpty) group('Today', today),
+                    if (earlier.isNotEmpty) group('Earlier', earlier),
+                    if (shown.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 16),
+                        child: EmptyState(
+                          icon: Icons.cloud_off_outlined,
+                          title: 'No calls for this purpose',
+                        ),
+                      ),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: Text(
+                        'Model name comes from the app\u2019s remote '
+                        'configuration and is logged with each call.',
+                        style: AppTypography.cardSub.copyWith(
+                          color: c.textMuted,
+                        ),
+                      ),
+                    ),
+                  ],
+                  if (sendLog.isEmpty && logs.isEmpty)
                     const EmptyState(
                       icon: Icons.cloud_off_outlined,
                       title: 'Nothing sent yet',
-                    )
-                  else ...[
+                    ),
+                  if (logs.isNotEmpty) ...[
+                    const GroupTitle('Disclosure decisions'),
                     SwCardGrid(
                       children: [
                         SwStatCard(

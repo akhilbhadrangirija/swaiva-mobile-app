@@ -18,9 +18,18 @@ class AnswerWriterSection extends ConsumerWidget {
   const AnswerWriterSection({super.key});
 
   static const _copy = {
-    WriterPreference.auto: ('Automatic', 'Gemma first'),
-    WriterPreference.onDevice: ('On this phone (Gemma)', 'Nothing sent'),
-    WriterPreference.cloud: ('Google AI (Gemini)', 'Facts only, never reports'),
+    WriterPreference.auto: (
+      'Automatic',
+      'Gemma on the phone when available, else Gemini with consent',
+    ),
+    WriterPreference.onDevice: (
+      'On this phone (Gemma)',
+      'Nothing is sent · needs the 2.58 GB model',
+    ),
+    WriterPreference.cloud: (
+      'Google AI (Gemini)',
+      'Only when Explain results is on · facts only, never reports',
+    ),
   };
 
   @override
@@ -69,7 +78,7 @@ class AnswerWriterSection extends ConsumerWidget {
                     value: p,
                     fillColor: WidgetStateProperty.resolveWith(
                       (states) => states.contains(WidgetState.selected)
-                          ? (c.isLight ? c.onHighlight : c.primary)
+                          ? c.primary
                           : c.textMuted,
                     ),
                   ),

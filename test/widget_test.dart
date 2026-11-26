@@ -89,8 +89,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('menu-privacy')));
     await tester.pumpAndSettle();
-    expect(find.text('Private by design.'), findsOneWidget);
-    expect(find.text('Records stay\non this phone'), findsOneWidget);
+    expect(find.text('Private by design'), findsOneWidget);
+    expect(find.text('Records stay on this phone'), findsOneWidget);
     expect(find.text('Biometric App Lock'), findsOneWidget);
 
     // The "You" tab is selected
