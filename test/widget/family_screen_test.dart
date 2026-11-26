@@ -109,15 +109,13 @@ void main() {
     await tester.pumpWidget(app());
     await tester.pumpAndSettle();
 
-    expect(find.text('Paired with Amma'), findsOneWidget);
+    expect(find.text("Amma's phone"), findsOneWidget);
     final sw = tester.widget<SwToggle>(
       find.byKey(const ValueKey('share-alerts-switch')),
     );
     expect(sw.value, isFalse);
     expect(
-      find.text(
-        "Amma's new report: fasting glucose above the lab's printed range.",
-      ),
+      find.text('Fasting glucose · above range', skipOffstage: false),
       findsOneWidget,
     );
     expect(cloud.alerts, isEmpty, reason: 'deleted from Firebase once saved');
@@ -155,11 +153,11 @@ void main() {
     pairHere();
     await tester.pumpWidget(app());
     await tester.pumpAndSettle();
-    expect(find.text('Paired with Amma'), findsOneWidget);
+    expect(find.text("Amma's phone"), findsOneWidget);
 
     await FakeFamilyBackend(cloud, 'uid-A').deletePair('p1');
     await tester.pumpAndSettle();
-    expect(find.text('Paired with Amma'), findsNothing);
+    expect(find.text("Amma's phone"), findsNothing);
     expect(find.byKey(const ValueKey('family-invite')), findsOneWidget);
     expect(FamilyLocalStore(db).pair(), isNull);
   });
