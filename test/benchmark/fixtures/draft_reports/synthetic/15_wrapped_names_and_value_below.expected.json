@@ -1,0 +1,15 @@
+{
+  "source": "synthetic",
+  "layout": "Test names wrapped onto the next line (MCHC after an MCH row, '(AST/SGOT)' under its name), a name over its value line (RBC COUNT), a method line under a row, and an ESR row whose value sits on the next non-blank line under a 'mm at 1 hr' unit.",
+  "report_date": "2026-10-20",
+  "rows": [
+    {"code": "MCH", "value": "28.9", "unit": "pg", "range": "27.0 - 32.0", "name": "MEAN CORPUSCULAR HEMOGLOBIN (MCH)"},
+    {"code": "MCHC", "value": "32.4", "unit": "g/dL", "range": "31.5 - 34.5", "name": "MEAN CORPUSCULAR HEMOGLOBIN CONCENTRATION (MCHC)"},
+    {"code": "HEMOGLOBIN", "value": "13.1", "unit": "g/dL", "range": "12.0 - 15.0", "name": "HEMOGLOBIN"},
+    {"code": "RBC_COUNT", "value": "4.62", "unit": "mil/cumm", "range": "3.8 - 4.8", "name": "RBC COUNT"},
+    {"code": "ESR", "value": "12", "unit": "mm at 1 hr", "range": "0-20", "name": "SEDIMENTATION RATE (ESR)"},
+    {"code": "SGOT_AST", "value": "21", "unit": "U/L", "range": "< 40", "name": "ASPARTATE AMINOTRANSFERASE (AST/SGOT)"},
+    {"code": "SGPT_ALT", "value": "19", "unit": "U/L", "range": "< 45", "name": "ALANINE AMINOTRANSFERASE (ALT/SGPT)"},
+    {"code": "BILI_TOTAL", "value": "0.6", "unit": "mg/dL", "range": "< 1.2", "name": "BILIRUBIN, TOTAL"}
+  ]
+}

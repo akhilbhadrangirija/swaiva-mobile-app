@@ -110,7 +110,11 @@ class LocalDocumentExtractor {
     r'cells?\/(?:cumm|cmm|cu\.?\s?mm|[µμu]L|mcL)|'
     // Not glued to digits: "1045/uL" is a garbled 10^5/µL, not /µL.
     r'(?<!\d)\/(?:cumm|cmm|cu\.?\s?mm|[µμu]L)|cumm|\/hpf|'
-    r'mm\/hr|fL|pg|%|percent|ratio'
+    // ESR: "mm at 1 hr", "mm/1st hr", "mm in 1st hour", "mm/hour". OCR
+    // misreads the hour word ("mm at 1 Ar"), so after "mm at 1" or
+    // "mm/1st" any word of up to four letters is part of it (issue 008).
+    r'mm(?:\s*\/\s*|\s+(?:at|in)\s+|\s+(?=1st))1(?:st)?\s*[A-Za-z]{1,4}|'
+    r'mm\s*\/\s*(?:hours?|hrs?)|fL|pg|%|percent|ratio'
     r')(?![A-Za-z])',
     caseSensitive: false,
   );
@@ -379,6 +383,26 @@ class LocalDocumentExtractor {
     return false;
   }
 
+  /// A line holding only a value, with an optional flag ("06", "8.4 H").
+  static final _valueOnly = RegExp(
+    '^-?($_num)\\s*(?:[HL*]|high|low)?\$',
+    caseSensitive: false,
+  );
+  static final _rangeInRow = RegExp(
+    '(?:$_num)\\s*(?:-|to)\\s*(?:$_num)|[<>≤≥]=?\\s*(?:$_num)',
+  );
+
+  /// True when [below] is the value of row [text]: the row has its name and
+  /// a range or unit but no value, and [below] holds only a value
+  /// ("SEDIMENTATION RATE (ESR) 0-14 mm at 1 hr", then "06" a blank line
+  /// down; issue 008). Another test's row is never this row's value.
+  bool _valueBelow(String text, BiomarkerDefinition? def, String below) {
+    if (!_valueOnly.hasMatch(below)) return false;
+    if (_parseObservationValues(text, def) != null) return false;
+    final rest = text.substring(_nameEnd(text, def));
+    return _rangeInRow.hasMatch(rest) || _unitRegex.hasMatch(rest);
+  }
+
   /// The index of the first non-blank line after [i], or null.
   static int? _nextNonBlank(List<String> lines, int i) {
     for (var j = i + 1; j < lines.length; j++) {
@@ -394,8 +418,10 @@ class LocalDocumentExtractor {
   /// - a name wrapped onto the next non-blank line belongs to the test the
   ///   joined name spells ([_wrapped]), checked before "already read";
   /// - the line after the row may be its value or the same test's own row
-  ///   ([_nextRole]). With [nextValue] false it is never looked at (a table
-  ///   read column by column, issue 006).
+  ///   ([_nextRole]), and a row with a range or unit but no value takes a
+  ///   value-only line below it, blank lines skipped ([_valueBelow]). With
+  ///   [nextValue] false neither is looked at (a table read column by
+  ///   column, issue 006).
   _RowPlan? _planRow(
     List<String> lines,
     int i,
@@ -421,6 +447,11 @@ class LocalDocumentExtractor {
     final rowText = wrap?.text ?? text;
     final n = own.last + 1;
     final next = nextValue && n < lines.length ? lines[n].trim() : null;
+    final b = nextValue ? _nextNonBlank(lines, own.last) : null;
+    if (b != null && _valueBelow(rowText, def, lines[b].trim())) {
+      final value = lines[b].trim();
+      return _RowPlan(code, def, '$rowText $value', [...own, b], own.last);
+    }
     return switch (_nextRole(rowText, def, code, next)) {
       _Next.join => _RowPlan(code, def, '$rowText $next', [
         ...own,
@@ -973,10 +1004,7 @@ class LocalDocumentExtractor {
     required bool printedOnly,
   }) {
     final lines = [for (final l in rawLines) l.trim()];
-    final valueOnly = RegExp(
-      '^-?($_num)\\s*(?:[HL*]|high|low)?\$',
-      caseSensitive: false,
-    );
+    final valueOnly = _valueOnly;
     final rangeOnly = RegExp(
       '^(?:($_num)\\s*(?:-|to)\\s*($_num)|(?:<=|>=|<|>)\\s*($_num))\$',
     );

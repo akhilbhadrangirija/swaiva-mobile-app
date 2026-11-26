@@ -210,6 +210,12 @@ class BiomarkerDictionary {
       return '/μL';
     }
     if (compact == 'gms/dl' || compact == 'g%') return 'g/dL';
+    // ESR per hour: "mm at 1 hr", "mm/1st hr", "mm in 1st hour", "mm/hour",
+    // and OCR's "mm at 1 Ar" (issue 008).
+    if (RegExp(r'^mm(?:/|at|in)?1(?:st)?[a-z]{1,4}$').hasMatch(compact) ||
+        RegExp(r'^mm/(?:hours?|hrs?)$').hasMatch(compact)) {
+      return 'mm/hr';
+    }
 
     if (trimmed == 'mg/dl' || trimmed == 'mg / dl' || trimmed == 'mg/100ml') {
       return 'mg/dL';

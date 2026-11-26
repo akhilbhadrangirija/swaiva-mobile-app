@@ -115,3 +115,9 @@ Answers [issue 008](../issues/008_issue_extractor-bugs-from-the-phone-photo-fiel
   - Tests: step 4 group in `extractor_issue008_test.dart` (6, text and layout paths; 4 failed before, the two guards passed. The method-line guard first expected the printed name "BILIRUBIN, TOTAL", which the extractor never shows because no alias has the comma, so it now checks that "METHOD" is not in the name). Fixture 15 waits for step 5 (its ESR row).
   - Synthetic unchanged (111/111). Real 01–15: found 139 (was 138), values 126 (was 125). Photos 12–15, runner / deskewed: found 28 / 31, values 27 / 31 (MCHC on both). No fixture worse.
   - `flutter analyze` clean; `flutter test` 726 passed.
+- **Step 4 committed** as `6ff9e2b`.
+- **Step 5 done (26 Nov 2026).**
+  - Units as planned (`mm/hour` and `mm/hrs` too). The value-below case is `_valueBelow` inside `_planRow` (it needs the line list to skip blanks), next to `_nextRole`; `_pairColumns` now uses the same value-only pattern (`_valueOnly`), unchanged.
+  - Tests: step 5 group in `extractor_issue008_test.dart` (4, text, layout and draft paths; 3 failed before, the "never another test's row" guard passed). Fixture 15 committed: 8/8 on every measure.
+  - Synthetic 119/119 rows, values 118/119, units and ranges 118/118, names 19/19. Real 01–15: values 127 (was 126), units 98/139. Photos 12–15, runner / deskewed: values 28 / 31, units 11/28 / 13/31; the runner's ESR is 06 mm/hr (was 1, no unit). The deskewed ESR row already had its value; its unit is printed a line above the name there, which no rule here reads. No fixture worse.
+  - `flutter analyze` clean; `flutter test` 730 passed.

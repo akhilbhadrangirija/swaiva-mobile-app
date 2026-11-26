@@ -410,4 +410,57 @@ void main() {
       expect(rows['RBC_COUNT']!.valueNumeric, 4.62);
     });
   });
+  group('step 5: ESR unit and a value on the next line', () {
+    test('ESR hour units read as mm/hr', () {
+      for (final unit in [
+        'mm at 1 hr',
+        'mm at 1 Ar',
+        'mm/1st hr',
+        'mm in 1st hour',
+        'mm/hour',
+        'mm 1st hr',
+        'mm/hr',
+      ]) {
+        expect(dict.standardizeUnit(unit), 'mm/hr', reason: unit);
+        expect(LocalDocumentExtractor.printedUnits('ESR 12 0-20 $unit'), [
+          unit,
+        ], reason: unit);
+      }
+    });
+
+    test('ESR with its value on the same line', () {
+      final o = extract('SEDIMENTATION RATE (ESR) 12 0-20 mm at 1 hr')['ESR']!;
+      expect(o.valueNumeric, 12);
+      expect(o.unit, 'mm/hr');
+      expect(o.refRangeRaw, '0-20');
+    });
+
+    test('ESR with its value on the next non-blank line', () {
+      final o = extract(
+        'SEDIMENTATION RATE (ESR) 0-14 mm at 1 Ar\n\n06\n\nInterpretation(s)\n',
+      )['ESR']!;
+      expect(o.valueText, '06');
+      expect(o.unit, 'mm/hr');
+      expect(o.refRangeRaw, '0-14');
+      final layout = extractLayout([
+        'SEDIMENTATION RATE (ESR) 0-14 mm at 1 hr',
+        '06',
+      ])['ESR']!;
+      expect(layout.valueText, '06');
+      final d = drafts(
+        'SEDIMENTATION RATE (ESR) 0-14 mm at 1 Ar\n\n06\n',
+      )['ESR']!;
+      expect(d.valueText, '06');
+      expect(d.unit, 'mm/hr');
+      expect(d.refText, '0-14');
+    });
+
+    test('a name and range row never takes another test\'s row', () {
+      final rows = extract('ESR 0-20 mm/hr\nHEMOGLOBIN 13.5 g/dL\n');
+      expect(rows['ESR'], isNull);
+      expect(rows['HEMOGLOBIN']!.valueNumeric, 13.5);
+      // Nor a line with more than a value on it.
+      expect(extract('ESR 0-20 mm/hr\n\n12 14\n')['ESR'], isNull);
+    });
+  });
 }
