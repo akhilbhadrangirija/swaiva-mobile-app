@@ -711,4 +711,56 @@ void main() {
     ),
     family: true,
   );
+
+  // page 3 captures
+  _screen('ask-states', (e, m) {
+    final template = ChatMessageEntry(
+      id: 's1',
+      role: 'assistant',
+      content: '\u2022 HbA1c: 6.1 % [Ref: 4.0 - 5.6] on 2026-05-30 (Lab)',
+      createdAt: 1770000300000,
+      engine: AiInferenceEngine.deterministicEngine,
+    );
+    final cloud = ChatMessageEntry(
+      id: 's2',
+      role: 'assistant',
+      content: 'Your HbA1c was 6.1 %, above the printed range.',
+      createdAt: 1770000400000,
+      engine: AiInferenceEngine.cloudRelayGeminiFlash,
+    );
+    final c = m == ThemeMode.dark ? SwaivaColors.dark : SwaivaColors.light;
+    Widget user(String t) => Padding(
+      padding: const EdgeInsets.only(top: 12, bottom: 4),
+      child: Align(
+        alignment: Alignment.centerRight,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          decoration: BoxDecoration(
+            color: c.userBubble,
+            borderRadius: const BorderRadius.only(
+              topLeft: Radius.circular(12),
+              topRight: Radius.circular(12),
+              bottomLeft: Radius.circular(12),
+              bottomRight: Radius.circular(4),
+            ),
+          ),
+          child: Text(t, style: TextStyle(fontSize: 14, color: c.onUserBubble)),
+        ),
+      ),
+    );
+    return _materialApp(
+      Scaffold(
+        body: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 40, 20, 14),
+          children: [
+            user('What was my last HbA1c?'),
+            HealthChatMessage(message: template),
+            user('How is my HbA1c?'),
+            HealthChatMessage(message: cloud),
+          ],
+        ),
+      ),
+      m,
+    );
+  });
 }

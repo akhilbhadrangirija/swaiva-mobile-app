@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../app/config/app_constants.dart';
 import '../../../../app/theme/app_typography.dart';
 import '../../../../app/theme/swaiva_colors.dart';
 import '../../../../core/ai/ai_engine_types.dart';
@@ -53,8 +54,8 @@ class HealthChatMessage extends StatelessWidget {
     );
 
     final c = context.sw;
-    final tail = Radius.circular(c.isLight ? 6 : 4);
-    final round = Radius.circular(c.radiusTile);
+    const tail = Radius.circular(4);
+    const round = Radius.circular(12);
 
     final sources = structured.hasSources
         ? structured.sources
@@ -78,6 +79,12 @@ class HealthChatMessage extends StatelessWidget {
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // The writer chip: who wrote this and where it ran.
+        Align(
+          alignment: Alignment.centerLeft,
+          child: ModelAttributionBadge(engine: engine, chip: true),
+        ),
+        const SizedBox(height: 10),
         // The safety marker stays visible, as a short chip.
         if (message.isDeflected || structured.isDeflected) ...[
           Align(
@@ -204,14 +211,20 @@ class HealthChatMessage extends StatelessWidget {
           ),
         ],
 
-        // Footer: engine (and "Writing…" while streaming), ⓘ
+        // Footer: the disclaimer, visible, ("Writing…" while streaming), ⓘ
         const SizedBox(height: 4),
         Row(
           children: [
             Expanded(
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: ModelAttributionBadge(engine: engine, compact: true),
+              child: Text(
+                structured.disclaimer.length <= 120
+                    ? structured.disclaimer
+                    : AppConstants.groundedQaDisclaimer,
+                style: TextStyle(
+                  fontFamily: AppTypography.fontSans,
+                  fontSize: 12,
+                  color: c.textMuted,
+                ),
               ),
             ),
             if (isStreaming) ...[
@@ -249,10 +262,10 @@ class HealthChatMessage extends StatelessWidget {
         child: FractionallySizedBox(
           widthFactor: 0.94,
           child: Container(
-            padding: const EdgeInsets.fromLTRB(14, 14, 6, 0),
+            padding: const EdgeInsets.fromLTRB(16, 16, 8, 4),
             decoration: BoxDecoration(
               color: c.answerBg,
-              borderRadius: BorderRadius.only(
+              borderRadius: const BorderRadius.only(
                 topLeft: tail,
                 topRight: round,
                 bottomLeft: round,
