@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,7 +7,6 @@ import '../../../app/theme/swaiva_colors.dart';
 import '../../../shared/widgets/paper_card.dart';
 import '../../../shared/widgets/sw_components.dart';
 import '../../../shared/widgets/swaiva_badge.dart';
-import '../../../shared/widgets/swaiva_logo.dart';
 import '../../vault/presentation/vault_providers.dart';
 
 /// Interactive onboarding introduction to Swaiva's core pillars:
@@ -80,50 +77,66 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final isLastPage = _currentPage == _totalPages - 1;
     return Scaffold(
       backgroundColor: c.ground,
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            SizedBox(
-              height: 56,
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: isLastPage
-                      ? null
-                      : TextButton(
-                          onPressed: () => _completeOnboarding(),
-                          style: TextButton.styleFrom(
-                            foregroundColor: c.textMuted,
-                            minimumSize: const Size(44, 44),
-                          ),
-                          child: const Text(
-                            'Skip',
-                            style: TextStyle(
-                              fontFamily: AppTypography.fontSans,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
+      body: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: RadialGradient(
+            center: const Alignment(0.0, -0.9),
+            radius: 0.8,
+            colors: [c.heroGlow, c.heroGlow.withValues(alpha: 0)],
+          ),
+        ),
+        child: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              SizedBox(
+                height: 56,
+                child: Row(
+                  children: [
+                    const SizedBox(width: 20),
+                    Text(
+                      'SWAIVA',
+                      style: AppTypography.wordmark.copyWith(color: c.title),
+                    ),
+                    const Spacer(),
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: isLastPage
+                          ? null
+                          : TextButton(
+                              onPressed: () => _completeOnboarding(),
+                              style: TextButton.styleFrom(
+                                foregroundColor: c.textMuted,
+                                minimumSize: const Size(44, 44),
+                              ),
+                              child: const Text(
+                                'Skip',
+                                style: TextStyle(
+                                  fontFamily: AppTypography.fontSans,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
                             ),
-                          ),
-                        ),
+                    ),
+                  ],
                 ),
               ),
-            ),
-            Expanded(
-              child: PageView(
-                controller: _pageController,
-                onPageChanged: (page) => setState(() => _currentPage = page),
-                children: [
-                  _buildVaultSlide(c),
-                  _buildProvenanceSlide(c),
-                  _buildTrendsSlide(c),
-                  _buildQaAndPrepSlide(c),
-                ],
+              Expanded(
+                child: PageView(
+                  controller: _pageController,
+                  onPageChanged: (page) => setState(() => _currentPage = page),
+                  children: [
+                    _buildVaultSlide(c),
+                    _buildProvenanceSlide(c),
+                    _buildTrendsSlide(c),
+                    _buildQaAndPrepSlide(c),
+                  ],
+                ),
               ),
-            ),
-            _buildBottomControls(c),
-          ],
+              _buildBottomControls(c),
+            ],
+          ),
         ),
       ),
     );
@@ -138,44 +151,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       eyebrow: 'PRIVATE',
       title: 'Stays on\nyour phone',
       titleHighlight: 'your phone',
-      visual: Container(
-        height: 190,
-        width: double.infinity,
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(c.radiusHero),
-          border: c.isLight ? null : Border.all(color: c.heroBorder),
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: c.heroGradient,
-            stops: const [0.0, 0.56, 1.0],
-          ),
-        ),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            IgnorePointer(
-              child: Container(
-                width: 220,
-                height: 220,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [
-                      c.heroGlow,
-                      c.heroGlow.withValues(alpha: 0.04),
-                      Colors.transparent,
-                    ],
-                    stops: const [0.0, 0.5, 0.7],
-                  ),
-                ),
-              ),
-            ),
-            _orbit(c),
-          ],
-        ),
-      ),
+      visual: _vaultCard(c),
       chips: const [
         ('AES-256 vault', Icons.shield_outlined, PathTone.local),
         ('On this phone', Icons.smartphone_rounded, PathTone.local),
@@ -184,72 +160,58 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     );
   }
 
-  /// `.orbit`: three rings around the logo mark (as on Home).
-  Widget _orbit(SwaivaColors c) {
-    // Fixed decoration from the design (orbit rings), as on Home.
-    final ring = c.isLight ? const Color(0x240B0E12) : null;
-    return IgnorePointer(
-      child: SizedBox(
-        width: 140,
-        height: 140,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Container(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: ring ?? const Color(0x336FB1FF)),
-              ),
-            ),
-            Transform.rotate(
-              angle: math.pi / 4,
-              child: Transform.scale(
-                scaleY: 0.8,
-                child: Container(
-                  width: 108,
-                  height: 108,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: ring ?? const Color(0x3DB6A2FF)),
+  /// The design's card: three icon rows on what makes Swaiva private.
+  Widget _vaultCard(SwaivaColors c) {
+    const rows = [
+      (
+        Icons.lock_outline_rounded,
+        'No account, records stay here',
+        'Encrypted with AES-256 on this phone. No sign-up.',
+      ),
+      (
+        Icons.format_quote_rounded,
+        'Every answer cites its report',
+        'Tap a citation to see the value on the original page.',
+      ),
+      (
+        Icons.people_outline_rounded,
+        'Family, without sharing records',
+        "Pair a parent's phone to get out-of-range alerts only.",
+      ),
+    ];
+    return SwCard(
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        children: [
+          for (var i = 0; i < rows.length; i++) ...[
+            if (i > 0) const SizedBox(height: 14),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                IconChip(rows[i].$1, size: 40),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        rows[i].$2,
+                        style: AppTypography.cardTitle.copyWith(color: c.text),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        rows[i].$3,
+                        style: AppTypography.cardSub.copyWith(
+                          color: c.textMuted,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ),
-            ),
-            Transform.rotate(
-              angle: -35 * math.pi / 180,
-              child: Transform.scale(
-                scaleX: 0.7,
-                child: Container(
-                  width: 76,
-                  height: 76,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: ring ?? const Color(0x526FB1FF)),
-                  ),
-                ),
-              ),
-            ),
-            Container(
-              width: 50,
-              height: 50,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: c.isLight ? c.highlight : const Color(0x246FB1FF),
-                boxShadow: c.isLight
-                    ? null
-                    : const [
-                        BoxShadow(color: Color(0x406FB1FF), blurRadius: 30),
-                      ],
-              ),
-              child: Center(
-                child: SwaivaLogo(
-                  size: 28,
-                  color: c.isLight ? c.onHighlight : c.primary,
-                ),
-              ),
+              ],
             ),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -494,7 +456,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   Widget _scroll({required List<Widget> children}) {
     return LayoutBuilder(
       builder: (context, constraints) => SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(14, 4, 14, 16),
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
         child: ConstrainedBox(
           constraints: BoxConstraints(
             minHeight: (constraints.maxHeight - 20).clamp(0, double.infinity),
@@ -510,31 +472,15 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   }
 
   /// Title with the highlighted phrase in the hero's accent.
-  Widget _title(
-    SwaivaColors c,
-    String title,
-    String highlight, {
-    bool hero = false,
-  }) {
+  Widget _title(SwaivaColors c, String title, String highlight) {
     return Text.rich(
       TextSpan(
-        style: AppTypography.h1.copyWith(
-          color: c.title,
-          fontSize: hero ? (c.isLight ? 36 : 32) : 28,
-          letterSpacing: hero ? (c.isLight ? -1.8 : -1.76) : -1.3,
-          height: 1.1,
-        ),
+        style: AppTypography.h1.copyWith(color: c.title, height: 1.1),
         children: [
           TextSpan(text: title.replaceAll(highlight, '')),
           TextSpan(
             text: highlight,
-            style: TextStyle(
-              color: c.heroEm,
-              fontWeight: c.isLight ? FontWeight.w500 : FontWeight.w400,
-              background: c.heroEmUnderline == null
-                  ? null
-                  : (Paint()..color = c.heroEmUnderline!),
-            ),
+            style: TextStyle(color: c.heroEm),
           ),
         ],
       ),
