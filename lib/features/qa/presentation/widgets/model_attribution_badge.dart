@@ -15,6 +15,9 @@ class ModelAttributionBadge extends StatelessWidget {
 
   /// One quiet line for the answer footer: icon, engine, where it ran.
   final bool compact;
+
+  /// The writer chip at the top of an answer card: says where it ran.
+  final bool chip;
   final VoidCallback? onTap;
 
   const ModelAttributionBadge({
@@ -23,6 +26,7 @@ class ModelAttributionBadge extends StatelessWidget {
     this.latencyMs,
     this.isHeaderStyle = false,
     this.compact = false,
+    this.chip = false,
     this.onTap,
   });
 
@@ -96,6 +100,42 @@ class ModelAttributionBadge extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 44),
           child: Align(widthFactor: 1, child: pill),
+        ),
+      );
+    }
+
+    if (chip) {
+      final label = switch (engine) {
+        AiInferenceEngine.cloudRelayGeminiFlash => 'Gemini · via Firebase',
+        AiInferenceEngine.deterministicEngine => 'Template answer · no AI used',
+        _ => '${engine.displayName} · on this phone',
+      };
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(999),
+          border: c.isLight ? null : Border.all(color: border),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(iconOf(engine), size: 13, color: fg),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: AppTypography.fontSans,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: fg,
+                ),
+              ),
+            ),
+          ],
         ),
       );
     }

@@ -267,7 +267,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Verify Ask & Prep screen is displayed
-      expect(find.text('Ask your records'), findsOneWidget);
+      expect(find.text('Ask & Prep'), findsOneWidget);
 
       // Verify the header, nav and add button are hidden on Ask & Prep
       expect(find.text('SWAIVA'), findsNothing);
