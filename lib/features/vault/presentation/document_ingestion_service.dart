@@ -12,6 +12,7 @@ import '../../../app/theme/swaiva_colors.dart';
 import '../../../core/ai/local_document_extractor.dart';
 import '../../../shared/widgets/sw_components.dart';
 import '../../../shared/widgets/sw_cards.dart';
+import '../../extraction/presentation/record_widgets.dart';
 import '../../extraction/presentation/report_read_flow.dart';
 import 'vault_providers.dart';
 
@@ -294,10 +295,15 @@ class DocumentIngestionService {
     await showSwSheet<void>(context, useRootNavigator: true, (ctx) {
       return SwSheet(
         title: 'Add a record',
+        subtitle:
+            'Encrypted on this phone the moment it arrives, then read on '
+            'the phone.',
         children: [
+          const AddingToRow(verb: 'Adding to', suffix: 'this phone'),
+          const SizedBox(height: 16),
           SwCardGrid(
             columns: 3,
-            gap: 8,
+            gap: 12,
             children: [
               SwActionCard(
                 key: const ValueKey('add-record-scan'),
@@ -349,7 +355,7 @@ class DocumentIngestionService {
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           const Wrap(
             alignment: WrapAlignment.center,
             spacing: 8,
@@ -419,21 +425,33 @@ class _ImportStepsScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ScreenBar(title: title, close: true),
+            const ScreenBar(title: 'Reading the report', close: true),
             Expanded(
               child: ValueListenableBuilder<int>(
                 valueListenable: step,
                 builder: (context, n, _) => ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
                   children: [
-                    for (var i = 0; i < _steps.length; i++)
-                      _StepRow(
-                        title: _steps[i].$1,
-                        icon: _steps[i].$2,
-                        done: i < n,
-                        // The steps after "saved" happen inside one read.
-                        now: n == 0 ? i == 0 : i >= n,
+                    SubviewHeader(eyebrow: title, title: 'Reading…'),
+                    const SizedBox(height: 14),
+                    SwCard(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 2,
                       ),
+                      child: Column(
+                        children: [
+                          for (var i = 0; i < _steps.length; i++)
+                            _StepRow(
+                              index: i + 1,
+                              title: _steps[i].$1,
+                              done: i < n,
+                              // The steps after "saved" happen inside one read.
+                              now: n == 0 ? i == 0 : i >= n,
+                            ),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -445,15 +463,16 @@ class _ImportStepsScreen extends StatelessWidget {
   }
 }
 
-/// One step card: icon chip, short title, state (tick, spinner or dot).
+/// One step: a 28px marker (tick when done, numbered ring while running,
+/// plain number while waiting), then the short title.
 class _StepRow extends StatelessWidget {
+  final int index;
   final String title;
-  final IconData icon;
   final bool done;
   final bool now;
   const _StepRow({
+    required this.index,
     required this.title,
-    required this.icon,
     required this.done,
     required this.now,
   });
@@ -464,33 +483,58 @@ class _StepRow extends StatelessWidget {
     // Steps not reached yet use the muted text colour rather than an
     // opacity, so their text still meets AA contrast.
     final pending = !done && !now;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: SwTile(
-        radius: c.radiusTile,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        child: Row(
-          children: [
-            IconChip(icon, tone: done ? IconChipTone.green : IconChipTone.blue),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                title,
-                style: AppTypography.cardTitle.copyWith(
-                  color: pending ? c.textMuted : c.text,
-                ),
+    final Widget marker = done
+        ? Container(
+            width: 28,
+            height: 28,
+            decoration: BoxDecoration(
+              color: c.iconChipBg,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(Icons.check_rounded, size: 18, color: c.iconChipFg),
+          )
+        : Container(
+            width: 28,
+            height: 28,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: now ? c.primary : c.line,
+                width: now ? 2 : 1,
               ),
             ),
-            if (done)
-              Icon(Icons.check_rounded, size: 20, color: c.okFg)
-            else if (now)
-              SizedBox(
-                width: 16,
-                height: 16,
-                child: CircularProgressIndicator(strokeWidth: 2, color: c.link),
+            child: Text(
+              '$index',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: now ? c.primary : c.textMuted,
               ),
-          ],
-        ),
+            ),
+          );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      child: Row(
+        children: [
+          marker,
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              title,
+              style: AppTypography.cardTitle.copyWith(
+                fontSize: 14,
+                color: pending ? c.textMuted : c.text,
+              ),
+            ),
+          ),
+          if (now)
+            SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(strokeWidth: 2, color: c.link),
+            ),
+        ],
       ),
     );
   }

@@ -711,4 +711,24 @@ void main() {
     ),
     family: true,
   );
+
+  // page 4 captures
+  _screen(
+    'draft-review-manual',
+    (e, m) => _materialApp(
+      DraftReviewScreen(
+        initialRows: const [],
+        initialReportDate: DateTime(2026, 11, 20),
+        reportTitle: 'Riverside Clinical Lab',
+        banner: const DraftBanner(
+          label: 'Nothing sent',
+          tone: PathTone.local,
+          detail:
+              'Reading reports with AI is off for this profile, so nothing '
+              'was sent. Enter the results from the report.',
+        ),
+      ),
+      m,
+    ),
+  );
 }
