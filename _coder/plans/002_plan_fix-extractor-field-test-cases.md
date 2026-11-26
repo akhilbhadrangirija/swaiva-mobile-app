@@ -1,7 +1,7 @@
 ---
 title: Fix the extractor cases from the image field test
 description: Plan for issue 007. Misfiles first, then values, units and ranges as printed, then dictionary gaps, then a "check this value" hint on draft rows that look misread. Each case gets a failing fixture before its fix.
-status: open
+status: wip
 createdDate: 2026-11-26
 modifiedDate: 2026-11-26
 ---
@@ -88,4 +88,14 @@ Answers [issue 007](../issues/007_issue_extractor-cases-from-the-image-field-tes
 
 ## Progress
 
-- Not started.
+- **Step 0 done (26 Nov 2026).**
+  - Runner: `.svg` input (the largest embedded PNG or JPEG is OCR'd); `SWAIVA_REPORT_SAVE` no longer lets `12.jpg` and `12.jpeg` overwrite each other.
+  - `real/` (git-ignored): the 11 OCR texts as `01_cbc_watermark` … `11_asma_word_result`, from `/archive/Downloads/swaiva` (psm 4, 2x grey). Removed: names, IDs, phones, addresses, emails, web addresses and every date that is not the report date (same-day registered/collected dates stay; they add nothing). Age and sex lines stay, since item 1 is about them. `expected.json` written from the images (value, unit, range as printed): 134 rows. The kidney graphic's second report repeats four tests (urea, creatinine, sodium, potassium); one report per import, so those four are left out (138 − 4). Tests the dictionary lacks are marked `not_in_dictionary` until steps 1 and 4 add them.
+  - Benchmark: optional `name` per expected row (printed name, or the dictionary name D-044 falls back to), "Name right" column and floor.
+  - **Baseline, real set:** rows found 101/134, values 87/134, units 64/101, ranges 87/101, 2 extra rows (IgE as Globulin, PDW-SD as PDW), dates 7/9. The field test's 89/138 counted those two as right because the values matched.
+  - **Synthetic 08–11, run before any fix** (then held back; each is committed with the step that makes it pass, so every commit stays green on the floors):
+    - `08_misfiles` 10 rows: found 6, values 3, 2 extra rows (age line → Transferrin Saturation 33; PDW-SD → PDW). IgE → Globulin 160.50, ionic calcium → Calcium 1.14, RBC took haemoglobin's 13.6 under the "Erythrocytes Count (RBC)" header. The "(Male)" testosterone row and the HbA1c row with a date in its method text read correctly (guards for 1a).
+    - `09_printed_values` 10 rows: values 8 (monocytes 2.5 for -2.5; lymphocytes 2 for 31), units 2/10 (power-of-ten units read as `/μL`; gms/dl, g%, lac/cmm, cells/cu.mm, /cu.mm blank).
+    - `10_bands_and_names` 10 rows: ranges 7/10 (bands read as ranges), names 4/10 ("HEMOGLOBIN Hemoglobin (Hb)", "©", "[sm", "a", "|", "ro)" kept).
+    - `11_cbc_spellings` 12 rows: found 2/12.
+  - Full suite before any change: 587 passed, 1 failed: `test/dod/pairing_done_test.dart` "Phase 4" checks that the alert's text has no "110", and its `expireAt` timestamp that run was `…11:44:22.110984`. A flaky test, not caused by this plan; left alone.

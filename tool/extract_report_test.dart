@@ -7,7 +7,8 @@
 //   SWAIVA_REPORT=~/reports/ flutter test tool/extract_report_test.dart
 //
 // SWAIVA_REPORT: a file or a folder (comma-separated for several). Takes
-// .pdf, .txt and images (.jpg .jpeg .png .webp .tif .tiff).
+// .pdf, .txt, images (.jpg .jpeg .png .webp .tif .tiff) and .svg files
+// that wrap a picture (the largest embedded PNG or JPEG is read).
 // SWAIVA_REPORT_TEXT=1 also prints the text the extractor read.
 // SWAIVA_REPORT_SAVE=<dir> writes each text as <dir>/<name>.txt (handy for
 // a real/ benchmark fixture; de-identify it first, see that README).
@@ -19,6 +20,7 @@
 // layout pass (`extractFromRecognizedText`) runs only on a phone, so this
 // measures the OCR-text path (`OnDeviceDrafts.fromText`), not the full
 // phone pipeline. Nothing is saved or sent anywhere.
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -51,6 +53,7 @@ void main() {
     );
     final extractor = LocalDocumentExtractor(dictionary: dict);
     final tmp = await Directory.systemTemp.createTemp('swaiva_extract_');
+    final savedStems = <String>{};
     try {
       for (final f in files) {
         final name = f.uri.pathSegments.last;
@@ -62,7 +65,10 @@ void main() {
         }
         print('  text: $via, ${text.length} chars');
         if (saveDir != null) {
-          final out = File('$saveDir/${_stem(name)}.txt')
+          // 12.jpg and 12.jpeg must not overwrite each other.
+          final stem = _stem(name);
+          final file = savedStems.add(stem) ? stem : name.replaceAll('.', '_');
+          final out = File('$saveDir/$file.txt')
             ..createSync(recursive: true)
             ..writeAsStringSync(text);
           print('  saved text: ${out.path}');
@@ -128,7 +134,7 @@ List<File> _collect(String spec) {
 
 bool _supported(String path) {
   final e = _ext(path);
-  return e == '.pdf' || e == '.txt' || _images.contains(e);
+  return e == '.pdf' || e == '.txt' || e == '.svg' || _images.contains(e);
 }
 
 String _ext(String path) {
@@ -148,6 +154,14 @@ Future<(String?, String)> _textOf(File f, Directory tmp) async {
   if (_images.contains(ext)) {
     final t = await _tesseract(f.path);
     return t == null ? (null, _noTesseract) : (t, 'tesseract');
+  }
+  if (ext == '.svg') {
+    final picture = _svgPicture(f, tmp);
+    if (picture == null) return (null, 'SVG has no embedded PNG or JPEG');
+    final t = await _tesseract(picture.path);
+    return t == null
+        ? (null, _noTesseract)
+        : (t, 'tesseract (picture inside the SVG)');
   }
   // PDF: text layer first, OCR of the first three pages if it has none.
   final pdf = await Process.run('pdftotext', ['-layout', f.path, '-']);
@@ -185,6 +199,24 @@ Future<(String?, String)> _textOf(File f, Directory tmp) async {
 }
 
 const _noTesseract = 'needs tesseract (brew install tesseract)';
+
+/// The largest PNG or JPEG embedded in an SVG as a base64 data URI (report
+/// templates are often exported as an SVG wrapping one picture), written to
+/// [tmp], or null when there is none. Vector-only SVGs are not rendered.
+File? _svgPicture(File svg, Directory tmp) {
+  final data = RegExp(r'data:image/(png|jpe?g);base64,([A-Za-z0-9+/=\s]+)')
+      .allMatches(svg.readAsStringSync());
+  RegExpMatch? best;
+  for (final m in data) {
+    if (best == null || m.group(2)!.length > best.group(2)!.length) best = m;
+  }
+  if (best == null) return null;
+  final ext = best.group(1) == 'png' ? 'png' : 'jpg';
+  return File('${tmp.path}/${_stem(svg.uri.pathSegments.last)}_svg.$ext')
+    ..writeAsBytesSync(
+      base64.decode(best.group(2)!.replaceAll(RegExp(r'\s'), '')),
+    );
+}
 
 /// psm 4 on a 2x greyscale copy read 71/112 hand-checked rows on eight
 /// sample reports against 48/112 for psm 6 on the original (psm 6 lost

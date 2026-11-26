@@ -21,6 +21,7 @@ Used by `test/benchmark/draft_quality_benchmark_test.dart` (issue 001, plan step
 - `code`: a code from `assets/data/biomarker_dictionary.json`. For a test that is not in the dictionary, add `"not_in_dictionary": true` and use the code `DraftSaver.codeFor` makes from the name (upper case, non-letters as `_`).
 - `value`: as printed. Values compare as numbers (`7,800` = `7800`), words compare ignoring case.
 - `unit`, `range`: as printed. Leave the key out to skip scoring it. `"range": ""` means no range is printed and none should be filled in.
+- `name`: optional, the test name as printed (case and spacing ignored). The dictionary's name for the test also counts, since a draft shows it when the printed name leads to another test (D-044). Leave it out to skip scoring names.
 - `report_date` is optional (`YYYY-MM-DD`).
 
 ## `synthetic/`

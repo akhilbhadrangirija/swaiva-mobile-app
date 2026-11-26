@@ -38,6 +38,7 @@ const _syntheticFloors = (
   valueAccuracy: 1.0,
   unitAccuracy: 0.98,
   rangeAccuracy: 1.0,
+  nameAccuracy: 1.0,
   maxExtraRows: 0,
 );
 
@@ -106,6 +107,7 @@ void main() {
       t.rangeAccuracy,
       greaterThanOrEqualTo(_syntheticFloors.rangeAccuracy),
     );
+    expect(t.nameAccuracy, greaterThanOrEqualTo(_syntheticFloors.nameAccuracy));
     expect(t.extraRows, lessThanOrEqualTo(_syntheticFloors.maxExtraRows));
   });
 
@@ -122,6 +124,18 @@ void main() {
     expect(_sameRange('0.27 – 4.20', '0.27-4.20'), isTrue);
     expect(_sameRange('<200', '< 200'), isTrue);
     expect(_sameRange('', '20-30'), isFalse);
+    expect(
+      _sameName('Hemoglobin  (Hb)', 'hemoglobin (hb)', 'HEMOGLOBIN', dict),
+      isTrue,
+    );
+    expect(
+      _sameName('Hemoglobin', 'Hemoglobin (Hb)', 'HEMOGLOBIN', dict),
+      isTrue,
+    );
+    expect(
+      _sameName('© Hemoglobin (Hb)', 'Hemoglobin (Hb)', 'HEMOGLOBIN', dict),
+      isFalse,
+    );
   });
 }
 
@@ -133,7 +147,8 @@ class ExpectedRow {
   final String value;
   final String? unit; // null: not scored
   final String? range; // null: not scored; '' = no range printed
-  const ExpectedRow(this.code, this.value, this.unit, this.range);
+  final String? name; // null: not scored
+  const ExpectedRow(this.code, this.value, this.unit, this.range, this.name);
 }
 
 class Fixture {
@@ -191,6 +206,7 @@ Fixture _loadFixture(File txt, BiomarkerDictionary dict) {
         r['value'].toString(),
         r['unit'] as String?,
         r['range'] as String?,
+        r['name'] as String?,
       ),
     );
   }
@@ -217,6 +233,8 @@ class FixtureScore {
   final int unitOk;
   final int rangeScored;
   final int rangeOk;
+  final int nameScored;
+  final int nameOk;
   final int extraRows;
   final bool? dateOk; // null: no date in the fixture
   final List<String> invented;
@@ -231,6 +249,8 @@ class FixtureScore {
     required this.unitOk,
     required this.rangeScored,
     required this.rangeOk,
+    required this.nameScored,
+    required this.nameOk,
     required this.extraRows,
     required this.dateOk,
     required this.invented,
@@ -246,6 +266,8 @@ class FixtureScore {
     'unit_ok': unitOk,
     'range_scored': rangeScored,
     'range_ok': rangeOk,
+    'name_scored': nameScored,
+    'name_ok': nameOk,
     'extra_rows': extraRows,
     'date_ok': dateOk,
     'invented': invented,
@@ -266,7 +288,7 @@ FixtureScore _score(
   final expectedCodes = {for (final r in f.rows) r.code};
   final misses = <String>[];
   var found = 0, valueOk = 0, unitScored = 0, unitOk = 0;
-  var rangeScored = 0, rangeOk = 0;
+  var rangeScored = 0, rangeOk = 0, nameScored = 0, nameOk = 0;
 
   for (final r in f.rows) {
     final d = byCode[r.code];
@@ -294,6 +316,14 @@ FixtureScore _score(
         rangeOk++;
       } else {
         misses.add('${r.code}: range "${d.refText}", expected "${r.range}"');
+      }
+    }
+    if (r.name != null) {
+      nameScored++;
+      if (_sameName(d.testName, r.name!, r.code, dict)) {
+        nameOk++;
+      } else {
+        misses.add('${r.code}: name "${d.testName}", expected "${r.name}"');
       }
     }
   }
@@ -335,6 +365,8 @@ FixtureScore _score(
     unitOk: unitOk,
     rangeScored: rangeScored,
     rangeOk: rangeOk,
+    nameScored: nameScored,
+    nameOk: nameOk,
     extraRows: extras.length,
     dateOk: dateOk,
     invented: [
@@ -370,12 +402,25 @@ bool _sameRange(String got, String expected) {
   return n(got) == n(expected);
 }
 
+/// The printed name (case and spacing ignored), or the dictionary's name for
+/// the test, which a draft shows when the printed one leads elsewhere (D-044).
+bool _sameName(
+  String got,
+  String expected,
+  String code,
+  BiomarkerDictionary dict,
+) {
+  String n(String s) => s.trim().replaceAll(RegExp(r'\s+'), ' ').toLowerCase();
+  return n(got) == n(expected) ||
+      n(got) == n(dict.getDefinition(code)?.name ?? '');
+}
+
 // ---------------------------------------------------------------------------
 // Totals and report
 
 class Totals {
   final int expected, found, valueOk, unitScored, unitOk, rangeScored, rangeOk;
-  final int extraRows, datesScored, datesOk;
+  final int nameScored, nameOk, extraRows, datesScored, datesOk;
   const Totals(
     this.expected,
     this.found,
@@ -384,6 +429,8 @@ class Totals {
     this.unitOk,
     this.rangeScored,
     this.rangeOk,
+    this.nameScored,
+    this.nameOk,
     this.extraRows,
     this.datesScored,
     this.datesOk,
@@ -399,6 +446,8 @@ class Totals {
       sum((x) => x.unitOk),
       sum((x) => x.rangeScored),
       sum((x) => x.rangeOk),
+      sum((x) => x.nameScored),
+      sum((x) => x.nameOk),
       sum((x) => x.extraRows),
       s.where((x) => x.dateOk != null).length,
       s.where((x) => x.dateOk == true).length,
@@ -410,6 +459,7 @@ class Totals {
   double get valueAccuracy => _r(valueOk, expected);
   double get unitAccuracy => _r(unitOk, unitScored);
   double get rangeAccuracy => _r(rangeOk, rangeScored);
+  double get nameAccuracy => _r(nameOk, nameScored);
 
   Map<String, Object?> toJson() => {
     'expected': expected,
@@ -417,6 +467,7 @@ class Totals {
     'value_accuracy': valueAccuracy,
     'unit_accuracy': unitAccuracy,
     'range_accuracy': rangeAccuracy,
+    'name_accuracy': nameAccuracy,
     'extra_rows': extraRows,
     'dates': '$datesOk/$datesScored',
   };
@@ -430,21 +481,23 @@ String _table(List<FixtureScore> scores) {
   final b = StringBuffer()
     ..writeln(
       '| Fixture | Rows | Found | Value right | Unit right | '
-      'Range right | Extra | Date |',
+      'Range right | Name right | Extra | Date |',
     )
-    ..writeln('|---|---|---|---|---|---|---|---|');
+    ..writeln('|---|---|---|---|---|---|---|---|---|');
   for (final s in scores) {
     b.writeln(
       '| ${s.name} | ${s.expected} | ${_pct(s.found, s.expected)} | '
       '${_pct(s.valueOk, s.expected)} | ${_pct(s.unitOk, s.unitScored)} | '
-      '${_pct(s.rangeOk, s.rangeScored)} | ${s.extraRows} | '
+      '${_pct(s.rangeOk, s.rangeScored)} | '
+      '${_pct(s.nameOk, s.nameScored)} | ${s.extraRows} | '
       '${s.dateOk == null ? '–' : (s.dateOk! ? 'yes' : 'no')} |',
     );
   }
   b.write(
     '| **All** | ${t.expected} | ${_pct(t.found, t.expected)} | '
     '${_pct(t.valueOk, t.expected)} | ${_pct(t.unitOk, t.unitScored)} | '
-    '${_pct(t.rangeOk, t.rangeScored)} | ${t.extraRows} | '
+    '${_pct(t.rangeOk, t.rangeScored)} | '
+    '${_pct(t.nameOk, t.nameScored)} | ${t.extraRows} | '
     '${t.datesOk}/${t.datesScored} |',
   );
   return b.toString();
