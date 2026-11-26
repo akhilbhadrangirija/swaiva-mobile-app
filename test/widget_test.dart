@@ -76,7 +76,7 @@ void main() {
     await tester.tap(find.text('Ask'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Visit brief'), findsOneWidget);
-    expect(find.text('Answers cite the report they came from'), findsOneWidget);
+    expect(find.byKey(const ValueKey('ask-path-chip')), findsOneWidget);
 
     // Close Ask & Prep screen to return to Home
     await tester.tap(find.byTooltip('Close'));

@@ -11,7 +11,6 @@ import 'package:swaiva_app/core/database/models/observation_entry.dart';
 import 'package:swaiva_app/core/normalizer/biomarker_dictionary.dart';
 import 'package:swaiva_app/features/qa/presentation/ask_prep_screen.dart';
 import 'package:swaiva_app/features/qa/presentation/chat_providers.dart';
-import 'package:swaiva_app/features/qa/presentation/widgets/model_attribution_badge.dart';
 import 'package:swaiva_app/features/vault/presentation/vault_providers.dart';
 
 void main() {
@@ -89,7 +88,7 @@ void main() {
 
       // Verify Header and Model Attribution Badge exist
       expect(find.text('Ask your records'), findsOneWidget);
-      expect(find.byType(ModelAttributionBadge), findsWidgets);
+      expect(find.byKey(const ValueKey('ask-path-chip')), findsOneWidget);
       expect(find.text('Ask your health memory'), findsOneWidget);
 
       // Submit a query via TextField

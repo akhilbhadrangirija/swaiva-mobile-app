@@ -8,7 +8,6 @@ import 'package:swaiva_app/core/database/app_database.dart';
 import 'package:swaiva_app/core/normalizer/biomarker_dictionary.dart';
 import 'package:swaiva_app/features/qa/presentation/ask_prep_screen.dart';
 import 'package:swaiva_app/features/qa/presentation/chat_providers.dart';
-import 'package:swaiva_app/features/qa/presentation/widgets/model_attribution_badge.dart';
 import 'package:swaiva_app/features/vault/presentation/vault_providers.dart';
 
 void main() {
@@ -37,7 +36,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byType(ModelAttributionBadge).first);
+    await tester.tap(find.byKey(const ValueKey('ask-path-chip')));
     await tester.pumpAndSettle();
     expect(find.text('AI for Ask'), findsOneWidget);
     expect(find.text('Automatic'), findsOneWidget);

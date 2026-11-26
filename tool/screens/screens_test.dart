@@ -354,6 +354,20 @@ void main() {
     (e, m) => _materialApp(const Scaffold(body: AskPrepScreen()), m),
   );
   _screen(
+    'ask-ai-sheet',
+    (e, m) => _materialApp(const Scaffold(body: AskPrepScreen()), m),
+    after: (t) async {
+      await t.tap(find.byKey(const ValueKey('ask-path-chip')));
+    },
+  );
+  _screen(
+    'ask-brief',
+    (e, m) => _materialApp(const Scaffold(body: AskPrepScreen()), m),
+    after: (t) async {
+      await t.tap(find.byTooltip('Visit brief'));
+    },
+  );
+  _screen(
     'you',
     (e, m) => _materialApp(const Scaffold(body: PrivacyVaultCenterScreen()), m),
   );
