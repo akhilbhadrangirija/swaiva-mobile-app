@@ -50,6 +50,7 @@ import 'package:swaiva_app/features/family/presentation/family_providers.dart';
 import 'package:swaiva_app/features/family/presentation/family_screen.dart';
 import 'package:swaiva_app/features/family/presentation/invite_sheet.dart';
 import 'package:swaiva_app/features/home/presentation/home_screen.dart';
+import 'package:swaiva_app/features/records/presentation/records_screen.dart';
 import 'package:swaiva_app/features/onboarding/presentation/onboarding_screen.dart';
 import 'package:swaiva_app/core/security/pii_scrubber.dart';
 import 'package:swaiva_app/features/privacy_firewall/presentation/audit_history_screen.dart';
@@ -238,6 +239,38 @@ void _screen(
   });
 }
 
+void _seedPaired(_Env e) {
+  final store = FamilyLocalStore(e.db);
+  if (store.pair() == null) {
+    store
+      ..savePair(pairId: 'p1', peerUid: 'uid-A', role: PairRole.joiner)
+      ..setPeerName('Amma');
+    for (final (id, items) in [
+      ('a1', [const AlertItem('Fasting Glucose', AlertDirection.above)]),
+      (
+        'a2',
+        [
+          const AlertItem('HbA1c', AlertDirection.above),
+          const AlertItem('Hemoglobin', AlertDirection.below),
+        ],
+      ),
+    ]) {
+      store.saveToInbox(
+        RemoteAlert(
+          id: id,
+          from: 'uid-A',
+          pairId: 'p1',
+          content: FamilyAlertContent(
+            reportLabel: 'lab report',
+            relativeDate: id == 'a1' ? 'today' : '3 days ago',
+            items: items,
+          ),
+        ),
+      );
+    }
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(_loadFonts);
@@ -393,6 +426,18 @@ void main() {
     (e, m) => _materialApp(const Scaffold(body: HomeScreen()), m),
   );
   _screen(
+    'records',
+    (e, m) => _materialApp(const Scaffold(body: RecordsScreen()), m),
+  );
+  _screen('home-paired', (e, m) {
+    _seedPaired(e);
+    return _materialApp(const Scaffold(body: HomeScreen()), m);
+  }, family: true);
+  _screen('records-paired', (e, m) {
+    _seedPaired(e);
+    return _materialApp(const Scaffold(body: RecordsScreen()), m);
+  }, family: true);
+  _screen(
     'timeline',
     (e, m) => _materialApp(const Scaffold(body: TimelineScreen()), m),
   );
@@ -527,35 +572,7 @@ void main() {
     family: true,
   );
   _screen('family-paired', (e, m) {
-    final store = FamilyLocalStore(e.db);
-    if (store.pair() == null) {
-      store
-        ..savePair(pairId: 'p1', peerUid: 'uid-A', role: PairRole.joiner)
-        ..setPeerName('Amma');
-      for (final (id, items) in [
-        ('a1', [const AlertItem('Fasting Glucose', AlertDirection.above)]),
-        (
-          'a2',
-          [
-            const AlertItem('HbA1c', AlertDirection.above),
-            const AlertItem('Hemoglobin', AlertDirection.below),
-          ],
-        ),
-      ]) {
-        store.saveToInbox(
-          RemoteAlert(
-            id: id,
-            from: 'uid-A',
-            pairId: 'p1',
-            content: FamilyAlertContent(
-              reportLabel: 'lab report',
-              relativeDate: id == 'a1' ? 'today' : '3 days ago',
-              items: items,
-            ),
-          ),
-        );
-      }
-    }
+    _seedPaired(e);
     return _materialApp(const FamilyScreen(), m);
   }, family: true);
   _screen(

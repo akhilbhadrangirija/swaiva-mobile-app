@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,17 +5,20 @@ import 'package:intl/intl.dart';
 
 import '../../../app/theme/app_typography.dart';
 import '../../../app/theme/swaiva_colors.dart';
-import '../../../core/database/models/document_entry.dart';
 import '../../../core/database/models/observation_entry.dart';
+import '../../family/domain/alert_service.dart';
+import '../../family/domain/family_alert.dart';
+import '../../family/data/family_local_store.dart';
+import '../../family/presentation/family_providers.dart';
+import '../../records/presentation/widgets/hero_glow.dart';
+import '../../records/presentation/widgets/profile_card.dart';
+import '../../records/presentation/widgets/recent_records_card.dart';
 import '../../../shared/widgets/sparkline_chart.dart';
 import '../../../shared/widgets/sw_cards.dart';
 import '../../../shared/widgets/sw_components.dart';
-import '../../../shared/widgets/swaiva_logo.dart';
 import '../../trends/domain/trend_calculator.dart';
 import '../../vault/presentation/document_ingestion_service.dart';
 import '../../family/presentation/family_home_card.dart';
-import '../../vault/presentation/vault_providers.dart';
-import '../../profiles/presentation/active_profile_provider.dart';
 import '../../qa/presentation/visit_brief_request.dart';
 
 /// Primary Destination: Home as a stack of small cards (D-049).
@@ -33,6 +34,7 @@ class HomeScreen extends ConsumerStatefulWidget {
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   bool _isIngesting = false;
+  int _range = 2; // 0 = 6M, 1 = 1Y, 2 = All
 
   Future<void> _handleScan() async {
     if (widget.onScanTap != null) {
@@ -93,114 +95,96 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final documents = ref.watch(documentListProvider);
-    final db = ref.watch(databaseProvider);
-    final profileId = ref.watch(activeProfileIdProvider);
-
-    final observationsByDoc = {
-      for (final d in documents)
-        d.id: db.getObservationsForDocument(d.id, profileId: profileId),
-    };
-    final allObservations = observationsByDoc.values.expand((o) => o).toList();
-    final trends = TrendCalculator.computeTrends(allObservations, minCount: 2);
-    final outOfRange = allObservations
-        .where(
-          (o) =>
-              o.abnormalFlag == AbnormalFlag.high ||
-              o.abnormalFlag == AbnormalFlag.low,
-        )
-        .length;
+    final snap = ref.watch(ownerSnapshotProvider);
+    final pair = ref.watch(familyPairProvider);
+    final inbox = ref.watch(familyInboxProvider);
 
     return Scaffold(
       backgroundColor: Colors.transparent,
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(14, 0, 14, 100),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _buildHeroCard(context),
-            const SizedBox(height: 10),
-            _buildActionGrid(context),
-            if (documents.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              _buildStatRow(documents.length, outOfRange, trends.length),
-            ],
-            const SizedBox(height: 10),
-            _buildTrendCard(context, trends),
-            _buildRecent(context, documents, observationsByDoc),
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// Short hero: the brand line and the two privacy chips.
-  Widget _buildHeroCard(BuildContext context) {
-    final c = context.sw;
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(c.radiusHero),
-        border: c.isLight ? null : Border.all(color: c.heroBorder),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: c.heroGradient,
-          stops: const [0.0, 0.56, 1.0],
-        ),
-      ),
-      child: Stack(
+      body: Stack(
         children: [
-          Positioned(
-            right: -6,
-            top: -6,
-            child: Transform.scale(scale: 0.62, child: _orbit(c)),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
+          const HeroGlow(),
+          SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 180),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 230),
-                  child: Text.rich(
-                    TextSpan(
-                      style: AppTypography.h1.copyWith(
-                        color: c.title,
-                        fontSize: 28,
-                        letterSpacing: -1.4,
-                      ),
-                      children: [
-                        const TextSpan(text: 'Your health has a '),
-                        TextSpan(
-                          text: 'memory.',
-                          style: TextStyle(
-                            color: c.heroEm,
-                            fontWeight: c.isLight
-                                ? FontWeight.w500
-                                : FontWeight.w400,
-                            background: c.heroEmUnderline == null
-                                ? null
-                                : (Paint()..color = c.heroEmUnderline!),
-                          ),
-                        ),
-                      ],
-                    ),
+                const SubviewHeader(
+                  eyebrow: 'Welcome back to your',
+                  title: 'Health Memory',
+                ),
+                SectionHead(
+                  'Your records',
+                  trailing: SwPillButton(
+                    'View All',
+                    key: const ValueKey('home-records-view-all'),
+                    onTap: () => context.go('/records'),
                   ),
                 ),
-                const SizedBox(height: 14),
-                const Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    SwChip(
-                      'Records stay here',
-                      icon: Icons.lock_outline_rounded,
+                const OwnerProfileCard(showDetails: true),
+                const SizedBox(height: 12),
+                const FamilyHomeCard(),
+                if (inbox.isNotEmpty) ...[
+                  SectionHead(
+                    'Family alerts',
+                    trailing: SwPillButton(
+                      'View All',
+                      onTap: () => context.push('/family'),
                     ),
-                    SwChip(
-                      'Gemini · only with consent',
-                      icon: Icons.cloud_outlined,
-                      tone: PathTone.cloud,
+                  ),
+                  _FamilyAlertRow(
+                    entry: _latest(inbox),
+                    inbox: inbox,
+                    pair: pair,
+                  ),
+                ],
+                const SectionHead('Quick actions'),
+                _buildActionGrid(context),
+                const SectionHead('Your health history'),
+                FilterPills(
+                  labels: const ['6M', '1Y', 'All'],
+                  selected: _range,
+                  onSelected: (i) => setState(() => _range = i),
+                ),
+                const SizedBox(height: 14),
+                _buildTrendCard(context, snap.trends),
+                SectionHead(
+                  'Recent',
+                  trailing: snap.documents.isEmpty
+                      ? null
+                      : SwPillButton(
+                          'View All',
+                          onTap: () => context.go('/timeline'),
+                        ),
+                ),
+                if (snap.documents.isEmpty)
+                  SwListCard(
+                    icon: Icons.folder_open_rounded,
+                    title: 'No records yet',
+                    onTap: _isIngesting ? null : _openAddRecordSheet,
+                    showChevron: true,
+                  )
+                else
+                  RecentRecordsCard(
+                    documents: snap.documents,
+                    observationsByDoc: snap.observationsByDoc,
+                  ),
+                const SizedBox(height: 18),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.lock_outline_rounded,
+                      size: 14,
+                      color: context.sw.textMuted,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      'Your records stay on this phone.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: context.sw.textMuted,
+                      ),
                     ),
                   ],
                 ),
@@ -212,130 +196,72 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
-  /// `.orbit`: three rings around the logo mark.
-  Widget _orbit(SwaivaColors c) {
-    final ring = c.isLight ? const Color(0x240B0E12) : null;
-    return IgnorePointer(
-      child: SizedBox(
-        width: 140,
-        height: 140,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Container(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: ring ?? const Color(0x336FB1FF)),
-              ),
-            ),
-            Transform.rotate(
-              angle: math.pi / 4,
-              child: Transform.scale(
-                scaleY: 0.8,
-                child: Container(
-                  width: 108,
-                  height: 108,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: ring ?? const Color(0x3DB6A2FF)),
-                  ),
-                ),
-              ),
-            ),
-            Transform.rotate(
-              angle: -35 * math.pi / 180,
-              child: Transform.scale(
-                scaleX: 0.7,
-                child: Container(
-                  width: 76,
-                  height: 76,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: ring ?? const Color(0x526FB1FF)),
-                  ),
-                ),
-              ),
-            ),
-            Container(
-              width: 50,
-              height: 50,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: c.isLight ? c.highlight : const Color(0x246FB1FF),
-                boxShadow: c.isLight
-                    ? null
-                    : const [
-                        BoxShadow(color: Color(0x406FB1FF), blurRadius: 30),
-                      ],
-              ),
-              child: Center(
-                child: SwaivaLogo(
-                  size: 28,
-                  color: c.isLight ? c.onHighlight : c.primary,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  static InboxEntry _latest(List<InboxEntry> inbox) =>
+      inbox.reduce((a, b) => a.receivedAt >= b.receivedAt ? a : b);
 
-  /// 2x2 action grid: Add, Ask, Visit brief, Family.
+  /// Three quick actions: Add Report, Visit Brief, Ask AI.
   Widget _buildActionGrid(BuildContext context) {
     return SwCardGrid(
+      columns: 3,
+      gap: 12,
       children: [
         SwActionCard(
           key: const ValueKey('home-add-report'),
           icon: _isIngesting ? Icons.hourglass_top_rounded : Icons.add_rounded,
-          label: _isIngesting ? 'Adding…' : 'Add a report',
-          highlight: true,
+          label: _isIngesting ? 'Adding…' : 'Add Report',
           onTap: _isIngesting ? null : _openAddRecordSheet,
-        ),
-        SwActionCard(
-          key: const ValueKey('home-ask'),
-          icon: Icons.auto_awesome,
-          label: 'Ask a question',
-          onTap: () => context.go('/ask-prep'),
         ),
         SwActionCard(
           key: const ValueKey('home-visit-brief'),
           icon: Icons.assignment_outlined,
-          tone: IconChipTone.violet,
-          label: 'Visit brief',
+          label: 'Visit Brief',
           onTap: _openVisitBrief,
         ),
-        const FamilyHomeCard(),
-      ],
-    );
-  }
-
-  Widget _buildStatRow(int reports, int outOfRange, int tracked) {
-    return SwCardGrid(
-      columns: 3,
-      gap: 8,
-      children: [
-        SwStatCard(
-          value: '$reports',
-          label: reports == 1 ? 'Report' : 'Reports',
-          onTap: () => context.go('/timeline'),
-        ),
-        SwStatCard(
-          value: '$outOfRange',
-          label: 'Out of range',
-          tone: outOfRange > 0 ? SwTone.high : SwTone.neutral,
-          onTap: () => context.go('/timeline'),
-        ),
-        SwStatCard(
-          value: '$tracked',
-          label: 'Tracked',
-          onTap: () => context.go('/trends'),
+        SwActionCard(
+          key: const ValueKey('home-ask'),
+          icon: Icons.auto_awesome,
+          label: 'Ask AI',
+          onTap: () => context.go('/ask-prep'),
         ),
       ],
     );
   }
 
-  /// Featured trend: name, latest value, delta chip and sparkline.
+  static String _num(double v) => v.toStringAsFixed(v % 1 == 0 ? 0 : 1);
+
+  /// One sentence from the readings and the range printed on the report.
+  static String _summary(
+    BiomarkerTrendSummary trend,
+    List<ObservationEntry> pts,
+  ) {
+    final parts = <String>[];
+    final flag = trend.latestObservation.abnormalFlag;
+    final lo = trend.refLow, hi = trend.refHigh;
+    if (lo != null && hi != null) {
+      final range = '(${_num(lo)} – ${_num(hi)})';
+      if (flag == AbnormalFlag.high) {
+        parts.add('Above the range printed on the report $range.');
+      } else if (flag == AbnormalFlag.low) {
+        parts.add('Below the range printed on the report $range.');
+      } else {
+        parts.add('Within the range printed on the report $range.');
+      }
+    }
+    final nums = [
+      for (final p in pts)
+        if (p.valueNumeric != null) p.valueNumeric!,
+    ];
+    if (nums.length >= 2) {
+      final shown = nums.length <= 4 ? nums : [nums.first, nums.last];
+      final unit = (trend.unit ?? '').isEmpty ? '' : ' ${trend.unit}';
+      parts.add(
+        '${shown.map(_num).join(' → ')}$unit across ${nums.length} reports.',
+      );
+    }
+    return parts.join(' ');
+  }
+
+  /// Featured trend: name, latest value, delta chip, line and summary.
   Widget _buildTrendCard(
     BuildContext context,
     List<BiomarkerTrendSummary> trends,
@@ -354,33 +280,74 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       (t) => t.canonicalCode == 'CHOL_LDL' || t.canonicalCode == 'HBA1C',
       orElse: () => trends.first,
     );
-    final values = trend.points
+    final now = DateTime.now();
+    final cutoff = switch (_range) {
+      0 => now.subtract(const Duration(days: 183)),
+      1 => now.subtract(const Duration(days: 365)),
+      _ => null,
+    };
+    DateTime at(ObservationEntry p) =>
+        DateTime.fromMillisecondsSinceEpoch(p.observedAt);
+    final pts = trend.points
+        .where((p) => cutoff == null || at(p).isAfter(cutoff))
+        .toList();
+    final values = pts
         .map((p) => p.valueNumeric ?? 0.0)
         .where((v) => v > 0)
         .toList();
+    final enough = values.length >= 2;
     final delta = trend.percentChangeFromPrevious;
     final up = (trend.deltaFromPrevious ?? 0) > 0;
     final latest = trend.latestObservation;
     final unit = trend.unit;
+    final high = latest.abnormalFlag == AbnormalFlag.high;
+    final fmt = DateFormat("MMM ''yy");
 
-    return SwTile(
+    return SwCard(
       key: const ValueKey('home-trend-card'),
       onTap: () => context.go('/trends'),
-      radius: c.radiusTile,
-      padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const IconChip(Icons.trending_up_rounded),
-              const SizedBox(width: 12),
               Expanded(
-                child: Text(
-                  trend.testName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.cardTitle.copyWith(color: c.text),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      trend.testName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.cardSub.copyWith(
+                        fontWeight: FontWeight.w500,
+                        color: c.textMuted,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text.rich(
+                      TextSpan(
+                        style: AppTypography.metricLarge.copyWith(
+                          color: c.title,
+                        ),
+                        children: [
+                          TextSpan(
+                            text: latest.valueNumeric == null
+                                ? latest.valueText
+                                : _num(latest.valueNumeric!),
+                          ),
+                          if (unit != null && unit.isNotEmpty)
+                            TextSpan(
+                              text: ' $unit',
+                              style: AppTypography.metricUnit.copyWith(
+                                color: c.textMuted,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
               if (delta != null)
@@ -389,124 +356,135 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   icon: up
                       ? Icons.north_east_rounded
                       : Icons.south_east_rounded,
-                  tone: up ? SwTone.high : SwTone.info,
+                  tone: up && high
+                      ? SwTone.high
+                      : (up ? SwTone.neutral : SwTone.info),
                 ),
             ],
           ),
-          const SizedBox(height: 10),
-          Text.rich(
-            TextSpan(
-              style: AppTypography.metricLarge.copyWith(color: c.title),
+          const SizedBox(height: 8),
+          if (enough) ...[
+            SparklineChart(
+              values: values,
+              width: double.infinity,
+              height: 120,
+              showGradientFill: true,
+            ),
+            const SizedBox(height: 6),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                TextSpan(
-                  text:
-                      latest.valueNumeric?.toStringAsFixed(
-                        latest.valueNumeric! % 1 == 0 ? 0 : 1,
-                      ) ??
-                      latest.valueText,
-                ),
-                if (unit != null && unit.isNotEmpty)
-                  TextSpan(
-                    text: ' $unit',
-                    style: AppTypography.metricUnit.copyWith(
-                      color: c.textMuted,
-                    ),
+                for (final d in [
+                  at(pts.first),
+                  at(pts.first)
+                      .add(at(pts.last).difference(at(pts.first)) ~/ 2),
+                  at(pts.last),
+                ])
+                  Text(
+                    fmt.format(d),
+                    style: AppTypography.cardSub.copyWith(color: c.textMuted),
                   ),
               ],
             ),
-          ),
-          const SizedBox(height: 6),
-          SparklineChart(
-            values: values,
-            width: double.infinity,
-            height: 64,
-            showGradientFill: true,
+          ] else
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 24),
+              child: Center(
+                child: Text(
+                  'Not enough readings in this range.',
+                  style: AppTypography.cardSub.copyWith(color: c.textMuted),
+                ),
+              ),
+            ),
+          const SizedBox(height: 12),
+          Text(
+            _summary(trend, enough ? pts : trend.points),
+            style: TextStyle(fontSize: 12, height: 1.4, color: c.textSoft),
           ),
         ],
       ),
     );
   }
+}
 
-  /// "Recent": the three newest records.
-  Widget _buildRecent(
-    BuildContext context,
-    List<DocumentEntry> documents,
-    Map<String, List<ObservationEntry>> observationsByDoc,
-  ) {
-    final recent = documents.take(3).toList();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        GroupTitle(
-          'Recent',
-          trailing: recent.isEmpty
-              ? null
-              : TextButton(
-                  onPressed: () => context.go('/timeline'),
-                  child: const Text('View all'),
-                ),
-        ),
-        if (recent.isEmpty)
-          SwListCard(
-            icon: Icons.folder_open_rounded,
-            title: 'No records yet',
-            onTap: _isIngesting ? null : _openAddRecordSheet,
-            showChevron: true,
-          )
-        else
-          for (final doc in recent) ...[
-            _recordCard(context, doc, observationsByDoc[doc.id] ?? const []),
-            const SizedBox(height: 8),
-          ],
-      ],
-    );
-  }
+/// The newest family alert: test and direction only, never a value.
+class _FamilyAlertRow extends StatelessWidget {
+  final InboxEntry entry;
+  final List<InboxEntry> inbox;
+  final LocalPair? pair;
+  const _FamilyAlertRow({
+    required this.entry,
+    required this.inbox,
+    required this.pair,
+  });
 
-  Widget _recordCard(
-    BuildContext context,
-    DocumentEntry doc,
-    List<ObservationEntry> observations,
-  ) {
-    final date = DateTime.fromMillisecondsSinceEpoch(
-      doc.reportDate ?? doc.importedAt,
-    );
-    final isRx = doc.docType == DocType.prescription;
-    final isLab = doc.docType == DocType.labReport;
-    final high = observations
-        .where((o) => o.abnormalFlag == AbnormalFlag.high)
-        .length;
-    final low = observations
-        .where((o) => o.abnormalFlag == AbnormalFlag.low)
-        .length;
+  static String _cap(String s) =>
+      s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
-    final Widget? chip;
-    if (doc.processingStatus == ProcessingStatus.needsReview) {
-      chip = const SwStatusChip('Review', tone: SwTone.review);
-    } else if (isRx) {
-      chip = const SwStatusChip('Rx', tone: SwTone.info);
-    } else if (high > 0) {
-      chip = SwStatusChip('$high high', tone: SwTone.high);
-    } else if (low > 0) {
-      chip = SwStatusChip('$low low', tone: SwTone.low);
-    } else if (observations.isNotEmpty) {
-      chip = const SwStatusChip('In range', tone: SwTone.ok);
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sw;
+    final unread = inbox.where((e) => !e.isRead).length;
+    final name = pair?.displayName ?? 'Your family member';
+    final String title;
+    if (entry.items.length == 1) {
+      final item = entry.items.single;
+      final dir = item.direction == AlertDirection.above ? 'above' : 'below';
+      title = '${_cap(AlertService.testPhrase(item.test))} is $dir range';
     } else {
-      chip = null;
+      title = '${entry.items.length} tests out of range';
     }
-
-    return SwListCard(
-      icon: isRx
-          ? Icons.medication_outlined
-          : isLab
-          ? Icons.science_outlined
-          : Icons.description_outlined,
-      iconTone: isRx ? IconChipTone.violet : IconChipTone.blue,
-      title: doc.title,
-      meta: DateFormat('d MMM yyyy').format(date),
-      trailing: chip,
-      onTap: () => context.push(
-        '/provenance-viewer',
-        extra: {'documentId': doc.id, 'initialPage': 1},
+    return SwCard(
+      key: const ValueKey('home-family-alert'),
+      borderColor: c.familyBorder,
+      padding: const EdgeInsets.all(14),
+      onTap: () => context.push('/family'),
+      child: Row(
+        children: [
+          const IconChip(
+            Icons.notifications_active_outlined,
+            tone: IconChipTone.indigo,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.cardTitle.copyWith(color: c.text),
+                ),
+                Text(
+                  "From $name's phone · ${_cap(entry.reportLabel)} · "
+                  '${entry.relativeDate}',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.cardSub.copyWith(color: c.textMuted),
+                ),
+              ],
+            ),
+          ),
+          if (unread > 0) ...[
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+              decoration: BoxDecoration(
+                color: c.familyBg,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                '$unread new',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: c.familyFg,
+                ),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

@@ -48,7 +48,7 @@ void main() {
       final tile = find.byKey(const ValueKey('home-add-report'));
       expect(tile, findsOneWidget);
       expect(
-        find.descendant(of: tile, matching: find.text('Add a report')),
+        find.descendant(of: tile, matching: find.text('Add Report')),
         findsOneWidget,
       );
       // No inline scan/upload buttons on Home any more: the sheet has them.
