@@ -10,6 +10,7 @@ import '../../../core/database/models/document_entry.dart';
 import '../../vault/presentation/vault_providers.dart';
 import '../../../shared/widgets/sw_components.dart';
 import 'widgets/timeline_document_card.dart';
+import 'widgets/timeline_views_header.dart';
 import '../../profiles/presentation/active_profile_provider.dart';
 
 /// Primary Destination: Connected Health History & Memory Timeline
@@ -103,14 +104,15 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(14, 8, 14, 110),
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 180),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            const TimelineViewsHeader(selected: 0),
             // Extracting progress notification
             if (_isExtracting) ...[
               Container(
-                margin: const EdgeInsets.only(bottom: 12),
+                margin: const EdgeInsets.only(top: 10, bottom: 2),
                 padding: const EdgeInsets.symmetric(
                   horizontal: 14,
                   vertical: 10,
@@ -150,7 +152,7 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
 
             // `.filters`
             Padding(
-              padding: const EdgeInsets.only(top: 4, bottom: 12),
+              padding: const EdgeInsets.only(top: 10, bottom: 14),
               child: FilterPills(
                 labels: _filters,
                 selected: pillIndex < 0 ? 0 : pillIndex,
@@ -172,9 +174,9 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
             // `.search`
             Container(
               decoration: BoxDecoration(
-                color: c.isLight ? c.surface : c.field,
-                borderRadius: BorderRadius.circular(16),
-                border: c.isLight ? null : Border.all(color: c.line),
+                color: c.surface,
+                borderRadius: BorderRadius.circular(c.radiusButton),
+                border: Border.all(color: c.line),
               ),
               child: TextField(
                 controller: _searchController,
@@ -185,17 +187,17 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
                 },
                 style: TextStyle(
                   fontFamily: AppTypography.fontSans,
-                  fontSize: 13.5,
+                  fontSize: 14,
                   color: c.text,
                 ),
                 decoration: InputDecoration(
-                  hintText: 'Search',
+                  hintText: 'Search tests, labs, medicines, visits',
                   hintStyle: TextStyle(
                     fontFamily: AppTypography.fontSans,
-                    fontSize: 13.5,
+                    fontSize: 14,
                     color: c.textMuted,
                   ),
-                  prefixIcon: Icon(Icons.search, size: 16, color: c.textMuted),
+                  prefixIcon: Icon(Icons.search, size: 18, color: c.textMuted),
                   suffixIcon: _searchQuery.isNotEmpty
                       ? IconButton(
                           tooltip: 'Clear search',

@@ -34,6 +34,7 @@ class TimelineDocumentCard extends StatelessWidget {
         : DateTime.fromMillisecondsSinceEpoch(document.importedAt);
     final isRx = document.docType == DocType.prescription;
     final isLab = document.docType == DocType.labReport;
+    final isVisit = document.docType == DocType.dischargeSummary;
 
     final abnormalObs = observations
         .where(
@@ -46,7 +47,7 @@ class TimelineDocumentCard extends StatelessWidget {
 
     final c = context.sw;
     final titleStyle = AppTypography.cardTitle.copyWith(
-      fontSize: 13.5,
+      fontSize: 14,
       color: c.text,
     );
 
@@ -54,8 +55,11 @@ class TimelineDocumentCard extends StatelessWidget {
     final pages = document.pageCount > 1
         ? ' · ${document.pageCount} pages'
         : '';
-    final meta = '${DateFormat('d MMM yyyy').format(reportDate)}$pages';
-    final hasChips = abnormalObs.isNotEmpty || isReview || observations.isEmpty;
+    final date = DateFormat('d MMM').format(reportDate);
+    final provider = (document.providerName ?? '').trim();
+    final shownProvider = document.title.contains(provider) ? '' : provider;
+    final meta = '$shownProvider$pages'.replaceFirst(RegExp(r'^ · '), '');
+    final count = observations.length;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
@@ -74,7 +78,11 @@ class TimelineDocumentCard extends StatelessWidget {
                     : isLab
                     ? Icons.science_outlined
                     : Icons.description_outlined,
-                tone: isRx ? IconChipTone.violet : IconChipTone.blue,
+                tone: isRx
+                    ? IconChipTone.violet
+                    : isVisit
+                    ? IconChipTone.sky
+                    : IconChipTone.blue,
               ),
             ),
             const SizedBox(width: 12),
@@ -84,24 +92,48 @@ class TimelineDocumentCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      document.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: titleStyle,
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            document.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: titleStyle,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          date,
+                          style: AppTypography.cardSub.copyWith(
+                            color: c.textMuted,
+                          ),
+                        ),
+                      ],
                     ),
-                    Text(
-                      meta,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.cardSub.copyWith(color: c.textMuted),
-                    ),
-                    if (hasChips) ...[
+                    if (meta.isNotEmpty)
+                      Text(
+                        meta,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.cardSub.copyWith(
+                          color: c.textMuted,
+                        ),
+                      ),
+                    ...[
                       const SizedBox(height: 8),
                       Wrap(
                         spacing: 6,
                         runSpacing: 6,
                         children: [
+                          if (isVisit && count == 0)
+                            const SwStatusChip('Visit')
+                          else if (count > 0)
+                            SwStatusChip(
+                              count == 1 ? '1 value' : '$count values',
+                            ),
                           // Out-of-range values, named by rawTestName
                           ...abnormalObs.take(2).map((obs) {
                             final isHigh =
