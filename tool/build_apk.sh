@@ -3,7 +3,7 @@
 # pubspec.yaml in its name:
 #   tool/build_apk.sh          -> dist/swaiva-<version>-build<N>-release-arm64.apk
 #   tool/build_apk.sh x64      -> dist/swaiva-<version>-build<N>-release-x64.apk
-#   tool/build_apk.sh universal -> dist/swaiva-<version>-build<N>-release-arm64-x64.apk
+#   tool/build_apk.sh universal -> dist/swaiva-<version>-build<N>-release-universal.apk
 #   tool/build_apk.sh debug    -> dist/swaiva-<version>-build<N>-debug.apk
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -31,7 +31,7 @@ case "$mode" in
   universal)
     # One release APK for arm64 phones and the x86_64 emulator.
     SWAIVA_ABIS=arm64-v8a,x86_64 flutter build apk --release --target-platform android-arm64,android-x64
-    suffix=release-arm64-x64
+    suffix=release-universal
     mode=release
     ;;
   debug)
