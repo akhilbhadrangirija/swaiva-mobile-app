@@ -375,11 +375,8 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      // Verify "EXTRACTED FROM THIS DOCUMENT" header is present
-      expect(
-        find.text('EXTRACTED FROM THIS DOCUMENT · TAP TO LOCATE'),
-        findsOneWidget,
-      );
+      // Verify the "Results" dock header is present
+      expect(find.text('Results'), findsOneWidget);
 
       // Verify biomarker marker pill is present
       // Chips name the test (D-035), not the internal code.
