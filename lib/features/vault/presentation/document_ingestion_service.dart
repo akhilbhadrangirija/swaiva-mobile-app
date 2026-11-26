@@ -394,7 +394,8 @@ class _ImportProgress {
       fullscreenDialog: true,
       builder: (_) => _ImportStepsScreen(title: title, step: step),
     );
-    final navigator = Navigator.of(context);
+    // Root navigator, so the steps screen covers the shell's floating nav.
+    final navigator = Navigator.of(context, rootNavigator: true);
     navigator.push(route);
     return _ImportProgress._(navigator, route, step);
   }

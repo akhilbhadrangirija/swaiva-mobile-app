@@ -338,3 +338,9 @@ Plan `_coder/plans/005_plan_emerald-redesign.md`. The owner chose the Emerald pr
 - **Shell:** header with a menu button, the `SWAIVA` wordmark and the family-alerts bell (indigo dot when the inbox has unread alerts); the greeting line and the shield button are gone (Privacy Center is the You tab and a drawer row). Icon-only nav in a 72-tall card-coloured bar, labels as tooltips and semantics; the 56×56 add button floats above the nav on the right. Tabs: Home, Timeline, Records (new), Ask, You. Trends leaves the nav and becomes the Timeline tab's second view (`/trends` is a route in the Timeline branch).
 - **Menu drawer:** owner, Family alerts, Pair a family phone, Privacy Center, Send log, Answers & on-device model, Appearance, Help & safety (an info sheet) and the safety line. Rows only navigate. No version line: the app has no package-info dependency and none is added.
 - **Not taken from the design:** sample names and counts (Arjun, Lakshmi, "03 Records"); every name and number comes from the device. Text under 11 in the design (10 and 10.5) is 11 (D-040).
+
+## D-053 Screens and sheets opened from a tab go on the root navigator (26 Nov 2026)
+The shell (D-052) draws the nav and the add button in a `Stack` over the tab navigators, so a route or sheet pushed onto a tab navigator sits under them: on Check results the Save dock was covered and could not be tapped when an import started from Home or Records.
+- `ReportReadFlow` pushes `DraftReviewScreen` and `_ImportProgress` pushes the import steps with `Navigator.of(context, rootNavigator: true)`.
+- `showSwSheet` defaults to `useRootNavigator: true`, so every sheet covers the nav. Pass `false` only for a sheet that must leave the nav usable (none today).
+- Guarded by `test/widget/shell_overlay_test.dart` and the shell test in `report_read_flow_test.dart` (`test/helpers/shell_harness.dart`: real `AppShell`, hit test on the bottom button).

@@ -883,11 +883,14 @@ class SwSheet extends StatelessWidget {
 /// Opens [child] (usually a [SwSheet]) as a modal bottom sheet in the
 /// design's style.
 /// [dismissible] false keeps it open until the sheet closes itself.
+/// It opens on the root navigator by default: the shell draws its nav and
+/// add button over the tab navigators, so a sheet opened there would sit
+/// under them with its bottom buttons covered.
 Future<T?> showSwSheet<T>(
   BuildContext context,
   WidgetBuilder builder, {
   bool dismissible = true,
-  bool useRootNavigator = false,
+  bool useRootNavigator = true,
 }) {
   final c = context.sw;
   return showModalBottomSheet<T>(

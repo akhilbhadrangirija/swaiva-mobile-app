@@ -19,6 +19,7 @@ import 'package:swaiva_app/features/vault/presentation/vault_providers.dart';
 import 'package:swaiva_app/shared/widgets/sw_components.dart';
 
 import '../helpers/cloud_fakes.dart';
+import '../helpers/shell_harness.dart';
 
 class _FakeOcr implements OcrReader {
   final List<DraftResult> localRows;
@@ -66,26 +67,40 @@ void main() {
   });
   tearDown(() => db.dispose());
 
-  Widget app({
+  List<Override> overrides({
     bool flagship = false,
     bool cloudReady = true,
     BiomarkerDictionary? dictionary,
     OcrReader? ocr,
   }) {
     final consents = ConsentRepository(db);
+    return [
+      databaseProvider.overrideWithValue(db),
+      cloudAvailabilityProvider.overrideWithValue(cloudReady
+          ? const FirebaseBootstrapResult(CloudAvailability.ready)
+          : FirebaseBootstrapResult.notConfigured),
+      isFlagshipProvider.overrideWith((ref) async => flagship),
+      ocrReaderFactoryProvider.overrideWithValue((_) => ocr ?? _FakeOcr()),
+      biomarkerDictionaryProvider.overrideWith(
+          (ref) async => dictionary ?? BiomarkerDictionary(const [])),
+      cloudGatewayProvider
+          .overrideWithValue(makeGateway(db, consents, gemini)),
+    ];
+  }
+
+  Widget app({
+    bool flagship = false,
+    bool cloudReady = true,
+    BiomarkerDictionary? dictionary,
+    OcrReader? ocr,
+  }) {
     return ProviderScope(
-      overrides: [
-        databaseProvider.overrideWithValue(db),
-        cloudAvailabilityProvider.overrideWithValue(cloudReady
-            ? const FirebaseBootstrapResult(CloudAvailability.ready)
-            : FirebaseBootstrapResult.notConfigured),
-        isFlagshipProvider.overrideWith((ref) async => flagship),
-        ocrReaderFactoryProvider.overrideWithValue((_) => ocr ?? _FakeOcr()),
-        biomarkerDictionaryProvider.overrideWith(
-            (ref) async => dictionary ?? BiomarkerDictionary(const [])),
-        cloudGatewayProvider
-            .overrideWithValue(makeGateway(db, consents, gemini)),
-      ],
+      overrides: overrides(
+        flagship: flagship,
+        cloudReady: cloudReady,
+        dictionary: dictionary,
+        ocr: ocr,
+      ),
       child: MaterialApp(
         home: Consumer(
           builder: (context, ref, _) => Scaffold(
@@ -203,6 +218,49 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Check results'), findsOneWidget);
     expect(gemini.prompts, isEmpty);
+  });
+
+  testWidgets(
+      'started from a tab: Check results covers the shell nav, Save is '
+      'tappable', (tester) async {
+    db.insertConsent(
+        profileId: 1,
+        purpose: ConsentPurpose.readReport,
+        granted: false,
+        noticeVersion: 'v1');
+    await tester.pumpWidget(shellHarness(
+      overrides: overrides(dictionary: _shippedDictionary()),
+      tab: (context) => Consumer(
+        builder: (context, ref, _) => Center(
+          child: ElevatedButton(
+            onPressed: () async => results.add(
+              await ReportReadFlow.runIfNotFlagship(
+                context,
+                ref,
+                doc: db.getDocumentById('d1', profileId: 1)!,
+                bytes: const [1, 2, 3],
+                profileId: 1,
+              ),
+            ),
+            child: const Text('import'),
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('shell-nav')), findsOneWidget);
+    await tester.tap(find.text('import'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Check results'), findsOneWidget);
+    final save = find.byKey(const ValueKey('draft-save'));
+    expect(isHittable(tester, save), isTrue,
+        reason: 'the floating nav and add button must not cover Save');
+    expect(find.byKey(const Key('shell-nav')).hitTestable(), findsNothing,
+        reason: 'the review screen covers the nav');
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(results, [1]);
   });
 
   testWidgets('cancelling the review saves nothing', (tester) async {

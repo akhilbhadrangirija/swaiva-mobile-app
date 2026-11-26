@@ -146,7 +146,12 @@ class ReportReadFlow {
     }
 
     if (!context.mounted) return 0;
-    final result = await Navigator.of(context).push<DraftReviewResult>(
+    // Root navigator: the shell's floating nav and add button are drawn over
+    // the tab navigators, so a route pushed there hides the Save dock.
+    final result = await Navigator.of(
+      context,
+      rootNavigator: true,
+    ).push<DraftReviewResult>(
       MaterialPageRoute(
         builder: (_) => DraftReviewScreen(
           initialRows: drafts,
