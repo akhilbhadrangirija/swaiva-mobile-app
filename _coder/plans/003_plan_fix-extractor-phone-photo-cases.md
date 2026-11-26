@@ -108,3 +108,10 @@ Answers [issue 008](../issues/008_issue_extractor-bugs-from-the-phone-photo-fiel
   - Tests: step 3 group in `extractor_issue008_test.dart` (6; failed to compile without `isProse`; with a stub, 4 failed and the two guards passed). Fixture 14 committed: 4/4 on every measure, no extra rows.
   - Synthetic 111/111 rows, values 110/111, units and ranges 110/110, names 11/11. Real 01–15: extra rows 0 (was 1). Photos 12–15, runner / deskewed: extra rows 0 / 0 (were 1 / 1); deskewed values 30/35 (was 29), units 12/30, ranges 25/30, names 27/30 (GGT 48 read under its own name). No fixture worse.
   - `flutter analyze` clean; `flutter test` 720 passed.
+- **Step 3 committed** as `f4a6c37`.
+- **Step 4 done (26 Nov 2026).**
+  - `_wrapped` as planned, inside a new `_planRow` that the text loop, the layout rows and the layout lines fallback all call (wrap first, then `_nextRole`); the layout builders for rows and lines became one. Beyond the plan: the wrap looks at the next non-blank line, because the runner's OCR of the CBC photo has a blank line between every row (without it the runner's MCHC stays missing). The bracket rule also needs the bracket alone to match the same test, so "(Serum)" never joins a name.
+  - Real fixture 12's expected AST name (local) changed from "ASPARTATE AMINOTRANSFERASE" to "ASPARTATE AMINOTRANSFERASE (AST/SGOT)": the photo prints the bracket on the line under the name, and the same file already joins MCHC's wrapped name.
+  - Tests: step 4 group in `extractor_issue008_test.dart` (6, text and layout paths; 4 failed before, the two guards passed. The method-line guard first expected the printed name "BILIRUBIN, TOTAL", which the extractor never shows because no alias has the comma, so it now checks that "METHOD" is not in the name). Fixture 15 waits for step 5 (its ESR row).
+  - Synthetic unchanged (111/111). Real 01–15: found 139 (was 138), values 126 (was 125). Photos 12–15, runner / deskewed: found 28 / 31, values 27 / 31 (MCHC on both). No fixture worse.
+  - `flutter analyze` clean; `flutter test` 726 passed.

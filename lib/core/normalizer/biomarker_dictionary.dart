@@ -364,6 +364,10 @@ class BiomarkerDictionary {
     return AbnormalFlag.normal;
   }
 
+  /// [s] as the dictionary compares names: lower case, every mark a space,
+  /// spaces collapsed ("CONCENTRATION (MCHC)" → "concentration mchc").
+  static String cleanKey(String s) => _cleanString(s);
+
   static String _cleanString(String s) {
     return s
         .toLowerCase()

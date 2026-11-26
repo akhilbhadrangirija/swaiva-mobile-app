@@ -339,4 +339,75 @@ void main() {
       expect(extract('ESR 1st hour 12 mm/hr 0 - 20')['ESR']!.valueNumeric, 12);
     });
   });
+  group('step 4: names wrapped onto the next line', () {
+    const mch = 'MEAN CORPUSCULAR HEMOGLOBIN (MCH) 29.8 27.0 - 32.0 pg';
+    const mchcRow = 'MEAN CORPUSCULAR HEMOGLOBIN 30.6 Low 31.5 - 34.5 g/dL';
+    const mchcRest = 'CONCENTRATION (MCHC)';
+
+    void expectMchc(Map<String, ObservationEntry> rows) {
+      final o = rows['MCHC']!;
+      expect(o.valueNumeric, 30.6);
+      expect(o.rawTestName, 'MEAN CORPUSCULAR HEMOGLOBIN CONCENTRATION (MCHC)');
+      expect(o.refRangeRaw, '31.5 - 34.5');
+    }
+
+    test('MCHC wrapped after an MCH row gets its own row', () {
+      final rows = extract('$mch\n$mchcRow\n$mchcRest\n');
+      expect(rows['MCH']!.valueNumeric, 29.8);
+      expectMchc(rows);
+      final layout = extractLayout([mch, mchcRow, mchcRest]);
+      expect(layout['MCH']!.valueNumeric, 29.8);
+      expectMchc(layout);
+    });
+
+    test('a blank line between the row and the rest of its name', () {
+      final rows = extract('$mch\n\n$mchcRow\n\n$mchcRest\n');
+      expect(rows['MCH']!.valueNumeric, 29.8);
+      expectMchc(rows);
+    });
+
+    test('the wrapped row belongs to MCHC even before MCH is read', () {
+      final rows = extract('$mchcRow\n$mchcRest\n');
+      expectMchc(rows);
+      expect(rows['MCH'], isNull);
+    });
+
+    test('a bracketed abbreviation completes the same test\'s name', () {
+      const lines = [
+        'ASPARTATE AMINOTRANSFERASE 18 Adults : < 40 U/L',
+        '(AST/SGOT)',
+        'ALANINE AMINOTRANSFERASE (ALT/SGPT) 12 Adults : < 45 U/L',
+      ];
+      for (final rows in [extract(lines.join('\n')), extractLayout(lines)]) {
+        final ast = rows['SGOT_AST']!;
+        expect(ast.valueNumeric, 18);
+        expect(ast.rawTestName, 'ASPARTATE AMINOTRANSFERASE (AST/SGOT)');
+        expect(ast.refRangeRaw, '< 40');
+        expect(rows['SGPT_ALT']!.valueNumeric, 12);
+      }
+    });
+
+    test('a method line or another bracket never joins a name', () {
+      final bili = extract(
+        'BILIRUBIN, TOTAL 0.6 < 1.2 mg/dL\nMETHOD : DIAZO METHOD\n',
+      )['BILI_TOTAL']!;
+      expect(bili.valueNumeric, 0.6);
+      expect(bili.rawTestName, isNot(contains('METHOD')));
+      expect(
+        extract(
+          'ASPARTATE AMINOTRANSFERASE 18 U/L\n(Serum)\n',
+        )['SGOT_AST']!.rawTestName,
+        'ASPARTATE AMINOTRANSFERASE',
+      );
+    });
+
+    test('a test name wholly on the next line is not a wrap', () {
+      final rows = extract(
+        'HEMOGLOBIN 13.1 12.0 - 15.0 g/dL\nRBC COUNT\n4.62 3.8 - 4.8 mil/cumm\n',
+      );
+      expect(rows['HEMOGLOBIN']!.valueNumeric, 13.1);
+      expect(rows['HEMOGLOBIN']!.rawTestName, 'HEMOGLOBIN');
+      expect(rows['RBC_COUNT']!.valueNumeric, 4.62);
+    });
+  });
 }

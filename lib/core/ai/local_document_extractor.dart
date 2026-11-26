@@ -320,6 +320,117 @@ class LocalDocumentExtractor {
     return RegExp(r'\d').hasMatch(next) ? _Next.join : _Next.none;
   }
 
+  static final _bracketed = RegExp(r'^\([^()\d]{2,40}\)$');
+
+  /// [text] (a row of test [code]) with its name completed by [next], when
+  /// the name wraps onto that line, else null (issue 008):
+  /// - another test's name starts in this row's name and ends in [next]
+  ///   ("MEAN CORPUSCULAR HEMOGLOBIN 30.6 …" over "CONCENTRATION (MCHC)"
+  ///   is MCHC, not MCH); a name wholly in [next] is not a wrap;
+  /// - [next] is a bracketed abbreviation of the same test ("(AST/SGOT)"
+  ///   under "ASPARTATE AMINOTRANSFERASE 18 …"): the printed name gains it.
+  ///   Method lines and other brackets ("(Serum)") never join a name.
+  /// [next] has no digit and is never a patient detail or prose.
+  ({String code, String text})? _wrapped(
+    String text,
+    BiomarkerDefinition? def,
+    String code,
+    String next,
+  ) {
+    if (def == null || next.isEmpty || RegExp(r'\d').hasMatch(next)) {
+      return null;
+    }
+    if (_notARow(next)) return null;
+    final end = _nameEnd(text, def);
+    if (end == 0) return null;
+    final name = text.substring(0, end).replaceAll(RegExp(r'[\s:=\-]+$'), '');
+    final rest = text.substring(end).trim();
+    final joinedName = '$name $next';
+    final joined = rest.isEmpty ? joinedName : '$joinedName $rest';
+    final other = dictionary.matchCanonicalCode(joinedName);
+    if (other != null && other != code) {
+      final otherDef = dictionary.getDefinition(other);
+      return otherDef != null && _spans(otherDef, name, joinedName)
+          ? (code: other, text: joined)
+          : null;
+    }
+    if (other == code &&
+        _bracketed.hasMatch(next) &&
+        dictionary.matchCanonicalCode(next) == code) {
+      return (code: code, text: joined);
+    }
+    return null;
+  }
+
+  /// True when a name of [def] starts in [first] and ends past it in
+  /// [joined] (`first` + a space + the next line), compared as the
+  /// dictionary compares names.
+  static bool _spans(BiomarkerDefinition def, String first, String joined) {
+    final boundary = BiomarkerDictionary.cleanKey(first).length;
+    final cleaned = BiomarkerDictionary.cleanKey(joined);
+    for (final alias in [...def.aliases, def.name]) {
+      final key = BiomarkerDictionary.cleanKey(alias);
+      if (key.isEmpty) continue;
+      final word = RegExp('(?<=^|\\s)${RegExp.escape(key)}(?=\$|\\s)');
+      for (final m in word.allMatches(cleaned)) {
+        if (m.start < boundary && m.end > boundary + 1) return true;
+      }
+    }
+    return false;
+  }
+
+  /// The index of the first non-blank line after [i], or null.
+  static int? _nextNonBlank(List<String> lines, int i) {
+    for (var j = i + 1; j < lines.length; j++) {
+      if (lines[j].trim().isNotEmpty) return j;
+    }
+    return null;
+  }
+
+  /// How line [i] of [lines] reads as a result row: its test, the text to
+  /// parse and the lines in it; null when it names no test or that test is
+  /// already in [done]. One rule for the text loop, the layout rows and the
+  /// layout lines fallback (issues 007, 008):
+  /// - a name wrapped onto the next non-blank line belongs to the test the
+  ///   joined name spells ([_wrapped]), checked before "already read";
+  /// - the line after the row may be its value or the same test's own row
+  ///   ([_nextRole]). With [nextValue] false it is never looked at (a table
+  ///   read column by column, issue 006).
+  _RowPlan? _planRow(
+    List<String> lines,
+    int i,
+    Set<String> done, {
+    bool nextValue = true,
+  }) {
+    final text = lines[i].trim();
+    final first = dictionary.matchCanonicalCode(text);
+    if (first == null) return null;
+    final k = _nextNonBlank(lines, i);
+    final wrap = k == null
+        ? null
+        : _wrapped(
+            text,
+            dictionary.getDefinition(first),
+            first,
+            lines[k].trim(),
+          );
+    final code = wrap?.code ?? first;
+    if (done.contains(code)) return null;
+    final def = dictionary.getDefinition(code);
+    final own = [i, if (wrap != null) k!];
+    final rowText = wrap?.text ?? text;
+    final n = own.last + 1;
+    final next = nextValue && n < lines.length ? lines[n].trim() : null;
+    return switch (_nextRole(rowText, def, code, next)) {
+      _Next.join => _RowPlan(code, def, '$rowText $next', [
+        ...own,
+        n,
+      ], own.last),
+      _Next.replace => _RowPlan(code, def, next!, [n], n),
+      _Next.none => _RowPlan(code, def, rowText, own, own.last),
+    };
+  }
+
   /// Extracts clinical facts from an encrypted document (Image or PDF)
   Future<LocalExtractionSummary> extractAndSaveDocument({
     required String docId,
@@ -604,6 +715,7 @@ class LocalDocumentExtractor {
 
     // 1. Reconstruct spatial 2D horizontal rows to handle multi-column lab tables
     final spatialRows = _reconstructSpatialRows(recognizedText);
+    final rowTexts = [for (final r in spatialRows) r.text];
 
     for (int i = 0; i < spatialRows.length; i++) {
       final row = spatialRows[i];
@@ -611,32 +723,24 @@ class LocalDocumentExtractor {
       if (rowText.length < 3) continue;
       if (_notARow(rowText)) continue;
 
-      // Check if row matches a known biomarker in the dictionary
-      final canonicalCode = dictionary.matchCanonicalCode(rowText);
-
-      if (canonicalCode != null &&
-          !processedCanonicalCodes.contains(canonicalCode)) {
-        final def = dictionary.getDefinition(canonicalCode);
-        final nextRow = i + 1 < spatialRows.length ? spatialRows[i + 1] : null;
-        final next = _nextRole(rowText, def, canonicalCode, nextRow?.text);
-        final obs = _extractObservationFromRow(
+      final plan = _planRow(rowTexts, i, processedCanonicalCodes);
+      if (plan != null) {
+        final obs = _extractLayoutObservation(
           docId: docId,
-          canonicalCode: canonicalCode,
-          def: def,
-          row: next == _Next.replace ? nextRow! : row,
-          nextRow: next == _Next.join ? nextRow : null,
+          plan: plan,
+          boxes: [for (final u in plan.lines) spatialRows[u].boundingBox],
           fullOcrText: fullText,
           imageWidth: imageWidth,
           imageHeight: imageHeight,
           reportDate: detectedDate,
           printedOnly: printedOnly,
         );
-
         if (obs != null) {
           observations.add(obs);
-          processedCanonicalCodes.add(canonicalCode);
-          // The header's own row is read; not again as a generic row.
-          if (next == _Next.replace) i++;
+          processedCanonicalCodes.add(plan.code);
+          // Rows read as part of this one (a header's own row, the rest of
+          // a wrapped name) are not read again as generic rows.
+          i = plan.lastOwn;
           continue;
         }
       }
@@ -664,35 +768,29 @@ class LocalDocumentExtractor {
       for (final block in recognizedText.blocks) {
         allLines.addAll(block.lines);
       }
+      final lineTexts = [for (final l in allLines) l.text];
       for (int i = 0; i < allLines.length; i++) {
         final line = allLines[i];
         final lineText = line.text.trim();
         if (lineText.length < 3) continue;
         if (_notARow(lineText)) continue;
 
-        final canonicalCode = dictionary.matchCanonicalCode(lineText);
-        if (canonicalCode != null &&
-            !processedCanonicalCodes.contains(canonicalCode)) {
-          final def = dictionary.getDefinition(canonicalCode);
-          final nextLine = i + 1 < allLines.length ? allLines[i + 1] : null;
-          final next = _nextRole(lineText, def, canonicalCode, nextLine?.text);
-          final obs = _extractObservationFromLine(
+        final plan = _planRow(lineTexts, i, processedCanonicalCodes);
+        if (plan != null) {
+          final obs = _extractLayoutObservation(
             docId: docId,
-            canonicalCode: canonicalCode,
-            def: def,
-            line: next == _Next.replace ? nextLine! : line,
-            nextLine: next == _Next.join ? nextLine : null,
+            plan: plan,
+            boxes: [for (final u in plan.lines) allLines[u].boundingBox],
             fullOcrText: fullText,
             imageWidth: imageWidth,
             imageHeight: imageHeight,
             reportDate: detectedDate,
             printedOnly: printedOnly,
           );
-
           if (obs != null) {
             observations.add(obs);
-            processedCanonicalCodes.add(canonicalCode);
-            if (next == _Next.replace) i++;
+            processedCanonicalCodes.add(plan.code);
+            i = plan.lastOwn;
             continue;
           }
         }
@@ -803,34 +901,28 @@ class LocalDocumentExtractor {
       if (lineText.length < 3) continue;
       if (_notARow(lineText)) continue;
 
-      final canonicalCode = dictionary.matchCanonicalCode(lineText);
-      if (canonicalCode != null &&
-          !processedCanonicalCodes.contains(canonicalCode)) {
-        final def = dictionary.getDefinition(canonicalCode);
-        // Under another test name with no value, this is a table read
-        // column by column: the next line is that table's first value,
-        // not this test's (issue 006). `_pairColumns` handles it.
-        final nextText = i + 1 < lines.length && !_isBareName(lines, i - 1)
-            ? lines[i + 1].trim()
-            : null;
-        final next = _nextRole(lineText, def, canonicalCode, nextText);
-        final obs = _parseObservationFromTextLine(
-          docId: docId,
-          canonicalCode: canonicalCode,
-          def: def,
-          lineText: switch (next) {
-            _Next.join => '$lineText $nextText',
-            _Next.replace => nextText!,
-            _Next.none => lineText,
-          },
-          fullOcrText: rawText,
-          reportDate: detectedDate,
-          printedOnly: printedOnly,
-        );
-        if (obs != null) {
-          observations.add(obs);
-          processedCanonicalCodes.add(canonicalCode);
-        }
+      // Under another test name with no value, this is a table read column
+      // by column: the next line is that table's first value, not this
+      // test's (issue 006). `_pairColumns` handles it.
+      final plan = _planRow(
+        lines,
+        i,
+        processedCanonicalCodes,
+        nextValue: !_isBareName(lines, i - 1),
+      );
+      if (plan == null) continue;
+      final obs = _parseObservationFromTextLine(
+        docId: docId,
+        canonicalCode: plan.code,
+        def: plan.def,
+        lineText: plan.text,
+        fullOcrText: rawText,
+        reportDate: detectedDate,
+        printedOnly: printedOnly,
+      );
+      if (obs != null) {
+        observations.add(obs);
+        processedCanonicalCodes.add(plan.code);
       }
     }
 
@@ -963,41 +1055,20 @@ class LocalDocumentExtractor {
     return out;
   }
 
-  ObservationEntry? _extractObservationFromRow({
+  /// A row read on the layout path (ML Kit rows or lines) from [plan], with
+  /// a bounding box around every row or line in it ([boxes]).
+  ObservationEntry? _extractLayoutObservation({
     required String docId,
-    required String canonicalCode,
-    required BiomarkerDefinition? def,
-    required _OcrRow row,
-    _OcrRow? nextRow,
+    required _RowPlan plan,
+    required List<Rect> boxes,
     required String fullOcrText,
     required double imageWidth,
     required double imageHeight,
     required int reportDate,
-    bool printedOnly = false,
+    required bool printedOnly,
   }) {
-    String textToSearch = row.text;
-    Rect boundingBox = row.boundingBox;
-
-    // [nextRow] is given only when it holds this row's value (`_nextRole`).
-    if (nextRow != null) {
-      textToSearch = '${row.text} ${nextRow.text}';
-      boundingBox = Rect.fromLTRB(
-        row.boundingBox.left < nextRow.boundingBox.left
-            ? row.boundingBox.left
-            : nextRow.boundingBox.left,
-        row.boundingBox.top < nextRow.boundingBox.top
-            ? row.boundingBox.top
-            : nextRow.boundingBox.top,
-        row.boundingBox.right > nextRow.boundingBox.right
-            ? row.boundingBox.right
-            : nextRow.boundingBox.right,
-        row.boundingBox.bottom > nextRow.boundingBox.bottom
-            ? row.boundingBox.bottom
-            : nextRow.boundingBox.bottom,
-      );
-    }
-
-    final parsed = _parseObservationValues(textToSearch, def);
+    final def = plan.def;
+    final parsed = _parseObservationValues(plan.text, def);
     if (parsed == null) return null;
     final f = _filled(parsed, def, printedOnly);
 
@@ -1008,20 +1079,21 @@ class LocalDocumentExtractor {
       originalConfidence: 0.95,
     );
 
+    final box = boxes.reduce((a, b) => a.expandToInclude(b));
     final normalizedBbox = [
-      (boundingBox.left / imageWidth).clamp(0.0, 1.0),
-      (boundingBox.top / imageHeight).clamp(0.0, 1.0),
-      (boundingBox.right / imageWidth).clamp(0.0, 1.0),
-      (boundingBox.bottom / imageHeight).clamp(0.0, 1.0),
+      (box.left / imageWidth).clamp(0.0, 1.0),
+      (box.top / imageHeight).clamp(0.0, 1.0),
+      (box.right / imageWidth).clamp(0.0, 1.0),
+      (box.bottom / imageHeight).clamp(0.0, 1.0),
     ];
 
     return ObservationEntry(
       id: _uuid.v4(),
       docId: docId,
-      canonicalCode: canonicalCode,
+      canonicalCode: plan.code,
       rawTestName: parsed.rawTestName.isNotEmpty
           ? parsed.rawTestName
-          : (def?.name ?? canonicalCode),
+          : (def?.name ?? plan.code),
       valueNumeric: parsed.valueNumeric,
       valueText: parsed.valueText,
       unit: f.unit ?? '',
@@ -1111,84 +1183,6 @@ class LocalDocumentExtractor {
       pageNum: 1,
       bboxJson: jsonEncode(normalizedBbox),
       confidence: 0.88,
-      isUserVerified: false,
-    );
-  }
-
-  ObservationEntry? _extractObservationFromLine({
-    required String docId,
-    required String canonicalCode,
-    required BiomarkerDefinition? def,
-    required TextLine line,
-    TextLine? nextLine,
-    required String fullOcrText,
-    required double imageWidth,
-    required double imageHeight,
-    required int reportDate,
-    bool printedOnly = false,
-  }) {
-    String textToSearch = line.text;
-    Rect boundingBox = line.boundingBox;
-
-    // [nextLine] is given only when it holds this line's value (`_nextRole`).
-    if (nextLine != null) {
-      textToSearch = '${line.text} ${nextLine.text}';
-      boundingBox = Rect.fromLTRB(
-        line.boundingBox.left < nextLine.boundingBox.left
-            ? line.boundingBox.left
-            : nextLine.boundingBox.left,
-        line.boundingBox.top < nextLine.boundingBox.top
-            ? line.boundingBox.top
-            : nextLine.boundingBox.top,
-        line.boundingBox.right > nextLine.boundingBox.right
-            ? line.boundingBox.right
-            : nextLine.boundingBox.right,
-        line.boundingBox.bottom > nextLine.boundingBox.bottom
-            ? line.boundingBox.bottom
-            : nextLine.boundingBox.bottom,
-      );
-    }
-
-    final parsed = _parseObservationValues(textToSearch, def);
-    if (parsed == null) return null;
-    final f = _filled(parsed, def, printedOnly);
-
-    final tokenVerify = OcrTokenVerifier.verifyNumericToken(
-      valueNumeric: parsed.valueNumeric,
-      valueText: parsed.printedValue,
-      rawOcrText: fullOcrText,
-      originalConfidence: 0.95,
-    );
-
-    final normalizedBbox = [
-      (boundingBox.left / imageWidth).clamp(0.0, 1.0),
-      (boundingBox.top / imageHeight).clamp(0.0, 1.0),
-      (boundingBox.right / imageWidth).clamp(0.0, 1.0),
-      (boundingBox.bottom / imageHeight).clamp(0.0, 1.0),
-    ];
-
-    return ObservationEntry(
-      id: _uuid.v4(),
-      docId: docId,
-      canonicalCode: canonicalCode,
-      rawTestName: parsed.rawTestName.isNotEmpty
-          ? parsed.rawTestName
-          : (def?.name ?? canonicalCode),
-      valueNumeric: parsed.valueNumeric,
-      valueText: parsed.valueText,
-      unit: f.unit,
-      refRangeLow: f.low,
-      refRangeHigh: f.high,
-      refRangeRaw: parsed.refRangeRaw,
-      abnormalFlag: dictionary.computeAbnormalFlag(
-        value: parsed.valueNumeric,
-        refLow: f.low,
-        refHigh: f.high,
-      ),
-      observedAt: reportDate,
-      pageNum: 1,
-      bboxJson: jsonEncode(normalizedBbox),
-      confidence: _confidence(tokenVerify.adjustedConfidence, parsed),
       isUserVerified: false,
     );
   }
@@ -1675,3 +1669,22 @@ class _ParsedLineValues {
 
 /// See `LocalDocumentExtractor._nextRole`.
 enum _Next { join, replace, none }
+
+/// See `LocalDocumentExtractor._planRow`.
+class _RowPlan {
+  final String code;
+  final BiomarkerDefinition? def;
+
+  /// The text to parse: the row, with the rest of a wrapped name and the
+  /// value line joined in.
+  final String text;
+
+  /// Every line in [text], for the bounding box.
+  final List<int> lines;
+
+  /// The last line that belongs to this row (not its value line): the
+  /// layout loops go on after it.
+  final int lastOwn;
+
+  const _RowPlan(this.code, this.def, this.text, this.lines, this.lastOwn);
+}
