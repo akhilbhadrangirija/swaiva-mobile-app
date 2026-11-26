@@ -558,55 +558,69 @@ class _AskPrepScreenState extends ConsumerState<AskPrepScreen> {
     );
   }
 
-  /// `.askhead`: close, title, clear history, visit brief.
-  Widget _buildAskHeader(BuildContext context, ChatState chatState) {
+  /// Top bar: back, "Ask & Prep", clear history; then the Ask / Visit prep
+  /// switch.
+  Widget _buildAskHeader(
+    BuildContext context,
+    ChatState chatState, {
+    bool askSelected = true,
+  }) {
     final c = context.sw;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
-      child: Row(
-        children: [
-          SwaivaIconButton(
-            icon: const Icon(Icons.close_rounded),
-            tooltip: 'Close',
-            onPressed: () {
-              if (context.canPop()) {
-                context.pop();
-              } else {
-                context.go('/home');
-              }
-            },
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              'Ask your records',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontFamily: AppTypography.fontSans,
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: c.title,
-              ),
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+          child: SizedBox(
+            height: 48,
+            child: Row(
+              children: [
+                SwaivaIconButton(
+                  icon: const Icon(Icons.arrow_back_rounded),
+                  tooltip: 'Close',
+                  onPressed: () {
+                    if (!askSelected) {
+                      setState(() => _showingPrepScreen = false);
+                    } else if (context.canPop()) {
+                      context.pop();
+                    } else {
+                      context.go('/home');
+                    }
+                  },
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Ask & Prep',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: AppTypography.fontSans,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w600,
+                      color: c.title,
+                    ),
+                  ),
+                ),
+                if (askSelected && chatState.messages.isNotEmpty)
+                  SwaivaIconButton(
+                    icon: const Icon(Icons.delete_sweep_outlined),
+                    tooltip: 'Clear history',
+                    onPressed: () =>
+                        ref.read(chatNotifierProvider.notifier).clearHistory(),
+                  ),
+              ],
             ),
           ),
-          if (chatState.messages.isNotEmpty) ...[
-            const SizedBox(width: 4),
-            SwaivaIconButton(
-              icon: const Icon(Icons.delete_sweep_outlined),
-              tooltip: 'Clear history',
-              onPressed: () =>
-                  ref.read(chatNotifierProvider.notifier).clearHistory(),
-            ),
-          ],
-          const SizedBox(width: 4),
-          SwaivaIconButton(
-            icon: const Icon(Icons.assignment_outlined),
-            tooltip: 'Visit brief',
-            onPressed: _openDoctorVisitPrep,
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+          child: _AskPrepSwitch(
+            askSelected: askSelected,
+            onAsk: () => setState(() => _showingPrepScreen = false),
+            onPrep: _openDoctorVisitPrep,
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -639,31 +653,53 @@ class _AskPrepScreenState extends ConsumerState<AskPrepScreen> {
         'Answers use templates built from your records, on this phone.',
       ),
     };
+    final c = context.sw;
+    final fg = switch (tone) {
+      SwTone.info => c.cloudFg,
+      SwTone.ok => c.localFg,
+      _ => c.textSoft,
+    };
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 0, 14, 0),
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: Semantics(
-          button: true,
-          label: '$full Tap to change.',
-          excludeSemantics: true,
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+      child: Semantics(
+        button: true,
+        label: '$full Tap to change.',
+        excludeSemantics: true,
+        child: Material(
+          color: c.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(color: c.line),
+          ),
           child: InkWell(
             key: const ValueKey('ask-path-chip'),
-            borderRadius: BorderRadius.circular(22),
+            borderRadius: BorderRadius.circular(12),
             onTap: () => _showAiModelSelector(context),
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 44),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SwStatusChip(label, icon: icon, tone: tone),
-                  const SizedBox(width: 2),
-                  Icon(
-                    Icons.expand_more_rounded,
-                    size: 18,
-                    color: context.sw.textMuted,
-                  ),
-                ],
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+                child: Row(
+                  children: [
+                    Icon(icon, size: 16, color: fg),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        full,
+                        style: TextStyle(
+                          fontFamily: AppTypography.fontSans,
+                          fontSize: 12,
+                          color: c.textSoft,
+                        ),
+                      ),
+                    ),
+                    Icon(
+                      Icons.expand_more_rounded,
+                      size: 18,
+                      color: c.textMuted,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -677,7 +713,7 @@ class _AskPrepScreenState extends ConsumerState<AskPrepScreen> {
     final c = context.sw;
     return SingleChildScrollView(
       controller: _scrollController,
-      padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+      padding: const EdgeInsets.fromLTRB(20, 10, 20, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -692,17 +728,39 @@ class _AskPrepScreenState extends ConsumerState<AskPrepScreen> {
           ),
           const SizedBox(height: 12),
           Text(
-            'Ask your health memory',
+            'Ask your',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 18, color: c.textMuted),
+          ),
+          Text(
+            'Health Memory',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontFamily: AppTypography.fontSans,
-              fontSize: 20,
-              fontWeight: FontWeight.w600,
-              letterSpacing: -0.6,
+              fontSize: 26,
+              fontWeight: FontWeight.w500,
+              letterSpacing: -0.5,
               color: c.title,
             ),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 6),
+          Text(
+            'Every answer cites the report it came from. General questions '
+            'get general information, clearly labelled.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 13, color: c.textSoft),
+          ),
+          const SizedBox(height: 24),
+          Text(
+            'TRY ASKING',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+              letterSpacing: 0.4,
+              color: c.textSoft,
+            ),
+          ),
+          const SizedBox(height: 12),
           SwCardGrid(
             children: [
               for (final (label, icon, question) in _suggestions)
@@ -723,7 +781,7 @@ class _AskPrepScreenState extends ConsumerState<AskPrepScreen> {
   Widget _buildMessageList(ChatState chatState) {
     return ListView.builder(
       controller: _scrollController,
-      padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+      padding: const EdgeInsets.fromLTRB(20, 10, 20, 14),
       itemCount: chatState.messages.length + (chatState.isThinking ? 1 : 0),
       itemBuilder: (context, index) {
         if (index < chatState.messages.length) {
@@ -756,9 +814,9 @@ class _AskPrepScreenState extends ConsumerState<AskPrepScreen> {
               decoration: BoxDecoration(
                 color: c.userBubble,
                 borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(18),
-                  topRight: Radius.circular(18),
-                  bottomLeft: Radius.circular(18),
+                  topLeft: Radius.circular(12),
+                  topRight: Radius.circular(12),
+                  bottomLeft: Radius.circular(12),
                   bottomRight: Radius.circular(4),
                 ),
               ),
@@ -825,7 +883,7 @@ class _AskPrepScreenState extends ConsumerState<AskPrepScreen> {
               height: 44,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
+                padding: const EdgeInsets.symmetric(horizontal: 20),
                 itemCount: quickChips.length,
                 separatorBuilder: (_, _) => const SizedBox(width: 6),
                 itemBuilder: (context, i) =>
@@ -835,12 +893,12 @@ class _AskPrepScreenState extends ConsumerState<AskPrepScreen> {
           if (chatState.messages.isNotEmpty) const SizedBox(height: 4),
 
           Container(
-            margin: const EdgeInsets.symmetric(horizontal: 14),
-            padding: const EdgeInsets.all(5),
+            margin: const EdgeInsets.symmetric(horizontal: 20),
+            padding: const EdgeInsets.fromLTRB(10, 6, 6, 6),
             decoration: BoxDecoration(
-              color: c.isLight ? c.surface : c.field,
-              borderRadius: BorderRadius.circular(c.radiusTile),
-              border: c.isLight ? null : Border.all(color: c.line),
+              color: c.surface,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: c.line),
             ),
             child: Row(
               children: [
@@ -855,7 +913,7 @@ class _AskPrepScreenState extends ConsumerState<AskPrepScreen> {
                       color: c.text,
                     ),
                     decoration: InputDecoration(
-                      hintText: 'Ask about your records…',
+                      hintText: 'Ask about your records',
                       hintStyle: TextStyle(fontSize: 14, color: c.textMuted),
                       filled: false,
                       border: InputBorder.none,
@@ -874,14 +932,36 @@ class _AskPrepScreenState extends ConsumerState<AskPrepScreen> {
             ),
           ),
 
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
+          Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Text(
+                _recordsStayLine(chatState.activeEngine),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0.4,
+                  color: c.textMuted,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
         ],
       ),
     );
   }
 
+  /// `.local-note`: states only what the current writer path does.
+  String _recordsStayLine(AiInferenceEngine engine) =>
+      engine == AiInferenceEngine.cloudRelayGeminiFlash
+      ? 'RECORDS STAY HERE · ONLY DE-IDENTIFIED FACTS ARE SENT'
+      : 'RECORDS STAY HERE · NOTHING IS SENT';
+
   Widget _quickChip(SwaivaColors c, String label, String question) {
-    final r = BorderRadius.circular(12);
+    final r = BorderRadius.circular(999);
     return Center(
       child: Material(
         color: c.isLight ? c.surface : c.tile,
@@ -906,9 +986,9 @@ class _AskPrepScreenState extends ConsumerState<AskPrepScreen> {
 
   /// `.send`: 40px rounded square on dark, a circle on light; 44px target.
   Widget _sendButton(SwaivaColors c, bool busy) {
-    final shape = c.isLight
-        ? const CircleBorder() as ShapeBorder
-        : RoundedRectangleBorder(borderRadius: BorderRadius.circular(13));
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(12),
+    );
     return Semantics(
       button: true,
       label: 'Send',
@@ -953,20 +1033,28 @@ class _AskPrepScreenState extends ConsumerState<AskPrepScreen> {
         bottom: false,
         child: Column(
           children: [
-            ScreenBar(
-              title: 'Visit brief',
-              onBack: () => setState(() => _showingPrepScreen = false),
+            _buildAskHeader(
+              context,
+              ref.watch(chatNotifierProvider),
+              askSelected: false,
             ),
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    SubviewHeader(
+                      eyebrow:
+                          (brief.profileName == null ||
+                              brief.profileName == 'You')
+                          ? 'Prepare for your visit'
+                          : "${brief.profileName}'s",
+                      title: 'Visit Brief',
+                    ),
+                    const SizedBox(height: 16),
                     _buildPrepTabs(c),
-                    const SizedBox(height: 12),
-                    _buildBriefStats(brief),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 16),
                     _BriefPreview(brief: brief),
                     const SizedBox(height: 18),
                     SwButton.ghost(
@@ -983,6 +1071,25 @@ class _AskPrepScreenState extends ConsumerState<AskPrepScreen> {
             ),
             SwDock(
               children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.info_outline_rounded,
+                      size: 16,
+                      color: c.textSoft,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'The PDF shows your name and test dates. Whoever '
+                        'receives it can keep it. Swaiva keeps no link and no '
+                        'server copy.',
+                        style: TextStyle(fontSize: 12, color: c.textSoft),
+                      ),
+                    ),
+                  ],
+                ),
                 SwButton(
                   'Share PDF',
                   key: const ValueKey('share-brief'),
@@ -1012,37 +1119,6 @@ class _AskPrepScreenState extends ConsumerState<AskPrepScreen> {
         setState(() => _prepTimeframe = tabs[i].$1);
         _openDoctorVisitPrep();
       },
-    );
-  }
-
-  /// Counts from the brief: out of range, medicines, questions.
-  Widget _buildBriefStats(VisitBriefData brief) {
-    final out = brief.abnormalObservations.length;
-    return Row(
-      children: [
-        Expanded(
-          child: SwStatCard(
-            value: '$out',
-            label: 'Out of range',
-            tone: out > 0 ? SwTone.high : SwTone.neutral,
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: SwStatCard(
-            value: '${brief.medications.length}',
-            label: 'Medicines',
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: SwStatCard(
-            value:
-                '${brief.clarifyingQuestions.length + brief.aiQuestions.length}',
-            label: 'Questions',
-          ),
-        ),
-      ],
     );
   }
 
@@ -1451,4 +1527,92 @@ class _BriefPreview extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// Ask / Visit prep switch under the top bar (segmented, two options).
+class _AskPrepSwitch extends StatelessWidget {
+  final bool askSelected;
+  final VoidCallback onAsk;
+  final VoidCallback onPrep;
+  const _AskPrepSwitch({
+    required this.askSelected,
+    required this.onAsk,
+    required this.onPrep,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sw;
+    Widget seg(
+      String label,
+      IconData icon,
+      bool on,
+      VoidCallback tap,
+      String tip,
+    ) {
+      return Expanded(
+        child: Tooltip(
+          message: tip,
+          child: Material(
+            color: on ? c.surface : Colors.transparent,
+            borderRadius: BorderRadius.circular(9),
+            elevation: 0,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(9),
+              onTap: tap,
+              child: SizedBox(
+                height: 40,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(icon, size: 18, color: on ? c.link : c.textSoft),
+                    const SizedBox(width: 8),
+                    Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: on ? FontWeight.w600 : FontWeight.w500,
+                        color: on ? c.link : c.textSoft,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Semantics(
+      container: true,
+      label: 'Ask or prepare a visit',
+      child: Container(
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+          color: c.deep,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          children: [
+            seg(
+              'Ask',
+              Icons.chat_bubble_outline_rounded,
+              askSelected,
+              onAsk,
+              'Ask',
+            ),
+            const SizedBox(width: 4),
+            seg(
+              'Visit prep',
+              Icons.assignment_outlined,
+              !askSelected,
+              onPrep,
+              'Visit brief',
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

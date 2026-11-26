@@ -2,13 +2,15 @@ import 'package:flutter/material.dart';
 
 import '../../app/theme/swaiva_colors.dart';
 
-/// `.icon-button`: 39px circle with a hairline on dark; 44px filled circle
-/// on light. The tap target is at least 44px either way.
+/// Round header button (the bell): a 40px card-coloured circle with a
+/// hairline, same in both themes. The tap target is at least 44px.
+/// [badge] draws the unread dot on its top-right.
 class SwaivaIconButton extends StatelessWidget {
   final Widget icon;
   final VoidCallback? onPressed;
   final String? tooltip;
   final double? size;
+  final bool badge;
 
   const SwaivaIconButton({
     super.key,
@@ -16,28 +18,45 @@ class SwaivaIconButton extends StatelessWidget {
     this.onPressed,
     this.tooltip,
     this.size,
+    this.badge = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final c = context.sw;
-    final d = size ?? (c.isLight ? 44.0 : 39.0);
+    final d = size ?? 40.0;
     Widget button = Container(
       width: d,
       height: d,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: c.isLight ? c.sheet : c.tile,
-        border: c.isLight ? null : Border.all(color: c.line),
+        color: c.surface,
+        border: Border.all(color: c.line),
       ),
-      child: Center(
-        child: IconTheme(
-          data: IconThemeData(
-            color: c.isLight ? c.text : c.textSoft,
-            size: 18,
+      child: Stack(
+        children: [
+          Center(
+            child: IconTheme(
+              data: IconThemeData(color: c.text, size: 20),
+              child: icon,
+            ),
           ),
-          child: icon,
-        ),
+          if (badge)
+            Positioned(
+              top: 8,
+              right: 9,
+              child: Container(
+                key: const ValueKey('sw-bell-dot'),
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: c.familyDot,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: c.surface, width: 2),
+                ),
+              ),
+            ),
+        ],
       ),
     );
 

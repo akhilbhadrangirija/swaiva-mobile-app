@@ -8,8 +8,8 @@
 // screen). Lives outside test/ so plain `flutter test` never runs it.
 //
 // Notes for callers:
-//  * Fonts: Roboto from the Flutter SDK stands in for 'Manrope', 'DM Mono'
-//    and 'Roboto'; MaterialIcons is loaded too (see _loadFonts).
+//  * Fonts: the app's Swaiva Sans / Swaiva Display from assets/fonts, Roboto
+//    from the Flutter SDK, and MaterialIcons (see _loadFonts).
 //  * Data: in-memory DB seeded with DemoSeed (fictional), a fake keystore and
 //    a temp vault dir, so no platform plugins are needed.
 //  * Firebase is never initialised: cloudAvailabilityProvider is left unset
@@ -35,6 +35,8 @@ import 'package:swaiva_app/core/firebase/firebase_bootstrap.dart';
 import 'package:swaiva_app/core/firebase/firebase_providers.dart';
 import 'package:swaiva_app/core/security/encrypted_vault.dart';
 import 'package:swaiva_app/core/security/keystore_provider.dart';
+import 'package:swaiva_app/core/security/app_lock_provider.dart';
+import 'package:swaiva_app/core/security/biometric_service.dart';
 import 'package:swaiva_app/features/consent/presentation/consent_notice_sheet.dart';
 import 'package:swaiva_app/features/demo/demo_seed.dart';
 import 'package:swaiva_app/shared/widgets/sw_cards.dart';
@@ -50,6 +52,7 @@ import 'package:swaiva_app/features/family/presentation/family_providers.dart';
 import 'package:swaiva_app/features/family/presentation/family_screen.dart';
 import 'package:swaiva_app/features/family/presentation/invite_sheet.dart';
 import 'package:swaiva_app/features/home/presentation/home_screen.dart';
+import 'package:swaiva_app/features/records/presentation/records_screen.dart';
 import 'package:swaiva_app/features/onboarding/presentation/onboarding_screen.dart';
 import 'package:swaiva_app/core/security/pii_scrubber.dart';
 import 'package:swaiva_app/features/privacy_firewall/presentation/audit_history_screen.dart';
@@ -64,10 +67,11 @@ import 'package:swaiva_app/features/qa/presentation/ask_prep_screen.dart';
 import 'package:swaiva_app/features/qa/presentation/widgets/health_chat_message.dart';
 import 'package:swaiva_app/features/timeline/presentation/timeline_screen.dart';
 import 'package:swaiva_app/features/trends/presentation/trends_screen.dart';
-import 'package:swaiva_app/features/trends/presentation/widgets/biomarker_trend_chart.dart';
 import 'package:swaiva_app/features/vault/presentation/vault_providers.dart';
 
 import '../../test/helpers/family_fakes.dart';
+
+import 'package:swaiva_app/features/consent/data/consent_repository.dart';
 
 const double _w = 412, _foldH = 892, _tallH = 2400, _dpr = 1.5;
 final _outDir = Directory('build/screens');
@@ -83,14 +87,31 @@ Future<void> _loadFonts() async {
   final dir = '$root/bin/cache/artifacts/material_fonts';
   Future<ByteData> bytes(String f) async =>
       ByteData.sublistView(await File('$dir/$f').readAsBytes());
-  for (final family in ['Manrope', 'DM Mono', 'Roboto']) {
+  final roboto = FontLoader('Roboto');
+  for (final f in [
+    'Roboto-Regular.ttf',
+    'Roboto-Medium.ttf',
+    'Roboto-Bold.ttf',
+  ]) {
+    roboto.addFont(bytes(f));
+  }
+  await roboto.load();
+  // The app's own fonts (D-052), from assets/fonts.
+  Future<ByteData> asset(String f) async =>
+      ByteData.sublistView(await File('assets/fonts/$f').readAsBytes());
+  for (final (family, files) in [
+    (
+      'Swaiva Sans',
+      ['Regular', 'Medium', 'SemiBold', 'Bold'].map((w) => 'SwaivaSans-$w.ttf'),
+    ),
+    (
+      'Swaiva Display',
+      ['Medium', 'SemiBold', 'Bold'].map((w) => 'SwaivaDisplay-$w.ttf'),
+    ),
+  ]) {
     final loader = FontLoader(family);
-    for (final f in [
-      'Roboto-Regular.ttf',
-      'Roboto-Medium.ttf',
-      'Roboto-Bold.ttf',
-    ]) {
-      loader.addFont(bytes(f));
+    for (final f in files) {
+      loader.addFont(asset(f));
     }
     await loader.load();
   }
@@ -199,6 +220,8 @@ void _screen(
   bool fold = true,
 }) {
   testWidgets(name, (tester) async {
+    // Tests paint shadows unblurred by default; phones blur them.
+    debugDisableShadows = false;
     addTearDown(tester.view.reset);
     final e = await _env(tester);
     for (final mode in [ThemeMode.light, ThemeMode.dark]) {
@@ -218,7 +241,40 @@ void _screen(
         await _capture(tester, h == _tallH ? '$name-$tag' : '$name-fold-$tag');
       }
     }
+    debugDisableShadows = true;
   });
+}
+
+void _seedPaired(_Env e) {
+  final store = FamilyLocalStore(e.db);
+  if (store.pair() == null) {
+    store
+      ..savePair(pairId: 'p1', peerUid: 'uid-A', role: PairRole.joiner)
+      ..setPeerName('Amma');
+    for (final (id, items) in [
+      ('a1', [const AlertItem('Fasting Glucose', AlertDirection.above)]),
+      (
+        'a2',
+        [
+          const AlertItem('HbA1c', AlertDirection.above),
+          const AlertItem('Hemoglobin', AlertDirection.below),
+        ],
+      ),
+    ]) {
+      store.saveToInbox(
+        RemoteAlert(
+          id: id,
+          from: 'uid-A',
+          pairId: 'p1',
+          content: FamilyAlertContent(
+            reportLabel: 'lab report',
+            relativeDate: id == 'a1' ? 'today' : '3 days ago',
+            items: items,
+          ),
+        ),
+      );
+    }
+  }
 }
 
 void main() {
@@ -349,9 +405,44 @@ void main() {
     ),
   );
   _screen(
+    'shell-records',
+    (e, m) => MaterialApp.router(
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.lightTheme,
+      darkTheme: AppTheme.darkTheme,
+      themeMode: m,
+      routerConfig: createAppRouter(initialLocation: '/records'),
+    ),
+  );
+  _screen(
+    'shell-menu',
+    (e, m) => MaterialApp.router(
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.lightTheme,
+      darkTheme: AppTheme.darkTheme,
+      themeMode: m,
+      routerConfig: createAppRouter(initialLocation: '/home'),
+    ),
+    after: (t) async {
+      await t.tap(find.byKey(const Key('shell-menu')));
+    },
+  );
+  _screen(
     'home',
     (e, m) => _materialApp(const Scaffold(body: HomeScreen()), m),
   );
+  _screen(
+    'records',
+    (e, m) => _materialApp(const Scaffold(body: RecordsScreen()), m),
+  );
+  _screen('home-paired', (e, m) {
+    _seedPaired(e);
+    return _materialApp(const Scaffold(body: HomeScreen()), m);
+  }, family: true);
+  _screen('records-paired', (e, m) {
+    _seedPaired(e);
+    return _materialApp(const Scaffold(body: RecordsScreen()), m);
+  }, family: true);
   _screen(
     'timeline',
     (e, m) => _materialApp(const Scaffold(body: TimelineScreen()), m),
@@ -364,7 +455,15 @@ void main() {
     'trends-detail',
     (e, m) => _materialApp(const Scaffold(body: TrendsScreen()), m),
     after: (t) async {
-      await t.tap(find.byType(BiomarkerTrendChart).first);
+      await t.tap(
+        find
+            .byWidgetPredicate(
+              (w) =>
+                  w.key is ValueKey<String> &&
+                  (w.key! as ValueKey<String>).value.startsWith('trend-card-'),
+            )
+            .first,
+      );
     },
   );
   _screen(
@@ -487,35 +586,7 @@ void main() {
     family: true,
   );
   _screen('family-paired', (e, m) {
-    final store = FamilyLocalStore(e.db);
-    if (store.pair() == null) {
-      store
-        ..savePair(pairId: 'p1', peerUid: 'uid-A', role: PairRole.joiner)
-        ..setPeerName('Amma');
-      for (final (id, items) in [
-        ('a1', [const AlertItem('Fasting Glucose', AlertDirection.above)]),
-        (
-          'a2',
-          [
-            const AlertItem('HbA1c', AlertDirection.above),
-            const AlertItem('Hemoglobin', AlertDirection.below),
-          ],
-        ),
-      ]) {
-        store.saveToInbox(
-          RemoteAlert(
-            id: id,
-            from: 'uid-A',
-            pairId: 'p1',
-            content: FamilyAlertContent(
-              reportLabel: 'lab report',
-              relativeDate: id == 'a1' ? 'today' : '3 days ago',
-              items: items,
-            ),
-          ),
-        );
-      }
-    }
+    _seedPaired(e);
     return _materialApp(const FamilyScreen(), m);
   }, family: true);
   _screen(
@@ -670,5 +741,150 @@ void main() {
       m,
     ),
     family: true,
+  );
+
+  // page 7 captures
+  _screen(
+    'lock-nolock',
+    (e, m) => _materialApp(
+      ProviderScope(
+        overrides: [
+          appLockProvider.overrideWith(
+            (ref) => AppLockNotifier(
+              BiometricService(deviceSecure: () async => false),
+              initialLocked: true,
+            ),
+          ),
+        ],
+        child: const LockScreen(),
+      ),
+      m,
+    ),
+  );
+
+  // page 3 captures
+  _screen('ask-states', (e, m) {
+    final template = ChatMessageEntry(
+      id: 's1',
+      role: 'assistant',
+      content: '\u2022 HbA1c: 6.1 % [Ref: 4.0 - 5.6] on 2026-05-30 (Lab)',
+      createdAt: 1770000300000,
+      engine: AiInferenceEngine.deterministicEngine,
+    );
+    final cloud = ChatMessageEntry(
+      id: 's2',
+      role: 'assistant',
+      content: 'Your HbA1c was 6.1 %, above the printed range.',
+      createdAt: 1770000400000,
+      engine: AiInferenceEngine.cloudRelayGeminiFlash,
+    );
+    final c = m == ThemeMode.dark ? SwaivaColors.dark : SwaivaColors.light;
+    Widget user(String t) => Padding(
+      padding: const EdgeInsets.only(top: 12, bottom: 4),
+      child: Align(
+        alignment: Alignment.centerRight,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          decoration: BoxDecoration(
+            color: c.userBubble,
+            borderRadius: const BorderRadius.only(
+              topLeft: Radius.circular(12),
+              topRight: Radius.circular(12),
+              bottomLeft: Radius.circular(12),
+              bottomRight: Radius.circular(4),
+            ),
+          ),
+          child: Text(t, style: TextStyle(fontSize: 14, color: c.onUserBubble)),
+        ),
+      ),
+    );
+    return _materialApp(
+      Scaffold(
+        body: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 40, 20, 14),
+          children: [
+            user('What was my last HbA1c?'),
+            HealthChatMessage(message: template),
+            user('How is my HbA1c?'),
+            HealthChatMessage(message: cloud),
+          ],
+        ),
+      ),
+      m,
+    );
+  });
+
+  // page 2 captures
+  _screen(
+    'timeline-no-match',
+    (e, m) => _materialApp(const Scaffold(body: TimelineScreen()), m),
+    after: (t) async {
+      await t.enterText(find.byType(TextField), 'zzzz');
+    },
+  );
+
+  // page 5 captures
+  _screen('p5-audit-log', (e, m) {
+    if (e.db.getSendLog(profileId: ProfileIds.self).isEmpty) {
+      for (final (p, f, ch) in [
+        (ConsentPurpose.readReport, 0, 412),
+        (ConsentPurpose.explain, 3, 312),
+        (ConsentPurpose.explain, 4, 388),
+      ]) {
+        e.db.insertSendLog(
+          profileId: ProfileIds.self,
+          purpose: p,
+          provider: 'google',
+          model: 'gemini-2.5-flash',
+          factCount: f,
+          charsSent: ch,
+        );
+      }
+    }
+    return _materialApp(const AuditHistoryScreen(), m);
+  });
+  _screen('p5-you-consented', (e, m) {
+    final repo = ConsentRepository(e.db);
+    repo.grant(ProfileIds.self, ConsentPurpose.readReport);
+    repo.grant(ProfileIds.self, ConsentPurpose.explain);
+    return _materialApp(const Scaffold(body: PrivacyVaultCenterScreen()), m);
+  });
+  _screen(
+    'p5-consent-share-alerts',
+    (e, m) => _materialApp(
+      Builder(
+        builder: (context) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            ConsentNoticeSheet.show(
+              context,
+              profileId: ProfileIds.self,
+              purpose: ConsentPurpose.shareAlerts,
+            );
+          });
+          return const Scaffold();
+        },
+      ),
+      m,
+    ),
+  );
+
+  // page 4 captures
+  _screen(
+    'draft-review-manual',
+    (e, m) => _materialApp(
+      DraftReviewScreen(
+        initialRows: const [],
+        initialReportDate: DateTime(2026, 11, 20),
+        reportTitle: 'Riverside Clinical Lab',
+        banner: const DraftBanner(
+          label: 'Nothing sent',
+          tone: PathTone.local,
+          detail:
+              'Reading reports with AI is off for this profile, so nothing '
+              'was sent. Enter the results from the report.',
+        ),
+      ),
+      m,
+    ),
   );
 }

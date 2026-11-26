@@ -4,12 +4,15 @@ import '../../app/theme/app_typography.dart';
 import '../../app/theme/swaiva_colors.dart';
 import 'dashed_rrect_painter.dart';
 
-/// Building blocks from the design (D-038), shared by every screen so both
-/// themes stay consistent. Each widget names the design class it follows.
+/// Building blocks from the Emerald design (D-052), shared by every screen
+/// so both themes stay consistent. One layout in both themes: cards are
+/// borderless on a soft shadow; inside sheets they are outlined. Colours
+/// come only from `context.sw`.
 
 // ---------------------------------------------------------------- text
 
-/// `.eyebrow`: muted 10px DM Mono caps. [onPaper] for paper cards.
+/// Small caps label ("LAST UPDATED :"): 11px 500, upper-cased. [onPaper]
+/// for report pages.
 class Eyebrow extends StatelessWidget {
   final String text;
   final bool onPaper;
@@ -28,12 +31,62 @@ class Eyebrow extends StatelessWidget {
   }
 }
 
+/// Section head (`h2` "YOUR RECORDS"): Display 15px 500 caps, with an
+/// optional trailing action (usually a [SwPillButton]).
+class SectionHead extends StatelessWidget {
+  final String text;
+  final Widget? trailing;
+  final EdgeInsetsGeometry padding;
+  const SectionHead(
+    this.text, {
+    super.key,
+    this.trailing,
+    this.padding = const EdgeInsets.fromLTRB(0, 24, 0, 12),
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sw;
+    return Padding(
+      padding: padding,
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              header: true,
+              child: Text(
+                text.toUpperCase(),
+                style: AppTypography.section.copyWith(color: c.textSoft),
+              ),
+            ),
+          ),
+          ?trailing,
+        ],
+      ),
+    );
+  }
+}
+
 // ---------------------------------------------------------------- icon chip
 
-enum IconChipTone { blue, violet, green }
+/// Tints for [IconChip]. `blue` is the default accent tint (emerald in the
+/// Emerald palette; the name is kept so older call sites compile). `sky`,
+/// `pink` and `violet` are the category tints, `indigo` is family.
+enum IconChipTone { blue, violet, green, sky, pink, indigo, neutral }
 
-/// `.ib`: a 36-42px icon square (radius 12) on dark; a white circle with an
-/// ink icon on light.
+/// Foreground and background of [tone] in the current theme.
+(Color, Color) iconChipColors(SwaivaColors c, IconChipTone tone) =>
+    switch (tone) {
+      IconChipTone.blue => (c.iconChipFg, c.iconChipBg),
+      IconChipTone.green => (c.iconChipGreenFg, c.iconChipGreenBg),
+      IconChipTone.violet => (c.catVioletFg, c.catVioletBg),
+      IconChipTone.sky => (c.catBlueFg, c.catBlueBg),
+      IconChipTone.pink => (c.catPinkFg, c.catPinkBg),
+      IconChipTone.indigo => (c.familyFg, c.familyBg),
+      IconChipTone.neutral => (c.neutralFg, c.neutralBg),
+    };
+
+/// A tinted rounded square (40px, radius 10) with an icon.
 class IconChip extends StatelessWidget {
   final IconData icon;
   final IconChipTone tone;
@@ -43,28 +96,74 @@ class IconChip extends StatelessWidget {
     this.icon, {
     super.key,
     this.tone = IconChipTone.blue,
-    this.size = 36,
-    this.iconSize = 18,
+    this.size = 40,
+    this.iconSize = 20,
   });
 
   @override
   Widget build(BuildContext context) {
     final c = context.sw;
-    final (bg, fg) = switch (tone) {
-      IconChipTone.blue => (c.iconChipBg, c.iconChipFg),
-      IconChipTone.violet => (c.iconChipVioletBg, c.iconChipVioletFg),
-      IconChipTone.green => (c.iconChipGreenBg, c.iconChipGreenFg),
-    };
-    final d = c.isLight ? size + 6 : size;
+    final (fg, bg) = iconChipColors(c, tone);
     return Container(
-      width: d,
-      height: d,
+      width: size,
+      height: size,
       decoration: BoxDecoration(
         color: bg,
-        shape: c.isLight ? BoxShape.circle : BoxShape.rectangle,
-        borderRadius: c.isLight ? null : BorderRadius.circular(size / 3),
+        borderRadius: BorderRadius.circular(c.radiusTile),
       ),
       child: Icon(icon, size: iconSize, color: fg),
+    );
+  }
+}
+
+// ---------------------------------------------------------------- avatar
+
+/// The ringed initial avatar from the profile cards: a coloured ring, a
+/// gap, then a tinted disc with the initial. [family] uses indigo.
+class SwAvatar extends StatelessWidget {
+  final String name;
+  final double size;
+  final bool family;
+  const SwAvatar({
+    super.key,
+    required this.name,
+    this.size = 58,
+    this.family = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sw;
+    final ring = family ? c.familyDot : c.primary;
+    final (fg, bg) = family
+        ? (c.familyFg, c.familyBg)
+        : (c.iconChipFg, c.iconChipBg);
+    final initial = name.trim().isEmpty
+        ? '·'
+        : name.trim().characters.first.toUpperCase();
+    return ExcludeSemantics(
+      child: Container(
+        width: size,
+        height: size,
+        padding: EdgeInsets.all(size > 40 ? 3 : 2),
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(color: ring, width: 2),
+        ),
+        child: Container(
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
+          child: Text(
+            initial,
+            style: TextStyle(
+              fontFamily: AppTypography.fontSans,
+              fontSize: size > 40 ? 20 : 16,
+              fontWeight: FontWeight.w600,
+              color: fg,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -73,7 +172,7 @@ class IconChip extends StatelessWidget {
 
 enum PathTone { local, cloud, neutral }
 
-/// `.chip`: small pill with an icon, 10px DM Mono.
+/// Small round pill with an optional icon, 11px 600.
 class SwChip extends StatelessWidget {
   final String label;
   final IconData? icon;
@@ -89,20 +188,16 @@ class SwChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.sw;
     final (fg, bg, border) = switch (tone) {
-      PathTone.local => (c.localFg, c.localBg, c.localBorder),
-      PathTone.cloud => (c.cloudFg, c.cloudBg, c.cloudBorder),
-      PathTone.neutral => (
-        c.textSoft,
-        c.isLight ? c.surfaceSub : const Color(0x0AFFFFFF),
-        c.isLight ? Colors.transparent : c.line,
-      ),
+      PathTone.local => (c.localFg, c.localBg, null),
+      PathTone.cloud => (c.cloudFg, c.cloudBg, null),
+      PathTone.neutral => (c.textSoft, c.surface, c.line),
     };
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(20),
-        border: c.isLight ? null : Border.all(color: border),
+        borderRadius: BorderRadius.circular(999),
+        border: border == null ? null : Border.all(color: border),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -120,7 +215,8 @@ class SwChip extends StatelessWidget {
   }
 }
 
-/// `.path`: a full-width banner saying where an answer is written.
+/// A notice box saying where an answer is written, or any short notice:
+/// outlined card on neutral, tinted and outlined on local/cloud.
 class PathBanner extends StatelessWidget {
   final String text;
   final IconData icon;
@@ -140,19 +236,19 @@ class PathBanner extends StatelessWidget {
     final (fg, bg, border) = switch (tone) {
       PathTone.local => (c.localFg, c.localBg, c.localBorder),
       PathTone.cloud => (c.cloudFg, c.cloudBg, c.cloudBorder),
-      PathTone.neutral => (c.textSoft, c.isLight ? c.tile : c.tile, c.line),
+      PathTone.neutral => (c.textSoft, c.surface, c.line),
     };
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(12),
-        border: c.isLight ? null : Border.all(color: border),
+        borderRadius: BorderRadius.circular(c.radiusCard),
+        border: Border.all(color: border),
       ),
       child: Row(
         children: [
-          Icon(icon, size: 15, color: fg),
-          const SizedBox(width: 7),
+          Icon(icon, size: 16, color: fg),
+          const SizedBox(width: 8),
           Expanded(
             child: Text(
               text,
@@ -168,43 +264,37 @@ class PathBanner extends StatelessWidget {
 
 // ---------------------------------------------------------------- surfaces
 
-/// `.qa` / `.mcard` / `.opt`: a tile on the ground. Glass with a hairline
-/// on dark, a filled rounded card on light. [selected] = `.opt.on`.
-class SwTile extends StatelessWidget {
+/// A raised card on the ground: card colour, radius 12, soft shadow. The
+/// base of every Emerald card (profile cards, trend card, record lists).
+class SwCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
   final VoidCallback? onTap;
-  final bool selected;
-  final double? radius;
-  final Color? color;
-  const SwTile({
+  final Color? borderColor;
+  const SwCard({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(14),
+    this.padding = const EdgeInsets.all(16),
     this.onTap,
-    this.selected = false,
-    this.radius,
-    this.color,
+    this.borderColor,
   });
 
   @override
   Widget build(BuildContext context) {
     final c = context.sw;
-    final r = BorderRadius.circular(radius ?? c.radiusTile);
-    final bg =
-        color ??
-        (selected
-            ? (c.isLight ? c.highlight : c.highlightSoft)
-            : (c.isLight ? c.surface : c.tile));
-    final border = c.isLight
-        ? null
-        : Border.all(color: selected ? c.primary : c.line);
-    return Material(
-      color: Colors.transparent,
-      child: Ink(
-        decoration: BoxDecoration(color: bg, borderRadius: r, border: border),
-        child: InkWell(
+    final r = BorderRadius.circular(c.radiusCard);
+    return DecoratedBox(
+      decoration: BoxDecoration(borderRadius: r, boxShadow: c.cardShadow),
+      child: Material(
+        color: c.surface,
+        shape: RoundedRectangleBorder(
           borderRadius: r,
+          side: borderColor == null
+              ? BorderSide.none
+              : BorderSide(color: borderColor!),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
           onTap: onTap,
           child: Padding(padding: padding, child: child),
         ),
@@ -213,7 +303,66 @@ class SwTile extends StatelessWidget {
   }
 }
 
-/// `.qa.add`: the dashed "add" tile on dark, a highlight-filled tile on light.
+/// A tile: on the ground it is a raised card ([SwCard] look); with
+/// [outlined] (inside sheets and cards) it has a hairline and no shadow.
+/// [selected] = the chosen option: tinted fill and an accent outline.
+class SwTile extends StatelessWidget {
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final VoidCallback? onTap;
+  final bool selected;
+  final double? radius;
+  final Color? color;
+  final bool outlined;
+  final Color? borderColor;
+  const SwTile({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(14),
+    this.onTap,
+    this.selected = false,
+    this.radius,
+    this.color,
+    this.outlined = false,
+    this.borderColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sw;
+    final r = BorderRadius.circular(radius ?? c.radiusCard);
+    final bg = color ?? (selected ? c.highlightSoft : c.surface);
+    final Color? edge = selected
+        ? c.primary
+        : (borderColor ?? (outlined ? c.line : null));
+    final raised = !outlined && !selected && color == null;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: r,
+        boxShadow: raised ? c.cardShadow : null,
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: Ink(
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: r,
+            border: edge == null
+                ? null
+                : Border.all(color: edge, width: selected ? 1.5 : 1),
+          ),
+          child: InkWell(
+            borderRadius: r,
+            onTap: onTap,
+            child: Padding(padding: padding, child: child),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The "add" / quick-action tile: card colour with an emerald hairline.
 class SwAddTile extends StatelessWidget {
   final Widget child;
   final VoidCallback? onTap;
@@ -228,34 +377,17 @@ class SwAddTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.sw;
-    final radius = c.radiusTile;
-    if (c.isLight) {
-      return SwTile(
-        onTap: onTap,
-        padding: padding,
-        radius: radius,
-        color: c.highlight,
-        child: child,
-      );
-    }
-    return CustomPaint(
-      painter: DashedRRectPainter(
-        color: c.primary.withValues(alpha: 0.55),
-        borderRadius: radius,
-        strokeWidth: 1.2,
-      ),
-      child: SwTile(
-        onTap: onTap,
-        padding: padding,
-        radius: radius,
-        color: c.primary.withValues(alpha: 0.06),
-        child: child,
-      ),
+    return SwTile(
+      onTap: onTap,
+      padding: padding,
+      outlined: true,
+      borderColor: c.localBorder,
+      child: child,
     );
   }
 }
 
-/// `.settings` group with `.setting` rows separated by hairlines.
+/// A card of rows separated by hairlines.
 class SettingsGroup extends StatelessWidget {
   final List<Widget> children;
   const SettingsGroup({super.key, required this.children});
@@ -268,20 +400,25 @@ class SettingsGroup extends StatelessWidget {
       if (i > 0) rows.add(Divider(height: 1, thickness: 1, color: c.lineSoft));
       rows.add(children[i]);
     }
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 2),
+    return DecoratedBox(
       decoration: BoxDecoration(
-        color: c.surface,
         borderRadius: BorderRadius.circular(c.radiusCard),
-        border: c.isLight ? null : Border.all(color: const Color(0x0FCADDEF)),
+        boxShadow: c.cardShadow,
       ),
-      child: Column(children: rows),
+      child: Container(
+        clipBehavior: Clip.antiAlias,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+        decoration: BoxDecoration(
+          color: c.surface,
+          borderRadius: BorderRadius.circular(c.radiusCard),
+        ),
+        child: Column(children: rows),
+      ),
     );
   }
 }
 
-/// `.setting`: icon, title, subtitle, trailing.
+/// A row: icon, title, subtitle, trailing.
 class SettingRow extends StatelessWidget {
   final IconData? icon;
   final String title;
@@ -312,14 +449,8 @@ class SettingRow extends StatelessWidget {
         child: Row(
           children: [
             if (icon != null) ...[
-              Icon(
-                icon,
-                size: 20,
-                color: danger
-                    ? c.dangerFg
-                    : (c.isLight ? c.textSoft : const Color(0xFF9FB7CA)),
-              ),
-              const SizedBox(width: 11),
+              Icon(icon, size: 20, color: danger ? c.dangerFg : c.textSoft),
+              const SizedBox(width: 12),
             ],
             Expanded(
               child: Column(
@@ -330,7 +461,7 @@ class SettingRow extends StatelessWidget {
                     style: AppTypography.cardTitle.copyWith(color: titleColor),
                   ),
                   if (subtitle != null) ...[
-                    const SizedBox(height: 3),
+                    const SizedBox(height: 2),
                     Text(
                       subtitle!,
                       style: AppTypography.cardSub.copyWith(
@@ -341,7 +472,7 @@ class SettingRow extends StatelessWidget {
                 ],
               ),
             ),
-            if (trailing != null) ...[const SizedBox(width: 11), trailing!],
+            if (trailing != null) ...[const SizedBox(width: 12), trailing!],
           ],
         ),
       ),
@@ -349,7 +480,7 @@ class SettingRow extends StatelessWidget {
   }
 }
 
-/// `.toggle`: 40x24 on dark, 46x28 on light.
+/// Switch: 44x26 track, 20px knob.
 class SwToggle extends StatelessWidget {
   final bool value;
   final ValueChanged<bool>? onChanged;
@@ -364,10 +495,10 @@ class SwToggle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.sw;
-    final w = c.isLight ? 46.0 : 40.0;
-    final h = c.isLight ? 28.0 : 24.0;
-    final pad = c.isLight ? 3.0 : 2.0;
-    final knob = h - pad * 2;
+    const w = 44.0;
+    const h = 26.0;
+    const pad = 3.0;
+    const knob = h - pad * 2;
     return Semantics(
       toggled: value,
       label: semanticLabel,
@@ -376,14 +507,14 @@ class SwToggle extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: onChanged == null ? null : () => onChanged!(!value),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
+          padding: const EdgeInsets.symmetric(vertical: 9),
           child: Opacity(
             opacity: onChanged == null ? 0.6 : 1,
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 200),
               width: w,
               height: h,
-              padding: EdgeInsets.all(pad),
+              padding: const EdgeInsets.all(pad),
               decoration: BoxDecoration(
                 color: value ? c.toggleTrackOn : c.toggleTrackOff,
                 borderRadius: BorderRadius.circular(h),
@@ -408,7 +539,8 @@ class SwToggle extends StatelessWidget {
   }
 }
 
-/// `.group-title`: an eyebrow above a settings group, with an optional action.
+/// A section head above a group, with an optional action. Same look as
+/// [SectionHead].
 class GroupTitle extends StatelessWidget {
   final String text;
   final Widget? trailing;
@@ -416,14 +548,28 @@ class GroupTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Flexible(child: Eyebrow(text)),
-          ?trailing,
-        ],
+    return SectionHead(
+      text,
+      trailing: trailing,
+      padding: const EdgeInsets.fromLTRB(0, 24, 0, 12),
+    );
+  }
+}
+
+/// The hairline that fades out at both ends (under the header, inside
+/// profile cards).
+class SwFadeDivider extends StatelessWidget {
+  const SwFadeDivider({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final f = context.sw.fade;
+    return Container(
+      height: 1,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [f.withValues(alpha: 0), f, f.withValues(alpha: 0)],
+        ),
       ),
     );
   }
@@ -433,7 +579,8 @@ class GroupTitle extends StatelessWidget {
 
 enum SwButtonKind { primary, ghost, danger }
 
-/// `.btn.primary` / `.btn.ghost`: full width, 14 padding, 14.5px 600.
+/// Full-width button: 52 tall, radius 12, 15px 600. [small] is the compact
+/// "View Details" button: radius 9, 8x14 padding.
 class SwButton extends StatelessWidget {
   final String label;
   final IconData? icon;
@@ -480,24 +627,33 @@ class SwButton extends StatelessWidget {
         : danger
         ? c.dangerFg
         : c.text;
-    final r = BorderRadius.circular(c.radiusButton);
+    final bg = primary
+        ? c.primary
+        : danger
+        ? c.dangerBg
+        : c.surface;
+    final Color? edge = primary
+        ? null
+        : danger
+        ? c.dangerBorder
+        : c.chipLine;
+    final r = BorderRadius.circular(small ? c.radiusSmall : c.radiusButton);
     final enabled = onPressed != null;
     final content = Row(
       mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         if (icon != null) ...[
-          Icon(icon, size: small ? 16 : 18, color: fg),
-          const SizedBox(width: 8),
+          Icon(icon, size: small ? 16 : 20, color: fg),
+          SizedBox(width: small ? 6 : 10),
         ],
         Flexible(
           child: Text(
             label,
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontFamily: AppTypography.fontSans,
-              fontSize: small ? 13 : 14.5,
-              fontWeight: FontWeight.w600,
+            style: AppTypography.button.copyWith(
+              fontSize: small ? 14 : 15,
+              fontWeight: primary ? FontWeight.w600 : FontWeight.w500,
               color: fg,
             ),
           ),
@@ -511,33 +667,18 @@ class SwButton extends StatelessWidget {
         child: Ink(
           decoration: BoxDecoration(
             borderRadius: r,
-            gradient: primary
-                ? LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: c.primaryGradient,
-                  )
-                : null,
-            color: primary
-                ? null
-                : danger
-                ? c.dangerBg
-                : (c.isLight ? c.surface : c.tile),
-            border: primary || c.isLight
-                ? null
-                : Border.all(
-                    color: danger ? c.dangerBorder : const Color(0x33CADDEF),
-                  ),
+            color: bg,
+            border: edge == null ? null : Border.all(color: edge),
           ),
           child: InkWell(
             borderRadius: r,
             onTap: onPressed,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 44),
+              constraints: BoxConstraints(minHeight: small ? 40 : 52),
               child: Padding(
                 padding: small
-                    ? const EdgeInsets.symmetric(horizontal: 12, vertical: 10)
-                    : const EdgeInsets.all(14),
+                    ? const EdgeInsets.symmetric(horizontal: 14, vertical: 8)
+                    : const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 child: content,
               ),
             ),
@@ -548,9 +689,137 @@ class SwButton extends StatelessWidget {
   }
 }
 
+/// The outlined round pill ("View All", "Manage"): 12px 500, card colour,
+/// hairline. Tap target at least 44 tall.
+class SwPillButton extends StatelessWidget {
+  final String label;
+  final VoidCallback? onTap;
+  final String? semanticLabel;
+  const SwPillButton(this.label, {super.key, this.onTap, this.semanticLabel});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sw;
+    return Semantics(
+      button: true,
+      label: semanticLabel,
+      child: InkWell(
+        onTap: onTap,
+        customBorder: const StadiumBorder(),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Center(
+            widthFactor: 1,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+              decoration: BoxDecoration(
+                color: c.surface,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: c.chipLine),
+              ),
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontFamily: AppTypography.fontSans,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: c.text,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Segmented control ("Timeline views", Appearance): a grey well with the
+/// active segment on a card-coloured, shadowed pill.
+class SwSegmented extends StatelessWidget {
+  final List<String> labels;
+  final int selected;
+  final ValueChanged<int> onSelected;
+  final List<Key?>? keys;
+  final String? semanticLabel;
+  const SwSegmented({
+    super.key,
+    required this.labels,
+    required this.selected,
+    required this.onSelected,
+    this.keys,
+    this.semanticLabel,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sw;
+    return Semantics(
+      label: semanticLabel,
+      container: true,
+      child: Container(
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+          color: c.deep,
+          borderRadius: BorderRadius.circular(c.radiusButton),
+        ),
+        child: Row(
+          children: [
+            for (var i = 0; i < labels.length; i++) ...[
+              if (i > 0) const SizedBox(width: 4),
+              Expanded(
+                child: Semantics(
+                  button: true,
+                  selected: i == selected,
+                  child: GestureDetector(
+                    key: keys != null && i < keys!.length ? keys![i] : null,
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => onSelected(i),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 160),
+                      height: 40,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: i == selected ? c.surface : Colors.transparent,
+                        borderRadius: BorderRadius.circular(c.radiusSmall),
+                        boxShadow: i == selected
+                            ? [
+                                BoxShadow(
+                                  color: c.shadow,
+                                  blurRadius: 3,
+                                  offset: const Offset(0, 1),
+                                ),
+                              ]
+                            : null,
+                      ),
+                      child: Text(
+                        labels[i],
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: AppTypography.fontSans,
+                          fontSize: 14,
+                          fontWeight: i == selected
+                              ? FontWeight.w600
+                              : FontWeight.w500,
+                          color: i == selected ? c.link : c.textSoft,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 // ---------------------------------------------------------------- sheets
 
-/// `.sheet` body: grab handle, title (`h3`), optional sub line, content.
+/// Sheet body: grab handle, title (Display 22), optional sub line, content.
 class SwSheet extends StatelessWidget {
   final String? title;
   final String? subtitle;
@@ -564,10 +833,10 @@ class SwSheet extends StatelessWidget {
       top: false,
       child: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
-          18,
+          20,
           10,
-          18,
-          20 + MediaQuery.of(context).viewInsets.bottom,
+          20,
+          24 + MediaQuery.of(context).viewInsets.bottom,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -575,35 +844,32 @@ class SwSheet extends StatelessWidget {
           children: [
             Center(
               child: Container(
-                width: 38,
+                width: 40,
                 height: 4,
-                margin: const EdgeInsets.only(bottom: 14),
+                margin: const EdgeInsets.only(bottom: 16),
                 decoration: BoxDecoration(
-                  color: c.isLight
-                      ? const Color(0xFFC3CDD7)
-                      : const Color(0x40CADDEF),
+                  color: c.chipLine,
                   borderRadius: BorderRadius.circular(4),
                 ),
               ),
             ),
             if (title != null)
               Padding(
-                padding: const EdgeInsets.only(top: 6, bottom: 6),
+                padding: const EdgeInsets.only(bottom: 6),
                 child: Text(
                   title!,
-                  style: AppTypography.sheetTitle.copyWith(color: c.title),
+                  style: AppTypography.h2.copyWith(
+                    fontWeight: FontWeight.w500,
+                    color: c.title,
+                  ),
                 ),
               ),
             if (subtitle != null)
               Padding(
-                padding: const EdgeInsets.only(bottom: 14),
+                padding: const EdgeInsets.only(bottom: 16),
                 child: Text(
                   subtitle!,
-                  style: TextStyle(
-                    fontSize: 13,
-                    height: 1.5,
-                    color: c.textSoft,
-                  ),
+                  style: AppTypography.cardSub.copyWith(color: c.textMuted),
                 ),
               ),
             ...children,
@@ -635,9 +901,6 @@ Future<T?> showSwSheet<T>(
     barrierColor: c.scrim,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(c.radiusSheet)),
-      side: c.isLight
-          ? BorderSide.none
-          : const BorderSide(color: Color(0x24CADDEF)),
     ),
     constraints: BoxConstraints(
       maxHeight: MediaQuery.of(context).size.height * 0.92,
@@ -646,7 +909,8 @@ Future<T?> showSwSheet<T>(
   );
 }
 
-/// `.opt`: an option row in a sheet: icon chip, title, subtitle.
+/// An option row in a sheet: outlined tile with an icon chip, title,
+/// subtitle; the chosen one is tinted with an accent outline.
 class SwOption extends StatelessWidget {
   final IconData icon;
   final IconChipTone tone;
@@ -674,11 +938,11 @@ class SwOption extends StatelessWidget {
       child: SwTile(
         onTap: onTap,
         selected: selected,
-        padding: const EdgeInsets.all(13),
-        radius: c.radiusTile,
+        outlined: true,
+        padding: const EdgeInsets.all(12),
         child: Row(
           children: [
-            IconChip(icon, tone: tone, size: 40, iconSize: 20),
+            IconChip(icon, tone: tone),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -686,19 +950,13 @@ class SwOption extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: AppTypography.cardTitle.copyWith(
-                      color: selected && c.isLight ? c.onHighlight : c.text,
-                    ),
+                    style: AppTypography.cardTitle.copyWith(color: c.text),
                   ),
                   if (subtitle != null) ...[
                     const SizedBox(height: 2),
                     Text(
                       subtitle!,
-                      style: AppTypography.cardSub.copyWith(
-                        color: selected && c.isLight
-                            ? c.onHighlight
-                            : c.textMuted,
-                      ),
+                      style: AppTypography.cardSub.copyWith(color: c.textMuted),
                     ),
                   ],
                 ],
@@ -714,7 +972,8 @@ class SwOption extends StatelessWidget {
 
 // ---------------------------------------------------------------- screens
 
-/// `.sbar`: top bar of a full screen: back/close, title, small subtitle.
+/// Top bar of a full screen: round back/close button, title, small
+/// subtitle, actions.
 class ScreenBar extends StatelessWidget {
   final String title;
   final String? subtitle;
@@ -734,17 +993,15 @@ class ScreenBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.sw;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 16, 14, 10),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
       child: Row(
         children: [
           _BarButton(
-            icon: close
-                ? Icons.close_rounded
-                : Icons.arrow_back_ios_new_rounded,
+            icon: close ? Icons.close_rounded : Icons.arrow_back_rounded,
             tooltip: close ? 'Close' : 'Back',
             onTap: onBack ?? () => Navigator.of(context).maybePop(),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -753,9 +1010,8 @@ class ScreenBar extends StatelessWidget {
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
+                  style: AppTypography.h3.copyWith(
+                    fontSize: 17,
                     color: c.title,
                   ),
                 ),
@@ -765,7 +1021,7 @@ class ScreenBar extends StatelessWidget {
                     subtitle!,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12, color: c.textMuted),
+                    style: AppTypography.cardSub.copyWith(color: c.textMuted),
                   ),
                 ],
               ],
@@ -793,18 +1049,22 @@ class _BarButton extends StatelessWidget {
     final c = context.sw;
     return Tooltip(
       message: tooltip,
-      child: Material(
-        color: c.isLight ? c.surface : c.tile,
-        shape: CircleBorder(
-          side: c.isLight ? BorderSide.none : BorderSide(color: c.line),
-        ),
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: onTap,
-          child: SizedBox(
-            width: 44,
-            height: 44,
-            child: Icon(icon, size: 18, color: c.textSoft),
+      child: SizedBox(
+        width: 44,
+        height: 44,
+        child: Center(
+          child: Material(
+            color: c.surface,
+            shape: CircleBorder(side: BorderSide(color: c.line)),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: onTap,
+              child: SizedBox(
+                width: 40,
+                height: 40,
+                child: Icon(icon, size: 20, color: c.text),
+              ),
+            ),
           ),
         ),
       ),
@@ -812,7 +1072,7 @@ class _BarButton extends StatelessWidget {
   }
 }
 
-/// `.sdock`: sticky bottom bar with the main action of a full screen.
+/// Sticky bottom bar with the main action of a full screen.
 class SwDock extends StatelessWidget {
   final List<Widget> children;
   const SwDock({super.key, required this.children});
@@ -821,7 +1081,7 @@ class SwDock extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.sw;
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 18),
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
       decoration: BoxDecoration(
         color: c.dock,
         border: Border(top: BorderSide(color: c.line)),
@@ -833,7 +1093,7 @@ class SwDock extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             for (var i = 0; i < children.length; i++) ...[
-              if (i > 0) const SizedBox(height: 8),
+              if (i > 0) const SizedBox(height: 10),
               children[i],
             ],
           ],
@@ -843,7 +1103,8 @@ class SwDock extends StatelessWidget {
   }
 }
 
-/// `.filters`: horizontally scrolling pills; the active one is filled.
+/// Horizontally scrolling outlined pills ("6M 1Y All"); the active one is
+/// tinted with an accent outline.
 class FilterPills extends StatelessWidget {
   final List<String> labels;
   final int selected;
@@ -863,34 +1124,31 @@ class FilterPills extends StatelessWidget {
       child: Row(
         children: [
           for (var i = 0; i < labels.length; i++) ...[
-            if (i > 0) const SizedBox(width: 7),
+            if (i > 0) const SizedBox(width: 8),
             Material(
-              color: i == selected
-                  ? c.primary
-                  : (c.isLight ? c.surface : const Color(0x08FFFFFF)),
+              color: i == selected ? c.highlightSoft : c.surface,
               shape: StadiumBorder(
-                side: c.isLight
-                    ? BorderSide.none
-                    : BorderSide(color: i == selected ? c.primary : c.line),
+                side: BorderSide(color: i == selected ? c.primary : c.chipLine),
               ),
               child: InkWell(
                 customBorder: const StadiumBorder(),
                 onTap: () => onSelected(i),
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 38),
+                  constraints: const BoxConstraints(minHeight: 36),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 14,
-                      vertical: 9,
+                      vertical: 8,
                     ),
                     child: Text(
                       labels[i],
                       style: TextStyle(
-                        fontSize: 12.5,
+                        fontFamily: AppTypography.fontSans,
+                        fontSize: 13,
                         fontWeight: i == selected
                             ? FontWeight.w600
                             : FontWeight.w500,
-                        color: i == selected ? c.onPrimary : c.textSoft,
+                        color: i == selected ? c.link : c.text,
                       ),
                     ),
                   ),
@@ -904,7 +1162,7 @@ class FilterPills extends StatelessWidget {
   }
 }
 
-/// `.empty`: dashed box with an optional icon, a bold line, an optional
+/// Empty state: dashed box with an optional icon, a bold line, an optional
 /// short explanation and an optional action.
 class EmptyState extends StatelessWidget {
   final String title;
@@ -922,35 +1180,28 @@ class EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.sw;
-    return CustomPaint(
+    final box = CustomPaint(
       painter: DashedRRectPainter(
-        color: c.isLight ? const Color(0x2E0B0E12) : c.line,
-        borderRadius: 20,
+        color: c.chipLine,
+        borderRadius: c.radiusCard,
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 26),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            if (icon != null) ...[IconChip(icon!), const SizedBox(height: 10)],
+            if (icon != null) ...[IconChip(icon!), const SizedBox(height: 12)],
             Text(
               title,
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: c.text,
-              ),
+              style: AppTypography.h3.copyWith(fontSize: 16, color: c.text),
             ),
             if (body != null) ...[
               const SizedBox(height: 4),
               Text(
                 body!,
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 13,
-                  height: 1.55,
-                  color: c.textMuted,
-                ),
+                style: TextStyle(fontSize: 13, height: 1.5, color: c.textMuted),
               ),
             ],
             if (action != null) ...[const SizedBox(height: 14), action!],
@@ -958,16 +1209,18 @@ class EmptyState extends StatelessWidget {
         ),
       ),
     );
+    return SizedBox(width: double.infinity, child: box);
   }
 }
 
-/// `.subview` heading: big title and a lede paragraph.
+/// Page heading: a lead line (or eyebrow), the big title, an optional lede.
+/// Matches the design's "Your / Records" and "Welcome back to your /
+/// Health Memory" headings.
 class SubviewHeader extends StatelessWidget {
   final String eyebrow;
   final String title;
 
-  /// Words after [title] shown like the hero's `<em>` (lighter blue on
-  /// dark, marker underline on light).
+  /// Words after [title], in the accent colour.
   final String? titleEm;
   final String? lede;
   const SubviewHeader({
@@ -984,9 +1237,10 @@ class SubviewHeader extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Eyebrow(eyebrow),
+        if (eyebrow.isNotEmpty)
+          Text(eyebrow, style: AppTypography.lead.copyWith(color: c.textMuted)),
         Padding(
-          padding: const EdgeInsets.only(top: 10, bottom: 8),
+          padding: const EdgeInsets.only(top: 4, bottom: 8),
           child: Text.rich(
             TextSpan(
               style: AppTypography.h1.copyWith(color: c.title),
@@ -995,13 +1249,7 @@ class SubviewHeader extends StatelessWidget {
                 if (titleEm != null)
                   TextSpan(
                     text: titleEm,
-                    style: TextStyle(
-                      color: c.heroEm,
-                      fontWeight: c.isLight ? FontWeight.w500 : FontWeight.w400,
-                      background: c.heroEmUnderline == null
-                          ? null
-                          : (Paint()..color = c.heroEmUnderline!),
-                    ),
+                    style: TextStyle(color: c.heroEm),
                   ),
               ],
             ),
@@ -1012,7 +1260,7 @@ class SubviewHeader extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 320),
             child: Text(
               lede!,
-              style: TextStyle(fontSize: 13.5, height: 1.55, color: c.textSoft),
+              style: TextStyle(fontSize: 13, height: 1.5, color: c.textSoft),
             ),
           ),
       ],

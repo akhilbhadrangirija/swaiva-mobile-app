@@ -27,16 +27,21 @@ String? _flagLabel(AbnormalFlag f) => switch (f) {
 
 String _fmt(double v) => v.toStringAsFixed(v % 1 == 0 ? 0 : 1);
 
-/// One trend as a card: icon chip + test name, big latest value, delta chip,
-/// sparkline and a "N readings" line. Tap opens the detail sheet.
+/// One trend as a card. The compact form (a 2-column grid cell) shows the
+/// test name, the latest value, a sparkline and the change chip; the
+/// [featured] form adds a wide chart, the readings (tap one to open its
+/// source) and the plain-words change summary. Tapping the card, or the
+/// header of the featured one, opens the detail sheet.
 class BiomarkerTrendChart extends StatelessWidget {
   final BiomarkerTrendSummary summary;
   final void Function(ObservationEntry point)? onPointTap;
+  final bool featured;
 
   const BiomarkerTrendChart({
     super.key,
     required this.summary,
     this.onPointTap,
+    this.featured = false,
   });
 
   @override
@@ -50,85 +55,246 @@ class BiomarkerTrendChart extends StatelessWidget {
         .map((p) => p.valueNumeric ?? 0.0)
         .where((v) => v > 0)
         .toList();
-    final delta = summary.deltaFromPrevious;
     final pct = summary.percentChangeFromPrevious;
-    final up = (delta ?? 0) > 0;
+    final up = (summary.deltaFromPrevious ?? 0) > 0;
+    final latestText = latest.valueNumeric != null
+        ? _fmt(latest.valueNumeric!)
+        : latest.valueText;
+
+    final deltaChip = pct == null
+        ? null
+        : SwStatusChip(
+            '${pct.abs().toStringAsFixed(1)}%',
+            icon: up ? Icons.north_east_rounded : Icons.south_east_rounded,
+            tone: _flagTone(latest.abnormalFlag),
+          );
+
+    if (!featured) {
+      return SwTile(
+        key: ValueKey('trend-card-${summary.canonicalCode}'),
+        onTap: () => showTrendDetail(context, summary, onPointTap),
+        radius: c.radiusButton,
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${summary.testName} · ${pts.length} readings',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.cardSub.copyWith(
+                fontWeight: FontWeight.w500,
+                color: c.textMuted,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text.rich(
+              TextSpan(
+                style: AppTypography.metricTile.copyWith(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w600,
+                  color: c.title,
+                ),
+                children: [
+                  TextSpan(text: latestText),
+                  if (unit.isNotEmpty)
+                    TextSpan(
+                      text: ' $unit',
+                      style: AppTypography.cardSub.copyWith(color: c.textMuted),
+                    ),
+                ],
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 6),
+            if (values.length >= 2)
+              SparklineChart(
+                values: values,
+                width: double.infinity,
+                height: 30,
+                dotColor: c.surface,
+              ),
+            if (deltaChip != null) ...[const SizedBox(height: 8), deltaChip],
+          ],
+        ),
+      );
+    }
+
+    final dateFmt = DateFormat('d MMM yyyy');
+    final shortFmt = DateFormat("MMM ''yy");
+    DateTime at(ObservationEntry o) =>
+        DateTime.fromMillisecondsSinceEpoch(o.observedAt);
+    String signed(double d) =>
+        '${d < 0 ? "−" : "+"}${d.abs().toStringAsFixed(1)}';
+    final dPrev = summary.deltaFromPrevious;
+    final dAll = summary.deltaOverall;
+    final pAll = summary.percentChangeOverall;
+    final sentence = StringBuffer();
+    if (dPrev != null) {
+      sentence.write(
+        'vs previous: ${signed(dPrev)} $unit'
+        '${pct != null ? " (${signed(pct)}%)" : ""}. ',
+      );
+    }
+    if (dAll != null && pts.length > 2) {
+      sentence.write(
+        'Earliest to latest: ${signed(dAll)} $unit'
+        '${pAll != null ? " (${signed(pAll)}%)" : ""}. ',
+      );
+    }
+    if (summary.refLow != null || summary.refHigh != null) {
+      sentence.write(
+        'Range printed on the report: '
+        '${summary.refLow != null ? _fmt(summary.refLow!) : "up to"}'
+        '${summary.refLow != null && summary.refHigh != null ? " – " : " "}'
+        '${summary.refHigh != null ? _fmt(summary.refHigh!) : ""}. ',
+      );
+    }
+    sentence.write('Calculated on this phone.');
 
     return SwTile(
-      key: ValueKey('trend-card-${summary.canonicalCode}'),
-      onTap: () => showTrendDetail(context, summary, onPointTap),
-      radius: c.radiusTile,
-      padding: const EdgeInsets.all(14),
+      radius: c.radiusCard,
+      padding: const EdgeInsets.all(16),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              const IconChip(Icons.trending_up_rounded),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  summary.testName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.cardTitle.copyWith(color: c.text),
-                ),
-              ),
-              if (pct != null)
-                SwStatusChip(
-                  '${pct.abs().toStringAsFixed(1)}%',
-                  icon: up
-                      ? Icons.north_east_rounded
-                      : Icons.south_east_rounded,
-                  tone: _flagTone(latest.abnormalFlag),
-                ),
-              Icon(Icons.chevron_right_rounded, size: 20, color: c.textMuted),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(
-                child: Text.rich(
-                  TextSpan(
-                    style: AppTypography.metricLarge.copyWith(color: c.title),
+          InkWell(
+            key: ValueKey('trend-card-${summary.canonicalCode}'),
+            onTap: () => showTrendDetail(context, summary, onPointTap),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      TextSpan(
-                        text: latest.valueNumeric != null
-                            ? _fmt(latest.valueNumeric!)
-                            : latest.valueText,
-                      ),
-                      if (unit.isNotEmpty)
-                        TextSpan(
-                          text: ' $unit',
-                          style: AppTypography.metricUnit.copyWith(
-                            color: c.textMuted,
-                          ),
+                      Text(
+                        summary.testName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.cardSub.copyWith(
+                          fontWeight: FontWeight.w500,
+                          color: c.textMuted,
                         ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text.rich(
+                        TextSpan(
+                          style: AppTypography.metricLarge.copyWith(
+                            color: c.title,
+                          ),
+                          children: [
+                            TextSpan(text: latestText),
+                            if (unit.isNotEmpty)
+                              TextSpan(
+                                text: ' $unit',
+                                style: AppTypography.metricUnit.copyWith(
+                                  color: c.textMuted,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                 ),
-              ),
-              if (values.length >= 2)
-                SparklineChart(
-                  values: values,
-                  width: 120,
-                  height: 40,
-                  dotColor: c.tile,
+                ?deltaChip,
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          if (values.length >= 2)
+            SparklineChart(
+              values: values,
+              width: double.infinity,
+              height: 130,
+              dotColor: c.surface,
+              showGradientFill: true,
+            ),
+          const SizedBox(height: 4),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              for (final label in [
+                shortFmt.format(at(pts.first)),
+                if (pts.length > 2) shortFmt.format(at(pts[pts.length ~/ 2])),
+                shortFmt.format(at(pts.last)),
+              ])
+                Text(
+                  label,
+                  style: AppTypography.cardSub.copyWith(
+                    fontSize: 11,
+                    color: c.textMuted,
+                  ),
                 ),
             ],
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 16),
           Text(
-            '${pts.length} readings',
-            style: AppTypography.cardSub.copyWith(color: c.textMuted),
+            'READINGS · TAP TO OPEN THE SOURCE',
+            style: AppTypography.eyebrow.copyWith(color: c.textMuted),
+          ),
+          for (final p in pts.reversed)
+            InkWell(
+              onTap: onPointTap == null ? null : () => onPointTap!(p),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${p.valueText} ${p.unit ?? unit}'.trim(),
+                            style: AppTypography.cardTitle.copyWith(
+                              color: c.text,
+                            ),
+                          ),
+                          Text(
+                            dateFmt.format(at(p)),
+                            style: AppTypography.cardSub.copyWith(
+                              color: c.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (_flagLabel(p.abnormalFlag) != null)
+                      SwStatusChip(
+                        _flagMark(p.abnormalFlag) +
+                            _flagLabel(p.abnormalFlag)!.toUpperCase(),
+                        tone: _flagTone(p.abnormalFlag),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          Container(
+            margin: const EdgeInsets.only(top: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: c.ground,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Text(
+              sentence.toString(),
+              style: AppTypography.cardSub.copyWith(color: c.textSoft),
+            ),
           ),
         ],
       ),
     );
   }
 }
+
+String _flagMark(AbnormalFlag f) => switch (f) {
+  AbnormalFlag.high => '▲ ',
+  AbnormalFlag.low => '▼ ',
+  AbnormalFlag.normal => '✓ ',
+  _ => '',
+};
 
 /// Opens the detail sheet for [summary].
 Future<void> showTrendDetail(

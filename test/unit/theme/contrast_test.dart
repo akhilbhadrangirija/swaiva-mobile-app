@@ -62,13 +62,15 @@ void main() {
         aa('paperAccent', c.paperAccent, paper);
         aa('paperBody on tint', c.paperBody, tint);
         aa('paperAccent on tint', c.paperAccent, tint, 3);
+        // Paper is white in both themes, so its badges have their own
+        // backgrounds (D-052).
         for (final (label, fg, bg) in [
-          ('high', c.paperHighFg, c.highBg),
-          ('low', c.paperLowFg, c.lowBg),
-          ('review', c.paperReviewFg, c.reviewBg),
-          ('ok', c.paperOkFg, c.okBg),
-          ('info', c.paperAccent, c.infoBg),
-          ('neutral', c.paperBody, c.neutralBg),
+          ('high', c.paperHighFg, c.paperHighBg),
+          ('low', c.paperLowFg, c.paperLowBg),
+          ('review', c.paperReviewFg, c.paperReviewBg),
+          ('ok', c.paperOkFg, c.paperOkBg),
+          ('info', c.paperAccent, c.paperTint),
+          ('neutral', c.paperBody, c.paperLine),
         ]) {
           aa('paper badge $label', fg, over(bg, paper));
         }
@@ -81,13 +83,31 @@ void main() {
         }
         aa('onHighlight', c.onHighlight, c.highlight);
         aa('text on highlightSoft', c.text, over(c.highlightSoft, surface));
-        aa('nav label', c.navFg, nav);
-        aa('nav active label', c.navActiveFg, over(c.navActiveBg, nav));
+        // The nav is icon-only (D-052): icons need 3:1.
+        aa('nav icon', c.navFg, nav, 3);
+        aa('nav active icon', c.navActiveFg, over(c.navActiveBg, nav), 3);
+        aa('accent icon on card', c.accent, tile, 3);
+        for (final (label, fg, bg) in [
+          ('sky', c.catBlueFg, c.catBlueBg),
+          ('pink', c.catPinkFg, c.catPinkBg),
+          ('violet', c.catVioletFg, c.catVioletBg),
+        ]) {
+          aa('$label category icon', fg, bg, 3);
+          aa('text on $label tile', c.text, bg);
+          aa('muted on $label tile', c.textMuted, bg);
+        }
+        aa('family chip', c.familyFg, over(c.familyBg, tile));
+        aa('info chip', c.infoFg, over(c.infoBg, tile));
         for (final g in c.fabGradient) {
           aa('fab icon', c.fabFg, g, 3);
         }
         aa('icon chip', c.iconChipFg, over(c.iconChipBg, tile), 3);
-        aa('violet chip', c.iconChipVioletFg, over(c.iconChipVioletBg, tile), 3);
+        aa(
+          'violet chip',
+          c.iconChipVioletFg,
+          over(c.iconChipVioletBg, tile),
+          3,
+        );
         aa('green chip', c.iconChipGreenFg, over(c.iconChipGreenBg, tile), 3);
         aa('toggle knob on', c.toggleKnobOn, c.toggleTrackOn, 3);
         aa('toggle knob off', c.toggleKnobOff, c.toggleTrackOff, 3);

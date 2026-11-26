@@ -204,7 +204,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         find.textContaining('3 facts · 512 characters · gemini-2.5-flash'),
-        findsOneWidget,
+        findsNWidgets(2), // card preview and the full list,
       );
     });
 

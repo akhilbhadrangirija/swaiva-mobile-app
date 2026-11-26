@@ -4,8 +4,8 @@ import 'package:flutter/services.dart';
 import 'app_typography.dart';
 import 'swaiva_colors.dart';
 
-/// Material 3 themes built from [SwaivaColors] (D-038): dark is Cosmic
-/// Slate, light is the same slate-blue family on a light ground.
+/// Material 3 themes built from [SwaivaColors] (D-038, Emerald D-052): one
+/// layout in both themes, only the colours differ.
 class AppTheme {
   AppTheme._();
 
@@ -34,8 +34,13 @@ class AppTheme {
       onError: c.ground,
     );
     final field = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(16),
-      borderSide: c.isLight ? BorderSide.none : BorderSide(color: c.line),
+      borderRadius: BorderRadius.circular(c.radiusButton),
+      borderSide: BorderSide(color: c.line),
+    );
+    const buttonText = TextStyle(
+      fontFamily: AppTypography.fontSans,
+      fontSize: 15,
+      fontWeight: FontWeight.w600,
     );
 
     return ThemeData(
@@ -44,6 +49,8 @@ class AppTheme {
       colorScheme: colorScheme,
       extensions: [c],
       fontFamily: AppTypography.fontSans,
+      // Swaiva Sans has no arrows (→ ↗ ↑); Swaiva Display does (D-052).
+      fontFamilyFallback: const [AppTypography.fontDisplay],
       scaffoldBackgroundColor: c.ground,
       canvasColor: c.ground,
       cardColor: c.surface,
@@ -52,6 +59,7 @@ class AppTheme {
       appBarTheme: AppBarTheme(
         backgroundColor: Colors.transparent,
         foregroundColor: c.title,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
@@ -59,27 +67,17 @@ class AppTheme {
             ? SystemUiOverlayStyle.dark
             : SystemUiOverlayStyle.light,
         iconTheme: IconThemeData(color: c.textSoft),
-        titleTextStyle: TextStyle(
-          fontFamily: AppTypography.fontSans,
-          fontSize: 15,
-          fontWeight: FontWeight.w600,
-          color: c.title,
-        ),
+        titleTextStyle: AppTypography.h3.copyWith(fontSize: 17, color: c.title),
       ),
       cardTheme: CardThemeData(
         color: c.surface,
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(c.radiusTile),
-          side: c.cardSide,
+          borderRadius: BorderRadius.circular(c.radiusCard),
         ),
       ),
-      dividerTheme: DividerThemeData(
-        color: c.lineSoft,
-        thickness: 1,
-        space: 1,
-      ),
+      dividerTheme: DividerThemeData(color: c.lineSoft, thickness: 1, space: 1),
       listTileTheme: ListTileThemeData(
         iconColor: c.textSoft,
         textColor: c.text,
@@ -101,20 +99,16 @@ class AppTheme {
         border: field,
         enabledBorder: field,
         focusedBorder: field.copyWith(
-          borderSide: BorderSide(color: c.focus, width: 1.4),
+          borderSide: BorderSide(color: c.focus, width: 1.5),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: c.primary,
           foregroundColor: c.onPrimary,
-          minimumSize: const Size(0, 48),
+          minimumSize: const Size(0, 52),
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-          textStyle: const TextStyle(
-            fontFamily: AppTypography.fontSans,
-            fontSize: 14.5,
-            fontWeight: FontWeight.w600,
-          ),
+          textStyle: buttonText,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(c.radiusButton),
           ),
@@ -125,13 +119,9 @@ class AppTheme {
           elevation: 0,
           backgroundColor: c.primary,
           foregroundColor: c.onPrimary,
-          minimumSize: const Size(0, 48),
+          minimumSize: const Size(0, 52),
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-          textStyle: const TextStyle(
-            fontFamily: AppTypography.fontSans,
-            fontSize: 14.5,
-            fontWeight: FontWeight.w600,
-          ),
+          textStyle: buttonText,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(c.radiusButton),
           ),
@@ -140,15 +130,11 @@ class AppTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: c.text,
-          backgroundColor: c.isLight ? c.surface : c.tile,
-          minimumSize: const Size(0, 48),
+          backgroundColor: c.surface,
+          minimumSize: const Size(0, 52),
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-          side: c.isLight ? BorderSide.none : BorderSide(color: c.line),
-          textStyle: const TextStyle(
-            fontFamily: AppTypography.fontSans,
-            fontSize: 14.5,
-            fontWeight: FontWeight.w600,
-          ),
+          side: BorderSide(color: c.chipLine),
+          textStyle: buttonText,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(c.radiusButton),
           ),
@@ -211,7 +197,7 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         barrierColor: c.scrim,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(c.radiusTile),
+          borderRadius: BorderRadius.circular(c.radiusCard),
         ),
         titleTextStyle: AppTypography.sheetTitle.copyWith(color: c.title),
         contentTextStyle: AppTypography.bodyMedium.copyWith(color: c.textSoft),
@@ -224,27 +210,28 @@ class AppTheme {
           fontWeight: FontWeight.w500,
           color: c.toastFg,
         ),
-        actionTextColor: c.isLight ? c.highlight : c.paperAccent,
+        actionTextColor: c.isLight ? c.highlightSoft : c.onPrimary,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(c.isLight ? 18 : 14),
+          borderRadius: BorderRadius.circular(c.radiusButton),
         ),
       ),
       chipTheme: ChipThemeData(
-        backgroundColor: c.isLight ? c.surface : c.tile,
-        selectedColor: c.primary,
+        backgroundColor: c.surface,
+        selectedColor: c.highlightSoft,
         labelStyle: TextStyle(
           fontFamily: AppTypography.fontSans,
-          fontSize: 12.5,
-          color: c.textSoft,
+          fontSize: 12,
+          fontWeight: FontWeight.w500,
+          color: c.text,
         ),
         secondaryLabelStyle: TextStyle(
           fontFamily: AppTypography.fontSans,
-          fontSize: 12.5,
+          fontSize: 12,
           fontWeight: FontWeight.w600,
-          color: c.onPrimary,
+          color: c.link,
         ),
-        side: c.isLight ? BorderSide.none : BorderSide(color: c.line),
+        side: BorderSide(color: c.chipLine),
         shape: const StadiumBorder(),
       ),
       popupMenuTheme: PopupMenuThemeData(
@@ -255,7 +242,7 @@ class AppTheme {
       tooltipTheme: TooltipThemeData(
         decoration: BoxDecoration(
           color: c.toastBg,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(c.radiusSmall),
         ),
         textStyle: TextStyle(color: c.toastFg, fontSize: 12),
       ),

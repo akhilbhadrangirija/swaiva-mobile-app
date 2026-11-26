@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app/app.dart';
@@ -15,6 +17,7 @@ import 'features/vault/presentation/vault_providers.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  _registerFontLicenses();
 
   AppDatabase database;
   try {
@@ -54,4 +57,18 @@ void main() async {
       child: SwaivaApp(initialLocation: initialRoute),
     ),
   );
+}
+
+/// The bundled fonts are OFL (D-052); their licences show on the licence page.
+void _registerFontLicenses() {
+  LicenseRegistry.addLicense(() async* {
+    for (final (family, path) in const [
+      ('Swaiva Sans (Google Sans Flex)', 'assets/fonts/OFL-SwaivaSans.txt'),
+      ('Swaiva Display (Space Grotesk)', 'assets/fonts/OFL-SwaivaDisplay.txt'),
+    ]) {
+      yield LicenseEntryWithLineBreaks([
+        family,
+      ], await rootBundle.loadString(path));
+    }
+  });
 }
