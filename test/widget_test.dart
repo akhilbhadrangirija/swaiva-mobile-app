@@ -70,7 +70,7 @@ void main() {
     // Tap Trends Tab
     await tester.tap(find.text('Trends'));
     await tester.pumpAndSettle();
-    expect(find.text('Longitudinal Biomarker Trends'), findsOneWidget);
+    expect(find.text('No trends yet'), findsOneWidget);
 
     // Tap Ask & Prep Tab
     await tester.tap(find.text('Ask'));
@@ -183,10 +183,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.descendant(
-          of: youContainerFinder,
-          matching: find.text('You'),
-        ),
+        find.descendant(of: youContainerFinder, matching: find.text('You')),
         findsOneWidget,
       );
 
@@ -379,7 +376,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
 
       // Verify "EXTRACTED FROM THIS DOCUMENT" header is present
-      expect(find.text('EXTRACTED FROM THIS DOCUMENT · TAP TO LOCATE'), findsOneWidget);
+      expect(
+        find.text('EXTRACTED FROM THIS DOCUMENT · TAP TO LOCATE'),
+        findsOneWidget,
+      );
 
       // Verify biomarker marker pill is present
       // Chips name the test (D-035), not the internal code.
@@ -387,9 +387,8 @@ void main() {
       expect(markerPillFinder, findsOneWidget);
 
       // Verify font size is increased (11.0)
-      final pillStyle = DefaultTextStyle.of(
-        tester.element(markerPillFinder),
-      ).style;
+      final pillStyle = DefaultTextStyle.of(tester.element(markerPillFinder))
+          .style;
       expect(pillStyle.fontSize, 11.0);
 
       // Tap the marker pill to locate and highlight on document

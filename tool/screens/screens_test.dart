@@ -53,6 +53,7 @@ import 'package:swaiva_app/features/provenance_viewer/presentation/provenance_vi
 import 'package:swaiva_app/features/qa/presentation/ask_prep_screen.dart';
 import 'package:swaiva_app/features/timeline/presentation/timeline_screen.dart';
 import 'package:swaiva_app/features/trends/presentation/trends_screen.dart';
+import 'package:swaiva_app/features/trends/presentation/widgets/biomarker_trend_chart.dart';
 import 'package:swaiva_app/features/vault/presentation/vault_providers.dart';
 
 import '../../test/helpers/family_fakes.dart';
@@ -340,6 +341,13 @@ void main() {
   _screen(
     'trends',
     (e, m) => _materialApp(const Scaffold(body: TrendsScreen()), m),
+  );
+  _screen(
+    'trends-detail',
+    (e, m) => _materialApp(const Scaffold(body: TrendsScreen()), m),
+    after: (t) async {
+      await t.tap(find.byType(BiomarkerTrendChart).first);
+    },
   );
   _screen(
     'ask',
