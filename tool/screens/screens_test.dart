@@ -42,6 +42,9 @@ import 'package:swaiva_app/shared/widgets/sw_components.dart';
 import 'package:swaiva_app/features/extraction/domain/draft_result.dart';
 import 'package:swaiva_app/features/extraction/presentation/draft_review_screen.dart';
 import 'package:swaiva_app/features/extraction/presentation/review_screen.dart';
+import 'package:swaiva_app/features/family/data/family_backend.dart';
+import 'package:swaiva_app/features/family/data/family_local_store.dart';
+import 'package:swaiva_app/features/family/domain/family_alert.dart';
 import 'package:swaiva_app/features/family/domain/pairing_service.dart';
 import 'package:swaiva_app/features/family/presentation/family_providers.dart';
 import 'package:swaiva_app/features/family/presentation/family_screen.dart';
@@ -119,6 +122,13 @@ Future<_Env> _env(WidgetTester tester) async {
 
 List<Override> _overrides(_Env e, {bool family = false}) {
   final cloud = FakeFamilyCloud();
+  if (family && FamilyLocalStore(e.db).pair() != null) {
+    cloud.pairs['p1'] = const RemotePair(
+      id: 'p1',
+      inviter: 'uid-A',
+      joiner: 'uid-B',
+    );
+  }
   return [
     databaseProvider.overrideWithValue(e.db),
     keystoreProvider.overrideWithValue(_FakeKeystore()),
@@ -476,6 +486,38 @@ void main() {
     (e, m) => _materialApp(const FamilyScreen(), m),
     family: true,
   );
+  _screen('family-paired', (e, m) {
+    final store = FamilyLocalStore(e.db);
+    if (store.pair() == null) {
+      store
+        ..savePair(pairId: 'p1', peerUid: 'uid-A', role: PairRole.joiner)
+        ..setPeerName('Amma');
+      for (final (id, items) in [
+        ('a1', [const AlertItem('Fasting Glucose', AlertDirection.above)]),
+        (
+          'a2',
+          [
+            const AlertItem('HbA1c', AlertDirection.above),
+            const AlertItem('Hemoglobin', AlertDirection.below),
+          ],
+        ),
+      ]) {
+        store.saveToInbox(
+          RemoteAlert(
+            id: id,
+            from: 'uid-A',
+            pairId: 'p1',
+            content: FamilyAlertContent(
+              reportLabel: 'lab report',
+              relativeDate: id == 'a1' ? 'today' : '3 days ago',
+              items: items,
+            ),
+          ),
+        );
+      }
+    }
+    return _materialApp(const FamilyScreen(), m);
+  }, family: true);
   _screen(
     'audit-history',
     (e, m) => _materialApp(const AuditHistoryScreen(), m),
