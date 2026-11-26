@@ -16,8 +16,8 @@ import '../../../core/ai/writer/writer_providers.dart';
 import '../../../core/ai/writer/writer_selector.dart';
 import '../../../core/database/models/cloud_consent_entry.dart';
 import '../../../core/security/app_lock_provider.dart';
+import '../../../shared/widgets/sw_cards.dart';
 import '../../../shared/widgets/sw_components.dart';
-import '../../../shared/widgets/swaiva_badge.dart';
 import '../../vault/presentation/vault_providers.dart';
 import '../../family/presentation/family_providers.dart';
 import '../../privacy_center/presentation/answer_writer_section.dart';
@@ -67,15 +67,23 @@ class _PrivacyVaultCenterScreenState
     Future<void> setLock(bool on) async {
       await lockNotifier.setAppLockEnabled(on);
       if (mounted) {
-        _toast(on ? 'Biometric App Lock enabled' : 'Biometric App Lock disabled');
+        _toast(
+          on ? 'Biometric App Lock enabled' : 'Biometric App Lock disabled',
+        );
       }
     }
 
-    final chevron = Icon(
-      Icons.chevron_right_rounded,
-      size: 20,
-      color: c.textMuted,
-    );
+    String profileMeta() {
+      final name = db.getSetting('user_profile_name');
+      final age = db.getSetting('user_profile_age');
+      final sex = db.getSetting('user_profile_sex');
+      final parts = [
+        if (name != null && name.isNotEmpty) name,
+        if (age != null && age.isNotEmpty) '$age Y',
+        if (sex != null && sex.isNotEmpty) sex,
+      ];
+      return parts.isEmpty ? 'Add your details' : parts.join(' · ');
+    }
 
     return Scaffold(
       backgroundColor: pushed ? c.ground : Colors.transparent,
@@ -95,9 +103,12 @@ class _PrivacyVaultCenterScreenState
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const SubviewHeader(
-                      eyebrow: 'Your space · Privacy Center',
-                      title: 'Private by design.',
+                    Padding(
+                      padding: const EdgeInsets.only(top: 10, bottom: 14),
+                      child: Text(
+                        'Private by design.',
+                        style: AppTypography.h1.copyWith(color: c.title),
+                      ),
                     ),
                     _PrivacyVisual(recordCount: documents.length),
 
@@ -113,126 +124,179 @@ class _PrivacyVaultCenterScreenState
                     // Cloud AI consent switches + send log (spec: Privacy Center)
                     const CloudPrivacySection(),
 
-                    const GroupTitle('On-device AI engine · opt-in download'),
+                    const GroupTitle('On-device AI model'),
                     _buildAiModelCard(context),
 
                     const GroupTitle('Security & data'),
-                    SettingsGroup(
-                      children: [
-                        SettingRow(
-                          icon: Icons.lock_outline,
+                    _gap(
+                      SwToggleCard(
+                        icon: Icons.lock_outline,
+                        title: 'On-device processing',
+                        value: true,
+                        semanticLabel: 'On-device processing',
+                        onChanged: (_) => _toast('Always on'),
+                        onInfo: () => showSwInfo(
+                          context,
                           title: 'On-device processing',
-                          subtitle: 'Your health data stays local by default',
-                          trailing: const SwToggle(
-                            value: true,
-                            semanticLabel: 'On-device processing',
-                          ),
-                          onTap: () => _toast(
-                            'On-device processing is always active. Zero data '
-                            'egress without approval.',
-                          ),
+                          points: const [
+                            SwInfoPoint(
+                              icon: Icons.lock_outline,
+                              text:
+                                  'Always active. Zero data egress without '
+                                  'approval.',
+                            ),
+                          ],
                         ),
-                        SettingRow(
-                          icon: Icons.fingerprint,
+                      ),
+                    ),
+                    _gap(
+                      SwToggleCard(
+                        icon: Icons.fingerprint,
+                        title: 'Biometric App Lock',
+                        meta: lockState.noScreenLock
+                            ? 'No screen lock on this phone'
+                            : 'Fingerprint or PIN',
+                        value: lockState.isEnabled,
+                        semanticLabel: 'Biometric App Lock',
+                        onChanged: setLock,
+                        onInfo: () => showSwInfo(
+                          context,
                           title: 'Biometric App Lock',
-                          subtitle: lockState.noScreenLock
-                              ? 'This phone has no screen lock, so Swaiva cannot '
-                                    'lock. Set a PIN or fingerprint in Android '
-                                    'Settings › Security to use it.'
-                              : 'Fingerprint or PIN on launch and after 60s background',
-                          trailing: SwToggle(
-                            value: lockState.isEnabled,
-                            semanticLabel: 'Biometric App Lock',
-                            onChanged: setLock,
-                          ),
-                          onTap: () => setLock(!lockState.isEnabled),
+                          points: [
+                            const SwInfoPoint(
+                              icon: Icons.fingerprint,
+                              text:
+                                  'Fingerprint or PIN on launch and after 60s '
+                                  'in the background.',
+                            ),
+                            if (lockState.noScreenLock)
+                              const SwInfoPoint(
+                                icon: Icons.settings_outlined,
+                                text:
+                                    'Set a PIN or fingerprint in Android '
+                                    'Settings › Security first.',
+                              ),
+                          ],
                         ),
-                        if (lockState.isEnabled && !lockState.noScreenLock)
-                          SettingRow(
-                            icon: Icons.lock_clock_outlined,
-                            title: 'Lock vault now',
-                            subtitle:
-                                'Shield health records and require biometric unlock',
-                            trailing: chevron,
-                            onTap: lockNotifier.lock,
-                          ),
-                        SettingRow(
-                          icon: Icons.shield_outlined,
-                          title: 'Privacy & audit history',
-                          subtitle: consentLogs.isEmpty
-                              ? 'No cloud requests yet · 100% local'
-                              : '$approvedCount sent · '
-                                    '${consentLogs.length - approvedCount} cancelled',
-                          trailing: chevron,
-                          onTap: () => context.push('/audit-history'),
+                      ),
+                    ),
+                    if (lockState.isEnabled && !lockState.noScreenLock)
+                      _gap(
+                        SwListCard(
+                          icon: Icons.lock_clock_outlined,
+                          title: 'Lock vault now',
+                          showChevron: true,
+                          onTap: lockNotifier.lock,
                         ),
-                        SettingRow(
-                          icon: Icons.ios_share_rounded,
-                          title: 'Export all data',
-                          subtitle:
-                              'swaiva_export.json + decrypted original documents',
-                          trailing: chevron,
-                          onTap: () => _handleExportData(context),
+                      ),
+                    _gap(
+                      SwListCard(
+                        icon: Icons.shield_outlined,
+                        title: 'Privacy & audit history',
+                        meta: consentLogs.isEmpty
+                            ? 'Nothing sent'
+                            : '$approvedCount sent · '
+                                  '${consentLogs.length - approvedCount} cancelled',
+                        showChevron: true,
+                        onTap: () => context.push('/audit-history'),
+                      ),
+                    ),
+                    _gap(
+                      SwListCard(
+                        icon: Icons.ios_share_rounded,
+                        title: 'Export all data',
+                        showChevron: true,
+                        onTap: () => _handleExportData(context),
+                      ),
+                    ),
+                    SwTile(
+                      color: c.dangerBg,
+                      radius: c.radiusTile,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      onTap: () => _confirmWipeVault(context),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.delete_outline,
+                              size: 22,
+                              color: c.dangerFg,
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Text(
+                                'Wipe vault',
+                                style: AppTypography.cardTitle.copyWith(
+                                  color: c.dangerFg,
+                                ),
+                              ),
+                            ),
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              size: 20,
+                              color: c.dangerFg,
+                            ),
+                          ],
                         ),
-                        SettingRow(
-                          icon: Icons.delete_outline,
-                          title: 'Wipe vault',
-                          subtitle:
-                              'Permanently delete all records and encryption keys',
-                          danger: true,
-                          trailing: Icon(
-                            Icons.chevron_right_rounded,
-                            size: 20,
-                            color: c.dangerFg,
-                          ),
-                          onTap: () => _confirmWipeVault(context),
-                        ),
-                      ],
+                      ),
                     ),
 
                     const GroupTitle('Profile & records'),
-                    SettingsGroup(
-                      children: [
-                        SettingRow(
-                          icon: Icons.person_outline,
-                          title: 'Your profile',
-                          subtitle:
-                              '${db.getSetting("user_profile_name") ?? "Alex"} · '
-                              '${db.getSetting("user_profile_age") ?? "34"} Y / '
-                              '${db.getSetting("user_profile_sex") ?? "Male"}',
-                          trailing: chevron,
-                          onTap: () => _showProfileSheet(context),
-                        ),
-                        SettingRow(
-                          icon: Icons.description_outlined,
-                          title: 'Connected sources',
-                          subtitle:
-                              '$providerCount health record source(s) · '
-                              '${documents.length} files',
-                          trailing: chevron,
-                          onTap: () => context.go('/timeline'),
-                        ),
-                        SettingRow(
-                          icon: Icons.explore_outlined,
-                          title: 'App tour & onboarding',
-                          subtitle: 'Review Swaiva privacy, trends, and features',
-                          trailing: chevron,
-                          onTap: () => context.push('/onboarding'),
-                        ),
-                      ],
+                    _gap(
+                      SwListCard(
+                        icon: Icons.person_outline,
+                        title: 'Your profile',
+                        meta: profileMeta(),
+                        showChevron: true,
+                        onTap: () => _showProfileSheet(context),
+                      ),
+                    ),
+                    _gap(
+                      SwListCard(
+                        icon: Icons.description_outlined,
+                        title: 'Connected sources',
+                        meta:
+                            '$providerCount source(s) · '
+                            '${documents.length} files',
+                        showChevron: true,
+                        onTap: () => context.go('/timeline'),
+                      ),
+                    ),
+                    SwListCard(
+                      icon: Icons.explore_outlined,
+                      title: 'App tour',
+                      showChevron: true,
+                      onTap: () => context.push('/onboarding'),
                     ),
 
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
-                      child: Text(
-                        AppConstants.generalSafetyDisclaimer,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontFamily: AppTypography.fontSans,
-                          fontSize: 12,
-                          height: 1.45,
-                          color: c.textMuted,
-                        ),
+                      padding: const EdgeInsets.only(top: 14),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            'Not medical advice',
+                            style: AppTypography.cardSub.copyWith(
+                              color: c.textMuted,
+                            ),
+                          ),
+                          SwInfoButton(
+                            onTap: () => showSwInfo(
+                              context,
+                              title: 'Not medical advice',
+                              points: const [
+                                SwInfoPoint(
+                                  icon: Icons.medical_information_outlined,
+                                  text: AppConstants.generalSafetyDisclaimer,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
@@ -245,19 +309,18 @@ class _PrivacyVaultCenterScreenState
     );
   }
 
+  Widget _gap(Widget child) =>
+      Padding(padding: const EdgeInsets.only(bottom: 8), child: child);
+
   Widget _buildAiModelCard(BuildContext context) {
     final c = context.sw;
     final modelState = ref.watch(localAiModelManagerProvider);
     final modelNotifier = ref.read(localAiModelManagerProvider.notifier);
     final installed = modelState.status == ModelDownloadStatus.installed;
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(c.isLight ? 26 : 22),
-        border: c.isLight ? null : Border.all(color: c.line),
-      ),
+    // Same layout as the compact card in the Ask "AI for Ask" sheet.
+    return SwTile(
+      padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -266,48 +329,39 @@ class _PrivacyVaultCenterScreenState
               const IconChip(
                 Icons.memory_rounded,
                 tone: IconChipTone.violet,
-                size: 40,
-                iconSize: 20,
+                size: 38,
+                iconSize: 19,
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Gemma 4 (2B) On-Device Model',
-                      style: AppTypography.cardTitle.copyWith(color: c.text),
+                child: Text(
+                  'Gemma on this phone',
+                  style: AppTypography.cardTitle.copyWith(color: c.text),
+                ),
+              ),
+              SwInfoButton(
+                onTap: () => showSwInfo(
+                  context,
+                  title: 'Gemma on this phone',
+                  points: const [
+                    SwInfoPoint(
+                      icon: Icons.memory_rounded,
+                      text: 'Optional download, Wi-Fi recommended',
                     ),
-                    const SizedBox(height: 3),
-                    Text(
-                      installed
-                          ? 'Installed · LiteRT Runtime Ready'
-                          : 'Optional 2.58 GB · Wi-Fi Recommended',
-                      style: TextStyle(
-                        fontFamily: AppTypography.fontMono,
-                        fontSize: 11.5,
-                        color: c.textMuted,
-                      ),
+                    SwInfoPoint(
+                      icon: Icons.wifi_off_rounded,
+                      text: 'Works offline; nothing is sent',
+                    ),
+                    SwInfoPoint(
+                      icon: Icons.check_circle_outline_rounded,
+                      text: 'Swaiva still works without it',
                     ),
                   ],
                 ),
               ),
-              if (installed) ...[
-                const SizedBox(width: 8),
-                const SwaivaBadge(text: 'Active', type: BadgeType.ok),
-              ],
             ],
           ),
-          const SizedBox(height: 10),
-          Text(
-            'Enables rich on-device conversational reasoning and vision '
-            'extraction offline. Swaiva continues to work completely offline '
-            'with the zero-byte deterministic engine even if not downloaded.',
-            style: TextStyle(fontSize: 12.5, height: 1.5, color: c.textSoft),
-          ),
-          const SizedBox(height: 12),
-
-          // Action State: Downloading vs Installed vs Not Downloaded
+          const SizedBox(height: 8),
           if (modelState.status == ModelDownloadStatus.downloading) ...[
             ClipRRect(
               borderRadius: BorderRadius.circular(4),
@@ -324,56 +378,39 @@ class _PrivacyVaultCenterScreenState
                 Expanded(
                   child: Text(
                     modelState.formattedProgress,
-                    style: TextStyle(
-                      fontFamily: AppTypography.fontMono,
-                      fontSize: 11,
-                      color: c.textMuted,
-                    ),
+                    style: AppTypography.chip.copyWith(color: c.textMuted),
                   ),
                 ),
                 TextButton(
                   onPressed: modelNotifier.cancelDownload,
-                  style: TextButton.styleFrom(
-                    foregroundColor: c.dangerFg,
-                    minimumSize: const Size(64, 44),
-                  ),
-                  child: const Text('Cancel'),
+                  style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
+                  child: Text('Cancel', style: TextStyle(color: c.dangerFg)),
                 ),
               ],
             ),
           ] else if (installed) ...[
             Row(
               children: [
-                Icon(Icons.storage_outlined, size: 14, color: c.textMuted),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    'Storage: 2.58 GB occupied',
-                    style: TextStyle(
-                      fontFamily: AppTypography.fontMono,
-                      fontSize: 11,
-                      color: c.textMuted,
+                const Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: SwStatusChip(
+                      'Installed · 2.58 GB',
+                      tone: SwTone.ok,
+                      icon: Icons.check_circle_rounded,
                     ),
                   ),
                 ),
-                TextButton.icon(
+                const SizedBox(width: 8),
+                SwButton.ghost(
+                  'Delete',
+                  icon: Icons.delete_outline,
+                  small: true,
+                  expand: false,
                   onPressed: () async {
                     await modelNotifier.deleteModel();
-                    if (mounted) {
-                      _toast('Gemma 4 model deleted. 2.58 GB storage reclaimed.');
-                    }
+                    if (mounted) _toast('Model deleted');
                   },
-                  icon: const Icon(Icons.delete_outline, size: 16),
-                  label: const Text('Delete Model'),
-                  style: TextButton.styleFrom(
-                    foregroundColor: c.dangerFg,
-                    minimumSize: const Size(64, 44),
-                    textStyle: const TextStyle(
-                      fontFamily: AppTypography.fontSans,
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
                 ),
               ],
             ),
@@ -385,26 +422,40 @@ class _PrivacyVaultCenterScreenState
               ),
               const SizedBox(height: 8),
             ],
-            SwButton(
-              'Download Gemma 4 (2.58 GB)',
-              icon: Icons.download_rounded,
-              small: true,
-              // Real download; checked against the pinned SHA-256.
-              onPressed: () => modelNotifier.startDownload(allowCellular: false),
+            const Align(
+              alignment: Alignment.centerLeft,
+              child: SwStatusChip('2.58 GB', icon: Icons.sd_storage_outlined),
             ),
             const SizedBox(height: 8),
-            SwButton.ghost(
-              'Import .litertlm file',
-              small: true,
-              onPressed: () async {
-                final picked = await FilePicker.platform.pickFiles(
-                  type: FileType.any,
-                );
-                final path = picked?.files.single.path;
-                if (path != null) {
-                  await modelNotifier.importLocalModelFile(File(path));
-                }
-              },
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                SwButton(
+                  'Download',
+                  icon: Icons.download_rounded,
+                  small: true,
+                  expand: false,
+                  // Real download; checked against the pinned SHA-256.
+                  onPressed: () =>
+                      modelNotifier.startDownload(allowCellular: false),
+                ),
+                SwButton.ghost(
+                  'Import file',
+                  icon: Icons.file_upload_outlined,
+                  small: true,
+                  expand: false,
+                  onPressed: () async {
+                    final picked = await FilePicker.platform.pickFiles(
+                      type: FileType.any,
+                    );
+                    final path = picked?.files.single.path;
+                    if (path != null) {
+                      await modelNotifier.importLocalModelFile(File(path));
+                    }
+                  },
+                ),
+              ],
             ),
           ],
         ],
@@ -432,9 +483,8 @@ class _PrivacyVaultCenterScreenState
       (ctx) => SwSheet(
         title: 'Wipe the entire vault?',
         subtitle:
-            'This permanently deletes all documents, every extracted value, '
-            'and the audit history from this phone. There is no cloud backup '
-            '— export first if you want a copy.',
+            'Deletes all documents, values and audit history. No cloud '
+            'backup: export first.',
         children: [
           const SizedBox(height: 4),
           SwButton.danger(
@@ -452,7 +502,7 @@ class _PrivacyVaultCenterScreenState
               ref.read(documentListProvider.notifier).refresh();
               ref.read(familyPairProvider.notifier).refresh();
               ref.read(familyInboxProvider.notifier).refresh();
-              _toast('Vault wiped · All encrypted files deleted.');
+              _toast('Vault wiped');
             },
           ),
           const SizedBox(height: 8),
@@ -465,12 +515,12 @@ class _PrivacyVaultCenterScreenState
   void _showProfileSheet(BuildContext context) {
     final db = ref.read(databaseProvider);
     final nameController = TextEditingController(
-      text: db.getSetting('user_profile_name') ?? 'Alex',
+      text: db.getSetting('user_profile_name') ?? '',
     );
     final ageController = TextEditingController(
-      text: db.getSetting('user_profile_age') ?? '34',
+      text: db.getSetting('user_profile_age') ?? '',
     );
-    String selectedSex = db.getSetting('user_profile_sex') ?? 'Male';
+    String selectedSex = db.getSetting('user_profile_sex') ?? 'Other';
 
     _showRootSheet<void>(
       context,
@@ -493,15 +543,13 @@ class _PrivacyVaultCenterScreenState
           );
           final inputStyle = TextStyle(color: c.text, fontSize: 14);
           return SwSheet(
-            title: 'Your Local Profile',
-            subtitle:
-                'Stored 100% on-device. Used to customize greetings and '
-                'contextualize clinical report references.',
+            title: 'Your profile',
+            subtitle: 'Stored on this phone only',
             children: [
               TextField(
                 controller: nameController,
                 style: inputStyle,
-                decoration: field('Display Name'),
+                decoration: field('Name'),
               ),
               const SizedBox(height: 12),
               Row(
@@ -529,7 +577,10 @@ class _PrivacyVaultCenterScreenState
                           dropdownColor: c.sheet,
                           style: inputStyle,
                           items: const [
-                            DropdownMenuItem(value: 'Male', child: Text('Male')),
+                            DropdownMenuItem(
+                              value: 'Male',
+                              child: Text('Male'),
+                            ),
                             DropdownMenuItem(
                               value: 'Female',
                               child: Text('Female'),
@@ -552,7 +603,7 @@ class _PrivacyVaultCenterScreenState
               ),
               const SizedBox(height: 20),
               SwButton(
-                'Save Profile',
+                'Save',
                 onPressed: () {
                   final name = nameController.text.trim();
                   final age = ageController.text.trim();
@@ -566,7 +617,7 @@ class _PrivacyVaultCenterScreenState
                   db.setSetting('user_profile_sex', selectedSex);
                   Navigator.pop(ctx);
                   setState(() {});
-                  _toast('Profile saved locally to vault.');
+                  _toast('Profile saved');
                 },
               ),
             ],
@@ -581,8 +632,7 @@ class _PrivacyVaultCenterScreenState
 Future<T?> _showRootSheet<T>(BuildContext context, WidgetBuilder builder) =>
     showSwSheet<T>(context, builder, useRootNavigator: true);
 
-
-/// `.privacy-visual` with `.privacy-core`: the lock in a ring.
+/// Hero card: lock, the promise, and two chips.
 class _PrivacyVisual extends StatelessWidget {
   final int recordCount;
   const _PrivacyVisual({required this.recordCount});
@@ -591,59 +641,56 @@ class _PrivacyVisual extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.sw;
     return Container(
-      height: 170,
-      margin: const EdgeInsets.only(top: 18),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: c.isLight ? c.surface : null,
         borderRadius: BorderRadius.circular(c.isLight ? 30 : 28),
         border: c.isLight ? null : Border.all(color: c.heroBorder),
         gradient: RadialGradient(
-          radius: c.isLight ? 0.5 : 0.55,
+          center: Alignment.centerLeft,
+          radius: 1.2,
           colors: [c.heroGlow, c.heroGlow.withValues(alpha: 0)],
         ),
       ),
-      child: Center(
-        child: Container(
-          width: 128,
-          height: 128,
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(color: c.line),
+      child: Row(
+        children: [
+          Container(
+            width: 56,
+            height: 56,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: c.line),
+            ),
+            child: Icon(Icons.lock_outline_rounded, size: 26, color: c.heroEm),
           ),
-          // Scales down rather than clipping at large text sizes.
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
+          const SizedBox(width: 16),
+          Expanded(
             child: Column(
-              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.lock_outline_rounded, size: 26, color: c.heroEm),
-                const SizedBox(height: 7),
                 Text(
                   'Records stay\non this phone',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    height: 1.25,
-                    fontWeight: FontWeight.w600,
+                  style: AppTypography.cardTitle.copyWith(
+                    fontSize: 16,
                     color: c.title,
                   ),
                 ),
-                const SizedBox(height: 3),
-                Text(
-                  '$recordCount RECORDS · AES-256',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: AppTypography.fontMono,
-                    fontSize: 11,
-                    color: c.textMuted,
-                  ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    SwChip(
+                      '$recordCount ${recordCount == 1 ? 'record' : 'records'}',
+                      icon: Icons.description_outlined,
+                    ),
+                    const SwChip('AES-256', icon: Icons.shield_outlined),
+                  ],
                 ),
               ],
             ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -655,7 +702,6 @@ class _PhoneCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.sw;
     final choice = ref.watch(writerPreferenceProvider);
     final flagship = ref.watch(isFlagshipProvider).valueOrNull;
     final modelInstalled =
@@ -673,67 +719,46 @@ class _PhoneCard extends ConsumerWidget {
       WriterPreference.auto => flagship ?? true,
     };
 
-    final title = local
-        ? 'Answers by Gemma, on this phone'
-        : 'Answers by Gemini, through Firebase';
+    final title = local ? 'Gemma · this phone' : 'Gemini · Google';
     final small = switch ((pref, flagship)) {
-      (WriterPreference.auto, null) => 'Checking what this phone can run…',
-      (WriterPreference.auto, true) => 'This phone can run Gemma',
-      (WriterPreference.auto, false) =>
-        'Gemma needs Android 11+, arm64 and 7 GB RAM',
-      _ => modelInstalled ? 'Gemma model installed' : 'Gemma model not installed',
+      (WriterPreference.auto, null) => 'Checking…',
+      (WriterPreference.auto, true) => 'Can run Gemma',
+      (WriterPreference.auto, false) => 'Gemma not supported',
+      _ => modelInstalled ? 'Model installed' : 'No model yet',
     };
-    final body = local
-        ? 'Ask answers are written on this phone. Records, files and the '
-              'search index stay here too.'
-        : 'Records, files and the search index stay on this phone. When a '
-              'switch below is on, the app sends only de-identified facts to '
-              'Google’s Gemini, and logs each call.';
 
-    return Container(
+    return SwListCard(
       key: const ValueKey('phone-card'),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(c.isLight ? 26 : 22),
-        border: c.isLight ? null : Border.all(color: c.line),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      icon: local ? Icons.memory_rounded : Icons.cloud_outlined,
+      iconTone: local ? IconChipTone.green : IconChipTone.violet,
+      title: title,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            children: [
-              IconChip(
-                local ? Icons.memory_rounded : Icons.cloud_outlined,
-                tone: local ? IconChipTone.green : IconChipTone.violet,
-                size: 40,
-                iconSize: 20,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: AppTypography.cardTitle.copyWith(color: c.text),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      small,
-                      style: AppTypography.cardSub.copyWith(
-                        color: c.textMuted,
-                      ),
-                    ),
-                  ],
+          SwStatusChip(small),
+          SwInfoButton(
+            onTap: () => showSwInfo(
+              context,
+              title: 'This phone',
+              points: [
+                const SwInfoPoint(
+                  icon: Icons.lock_outline_rounded,
+                  text: 'Records, files and the search index stay here.',
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Text(
-            body,
-            style: TextStyle(fontSize: 12.5, height: 1.5, color: c.textSoft),
+                SwInfoPoint(
+                  icon: local ? Icons.memory_rounded : Icons.cloud_outlined,
+                  text: local
+                      ? 'Ask answers are written on this phone.'
+                      : 'Switches below send only de-identified facts to '
+                            'Google’s Gemini.',
+                ),
+                if (!local)
+                  const SwInfoPoint(
+                    icon: Icons.history_rounded,
+                    text: 'Each call is logged.',
+                  ),
+              ],
+            ),
           ),
         ],
       ),

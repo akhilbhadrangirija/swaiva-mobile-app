@@ -9,6 +9,7 @@ import '../../../core/database/models/consent_record.dart';
 import '../../consent/presentation/consent_notice_sheet.dart';
 import '../../consent/presentation/consent_providers.dart';
 import '../../profiles/presentation/active_profile_provider.dart';
+import '../../../shared/widgets/sw_cards.dart';
 import '../../../shared/widgets/sw_components.dart';
 
 /// Privacy Center: who writes Ask answers. Choosing Google AI goes through
@@ -17,18 +18,9 @@ class AnswerWriterSection extends ConsumerWidget {
   const AnswerWriterSection({super.key});
 
   static const _copy = {
-    WriterPreference.auto: (
-      'Automatic',
-      'Gemma on this phone when it can run it, otherwise Google AI.',
-    ),
-    WriterPreference.onDevice: (
-      'On this phone (Gemma)',
-      'Nothing leaves the phone. Needs the Gemma model below.',
-    ),
-    WriterPreference.cloud: (
-      'Google AI (Gemini)',
-      'Sends the de-identified question and test facts, never your reports.',
-    ),
+    WriterPreference.auto: ('Automatic', 'Gemma first'),
+    WriterPreference.onDevice: ('On this phone (Gemma)', 'Nothing sent'),
+    WriterPreference.cloud: ('Google AI (Gemini)', 'Facts only, never reports'),
   };
 
   @override
@@ -85,13 +77,13 @@ class AnswerWriterSection extends ConsumerWidget {
               if (choice == WriterPreference.cloud && !explainOn)
                 const _Note(
                   key: ValueKey('answer-writer-consent-off'),
-                  text:
-                      '"Explain results with Google AI" is off, so Gemma '
-                      'writes answers when it can.',
+                  text: 'Consent off · Gemma writes',
+                  icon: Icons.info_outline_rounded,
                 ),
               if (kAiPathOverride != 'auto')
                 const _Note(
-                  text: 'This test build forces $kAiPathOverride answers.',
+                  text: 'Test build: $kAiPathOverride only',
+                  icon: Icons.science_outlined,
                 ),
             ],
           ),
@@ -107,25 +99,19 @@ class AnswerWriterSection extends ConsumerWidget {
   };
 }
 
-/// A short warning under the choices.
+/// A small review-tone chip under the choices.
 class _Note extends StatelessWidget {
   final String text;
-  const _Note({super.key, required this.text});
+  final IconData icon;
+  const _Note({super.key, required this.text, required this.icon});
 
   @override
   Widget build(BuildContext context) {
-    final c = context.sw;
-    return Container(
-      margin: const EdgeInsets.only(top: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-      decoration: BoxDecoration(
-        color: c.warnBg,
-        borderRadius: BorderRadius.circular(c.isLight ? 16 : 12),
-        border: c.isLight ? null : Border.all(color: c.warnBorder),
-      ),
-      child: Text(
-        text,
-        style: TextStyle(fontSize: 12, height: 1.4, color: c.warnFg),
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: SwStatusChip(text, icon: icon, tone: SwTone.review),
       ),
     );
   }

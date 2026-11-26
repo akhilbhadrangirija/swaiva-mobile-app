@@ -193,7 +193,9 @@ void main() {
 
       expect(notifier.state.isLocked, isTrue);
       expect(
-        find.text('Authentication failed. Touch fingerprint icon to try again.'),
+        find.text(
+          'Authentication failed. Touch fingerprint icon to try again.',
+        ),
         findsOneWidget,
       );
     });
@@ -303,67 +305,63 @@ void main() {
       testDb.dispose();
     });
 
-    testWidgets('Biometric App Lock row displays, toggles, and provides lock now option', (
-      WidgetTester tester,
-    ) async {
-      final notifier = AppLockNotifier(
-        bioService,
-        initialLocked: false,
-        initialEnabled: true,
-      );
+    testWidgets(
+      'Biometric App Lock row displays, toggles, and provides lock now option',
+      (WidgetTester tester) async {
+        final notifier = AppLockNotifier(
+          bioService,
+          initialLocked: false,
+          initialEnabled: true,
+        );
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            databaseProvider.overrideWithValue(testDb),
-            biometricServiceProvider.overrideWithValue(bioService),
-            appLockProvider.overrideWith((ref) => notifier),
-          ],
-          child: const MaterialApp(
-            home: PrivacyVaultCenterScreen(),
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              databaseProvider.overrideWithValue(testDb),
+              biometricServiceProvider.overrideWithValue(bioService),
+              appLockProvider.overrideWith((ref) => notifier),
+            ],
+            child: const MaterialApp(home: PrivacyVaultCenterScreen()),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      // Verify Biometric App Lock row exists
-      expect(find.text('Biometric App Lock'), findsOneWidget);
-      expect(
-        find.text('Fingerprint or PIN on launch and after 60s background'),
-        findsOneWidget,
-      );
+        // Verify Biometric App Lock row exists
+        expect(find.text('Biometric App Lock'), findsOneWidget);
+        expect(find.text('Fingerprint or PIN'), findsOneWidget);
 
-      // Verify "Lock vault now" exists when enabled
-      await tester.ensureVisible(find.text('Lock vault now'));
-      expect(find.text('Lock vault now'), findsOneWidget);
+        // Verify "Lock vault now" exists when enabled
+        await tester.ensureVisible(find.text('Lock vault now'));
+        expect(find.text('Lock vault now'), findsOneWidget);
 
-      // Tap "Lock vault now"
-      await tester.tap(find.text('Lock vault now'));
-      await tester.pump();
-      expect(notifier.state.isLocked, isTrue);
+        // Tap "Lock vault now"
+        await tester.tap(find.text('Lock vault now'));
+        await tester.pump();
+        expect(notifier.state.isLocked, isTrue);
 
-      // Unlock for rest of test
-      notifier.unlockForTesting();
-      await tester.pump();
+        // Unlock for rest of test
+        notifier.unlockForTesting();
+        await tester.pump();
 
-      // Toggle off Biometric App Lock
-      await tester.ensureVisible(find.text('Biometric App Lock'));
-      await tester.tap(find.text('Biometric App Lock'));
-      await tester.pumpAndSettle();
+        // Toggle off Biometric App Lock
+        await tester.ensureVisible(find.text('Biometric App Lock'));
+        await tester.tap(find.text('Biometric App Lock'));
+        await tester.pumpAndSettle();
 
-      expect(notifier.state.isEnabled, isFalse);
-      expect(find.text('Biometric App Lock disabled'), findsOneWidget);
-      // "Lock vault now" should be hidden when app lock is disabled
-      expect(find.text('Lock vault now'), findsNothing);
+        expect(notifier.state.isEnabled, isFalse);
+        expect(find.text('Biometric App Lock disabled'), findsOneWidget);
+        // "Lock vault now" should be hidden when app lock is disabled
+        expect(find.text('Lock vault now'), findsNothing);
 
-      // Toggle back on
-      await tester.ensureVisible(find.text('Biometric App Lock'));
-      await tester.tap(find.text('Biometric App Lock'));
-      await tester.pumpAndSettle();
+        // Toggle back on
+        await tester.ensureVisible(find.text('Biometric App Lock'));
+        await tester.tap(find.text('Biometric App Lock'));
+        await tester.pumpAndSettle();
 
-      expect(notifier.state.isEnabled, isTrue);
-      expect(find.text('Biometric App Lock enabled'), findsOneWidget);
-      expect(find.text('Lock vault now'), findsOneWidget);
-    });
+        expect(notifier.state.isEnabled, isTrue);
+        expect(find.text('Biometric App Lock enabled'), findsOneWidget);
+        expect(find.text('Lock vault now'), findsOneWidget);
+      },
+    );
   });
 }

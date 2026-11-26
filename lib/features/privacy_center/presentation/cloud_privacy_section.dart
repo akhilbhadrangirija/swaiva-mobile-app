@@ -14,6 +14,7 @@ import '../../consent/presentation/consent_notice_sheet.dart';
 import '../../consent/presentation/consent_providers.dart';
 import '../../profiles/presentation/active_profile_provider.dart';
 import '../../vault/presentation/vault_providers.dart';
+import '../../../shared/widgets/sw_cards.dart';
 import '../../../shared/widgets/sw_components.dart';
 
 /// Until the Gemini data-use terms for the chosen tier are confirmed, the
@@ -41,18 +42,17 @@ class CloudPrivacySection extends ConsumerWidget {
     final c = context.sw;
     final agreedFmt = DateFormat('d MMM');
 
-    String subtitleOf(ConsentPurpose purpose, bool on) {
-      final whatFor = PurposeCopy.of(purpose).whatFor;
-      if (!on) return whatFor;
+    String? agreedOf(ConsentPurpose purpose, bool on) {
+      if (!on) return null;
       final latest = db.getLatestConsent(
         profileId: profileId,
         purpose: purpose,
       );
-      if (latest == null) return whatFor;
+      if (latest == null) return null;
       final when = agreedFmt.format(
         DateTime.fromMillisecondsSinceEpoch(latest.changedAt),
       );
-      return '$whatFor\nAgreed $when · notice ${latest.noticeVersion}';
+      return 'Agreed $when';
     }
 
     Future<void> flip(ConsentPurpose purpose, bool on) async {
@@ -79,61 +79,106 @@ class CloudPrivacySection extends ConsumerWidget {
           Container(
             key: const ValueKey('fictional-data-banner'),
             margin: const EdgeInsets.only(bottom: 8),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            padding: const EdgeInsets.fromLTRB(12, 0, 0, 0),
             decoration: BoxDecoration(
               color: c.warnBg,
               borderRadius: BorderRadius.circular(c.isLight ? 16 : 12),
               border: c.isLight ? null : Border.all(color: c.warnBorder),
             ),
-            child: Text(
-              'Test build: use fictional reports only until the AI '
-              'provider terms are confirmed.',
-              style: TextStyle(fontSize: 12, height: 1.4, color: c.warnFg),
+            child: Row(
+              children: [
+                Icon(Icons.science_outlined, size: 18, color: c.warnFg),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Test build · fictional reports only',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: c.warnFg,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'More info',
+                  onPressed: () => showSwInfo(
+                    context,
+                    title: 'Fictional data only',
+                    points: const [
+                      SwInfoPoint(
+                        icon: Icons.science_outlined,
+                        text:
+                            'Use fictional reports only until the AI '
+                            'provider terms are confirmed.',
+                      ),
+                    ],
+                  ),
+                  icon: Icon(
+                    Icons.info_outline_rounded,
+                    size: 20,
+                    color: c.warnFg,
+                  ),
+                  constraints: const BoxConstraints(
+                    minWidth: 44,
+                    minHeight: 44,
+                  ),
+                  padding: EdgeInsets.zero,
+                ),
+              ],
             ),
           ),
-        SettingsGroup(
-          children: [
-            for (final purpose in ConsentPurpose.gemini)
-              Builder(
-                builder: (context) {
-                  final on = repo.isGranted(profileId, purpose);
-                  return SettingRow(
-                    icon: _purposeIcon(purpose),
-                    title: PurposeCopy.of(purpose).switchLabel,
-                    subtitle: subtitleOf(purpose, on),
-                    onTap: () => flip(purpose, !on),
-                    trailing: SwToggle(
-                      key: ValueKey('consent-switch-${purpose.value}'),
-                      value: on,
-                      semanticLabel: PurposeCopy.of(purpose).switchLabel,
-                      onChanged: (v) => flip(purpose, v),
-                    ),
-                  );
-                },
-              ),
-          ],
-        ),
-        _StatusLine(availability: availability, config: config),
-        GroupTitle(
-          'Send log · ${log.length} ${log.length == 1 ? 'call' : 'calls'}',
-        ),
-        KeyedSubtree(
-          key: const ValueKey('send-log'),
-          child: SettingsGroup(
-            children: log.isEmpty
-                ? [
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      child: Text(
-                        'No cloud calls yet. Nothing has left this phone.',
-                        style: AppTypography.cardSub.copyWith(
-                          color: c.textMuted,
-                        ),
+        for (final purpose in ConsentPurpose.gemini)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Builder(
+              builder: (context) {
+                final on = repo.isGranted(profileId, purpose);
+                final copy = PurposeCopy.of(purpose);
+                return SwToggleCard(
+                  icon: _purposeIcon(purpose),
+                  title: copy.switchLabel,
+                  meta: agreedOf(purpose, on),
+                  value: on,
+                  switchKey: ValueKey('consent-switch-${purpose.value}'),
+                  onChanged: (v) => flip(purpose, v),
+                  onInfo: () => showSwInfo(
+                    context,
+                    title: copy.switchLabel,
+                    points: [
+                      SwInfoPoint(
+                        icon: _purposeIcon(purpose),
+                        text: copy.whatFor,
                       ),
-                    ),
-                  ]
-                : [for (final e in log) _SendLogRow(entry: e)],
+                      const SwInfoPoint(
+                        icon: Icons.shield_outlined,
+                        text: 'Only de-identified facts, never your reports.',
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
           ),
+        _StatusLine(availability: availability, config: config),
+        const SizedBox(height: 10),
+        SwListCard(
+          key: const ValueKey('send-log'),
+          icon: Icons.history_rounded,
+          title: 'Send log',
+          meta: log.isEmpty ? 'Nothing sent yet' : null,
+          trailing: SwStatusChip(
+            '${log.length} ${log.length == 1 ? 'call' : 'calls'}',
+          ),
+          showChevron: log.isNotEmpty,
+          onTap: log.isEmpty
+              ? null
+              : () => showSwSheet<void>(
+                  context,
+                  (ctx) => SwSheet(
+                    title: 'Send log',
+                    children: [for (final e in log) _SendLogRow(entry: e)],
+                  ),
+                ),
         ),
       ],
     );
@@ -162,13 +207,12 @@ class _StatusLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.sw;
     final text = !availability.isReady
-        ? 'Cloud AI is not set up in this build. Nothing can be sent.'
+        ? 'Cloud AI not set up · nothing sent'
         : !config.cloudEnabled
-        ? 'Cloud AI is paused for everyone right now.'
-        : 'Sent only for switches that are on, to ${PurposeCopy.provider}. '
-              'Turning a switch off stops calls at once.';
+        ? 'Cloud AI paused · nothing sent'
+        : 'Only de-identified facts · each call logged · off stops at once';
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+      padding: const EdgeInsets.fromLTRB(4, 2, 4, 0),
       child: Text(
         text,
         key: const ValueKey('cloud-status'),
