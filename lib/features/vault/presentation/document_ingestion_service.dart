@@ -11,6 +11,7 @@ import '../../../app/theme/app_typography.dart';
 import '../../../app/theme/swaiva_colors.dart';
 import '../../../core/ai/local_document_extractor.dart';
 import '../../../shared/widgets/sw_components.dart';
+import '../../../shared/widgets/sw_cards.dart';
 import '../../extraction/presentation/report_read_flow.dart';
 import 'vault_providers.dart';
 
@@ -44,11 +45,8 @@ class DocumentIngestionService {
 
   static void _busyNotice(BuildContext context) {
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('An import is still running. Try again when it ends.'),
-      ),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Import still running')));
   }
 
   /// Scans documents via Google ML Kit Document Scanner, encrypts into vault, and runs OCR.
@@ -90,7 +88,7 @@ class DocumentIngestionService {
               : 'Reading ${images.length} scans',
         );
       }
-      onProgress?.call('Encrypting scans into private vault...');
+      onProgress?.call('Saving…');
       final repo = ref.read(documentVaultRepositoryProvider);
       final db = ref.read(databaseProvider);
       final dict = await ref.read(biomarkerDictionaryProvider.future);
@@ -102,7 +100,7 @@ class DocumentIngestionService {
         final file = File(path);
         if (await file.exists()) {
           progress?.step.value = 0;
-          onProgress?.call('Encrypting scan ${i + 1} of ${images.length}...');
+          onProgress?.call('Saving ${i + 1}/${images.length}…');
           final bytes = await file.readAsBytes();
           final doc = await repo.ingestBytes(
             bytes: bytes,
@@ -128,7 +126,7 @@ class DocumentIngestionService {
               totalExtracted += handled;
               continue;
             }
-            onProgress?.call('Extracting facts from scan ${i + 1}...');
+            onProgress?.call('Reading ${i + 1}…');
             final summary = await extractor.extractAndSaveDocument(
               docId: doc.id,
               bytes: bytes,
@@ -151,8 +149,8 @@ class DocumentIngestionService {
           SnackBar(
             content: Text(
               totalExtracted > 0
-                  ? 'Report scanned and $totalExtracted facts extracted to vault!'
-                  : 'Report saved to vault. Tap "Extract Facts" on the timeline to parse.',
+                  ? 'Saved · $totalExtracted results found'
+                  : 'Saved · read it later',
             ),
           ),
         );
@@ -161,9 +159,8 @@ class DocumentIngestionService {
     } catch (e) {
       progress?.close();
       if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Document scanner notice: $e')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Scan problem: $e')));
       }
       return null;
     }
@@ -204,7 +201,7 @@ class DocumentIngestionService {
               : 'Reading ${result.files.length} files',
         );
       }
-      onProgress?.call('Encrypting files into private vault...');
+      onProgress?.call('Saving…');
       final repo = ref.read(documentVaultRepositoryProvider);
       final db = ref.read(databaseProvider);
       final dict = await ref.read(biomarkerDictionaryProvider.future);
@@ -215,7 +212,7 @@ class DocumentIngestionService {
         final f = result.files[i];
         if (f.path != null) {
           progress?.step.value = 0;
-          onProgress?.call('Encrypting ${f.name}...');
+          onProgress?.call('Saving ${i + 1}/${result.files.length}…');
           final file = File(f.path!);
           final bytes = await file.readAsBytes();
           final isPdf = f.extension?.toLowerCase() == 'pdf';
@@ -243,7 +240,7 @@ class DocumentIngestionService {
               totalExtracted += handled;
               continue;
             }
-            onProgress?.call('Extracting facts from ${f.name}...');
+            onProgress?.call('Reading ${i + 1}…');
             final summary = await extractor.extractAndSaveDocument(
               docId: doc.id,
               bytes: bytes,
@@ -266,8 +263,8 @@ class DocumentIngestionService {
           SnackBar(
             content: Text(
               totalExtracted > 0
-                  ? 'Imported and extracted $totalExtracted facts into vault!'
-                  : 'File imported to vault. Tap "Extract Facts" to parse.',
+                  ? 'Saved · $totalExtracted results found'
+                  : 'Saved · read it later',
             ),
           ),
         );
@@ -277,7 +274,7 @@ class DocumentIngestionService {
       progress?.close();
       if (context.mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('File import notice: $e')));
+            .showSnackBar(SnackBar(content: Text('Import problem: $e')));
       }
       return null;
     }
@@ -295,78 +292,76 @@ class DocumentIngestionService {
     // Same look as showSwSheet, on the root navigator so the sheet covers
     // the bottom nav.
     await showSwSheet<void>(context, useRootNavigator: true, (ctx) {
-      final sc = ctx.sw;
       return SwSheet(
         title: 'Add a record',
-        subtitle:
-            'Encrypted on this phone the moment it arrives, then read on '
-            'the phone.',
         children: [
-          SwOption(
-            key: const ValueKey('add-record-scan'),
-            icon: Icons.photo_camera_outlined,
-            title: 'Scan a report',
-            subtitle: 'Camera, multi-page, with edge detection',
-            onTap: () async {
-              Navigator.pop(ctx);
-              if (onScanSelected != null) {
-                onScanSelected();
-              } else {
-                final count = await scanDocument(context: context, ref: ref);
-                if (count != null && onDone != null) onDone();
-              }
-            },
-          ),
-          SwOption(
-            key: const ValueKey('add-record-upload'),
-            icon: Icons.upload_file_outlined,
-            tone: IconChipTone.violet,
-            title: 'Upload PDF or image',
-            subtitle: 'From files, downloads or gallery · several at once',
-            onTap: () async {
-              Navigator.pop(ctx);
-              if (onPickSelected != null) {
-                onPickSelected();
-              } else {
-                final count = await pickFiles(context: context, ref: ref);
-                if (count != null && onDone != null) onDone();
-              }
-            },
-          ),
-          SwOption(
-            key: const ValueKey('add-record-sample'),
-            icon: Icons.description_outlined,
-            tone: IconChipTone.green,
-            title: 'Use sample reports',
-            subtitle: 'Fictional demo reports: HbA1c, glucose, lipids',
-            onTap: () async {
-              Navigator.pop(ctx);
-              await ref.read(documentListProvider.notifier).seedDemoData();
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Sample health records loaded into vault!'),
-                  ),
-                );
-                if (onDone != null) onDone();
-              }
-            },
+          SwCardGrid(
+            columns: 3,
+            gap: 8,
+            children: [
+              SwActionCard(
+                key: const ValueKey('add-record-scan'),
+                icon: Icons.photo_camera_outlined,
+                label: 'Scan report',
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  if (onScanSelected != null) {
+                    onScanSelected();
+                  } else {
+                    final count = await scanDocument(
+                      context: context,
+                      ref: ref,
+                    );
+                    if (count != null && onDone != null) onDone();
+                  }
+                },
+              ),
+              SwActionCard(
+                key: const ValueKey('add-record-upload'),
+                icon: Icons.upload_file_outlined,
+                tone: IconChipTone.violet,
+                label: 'Upload file',
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  if (onPickSelected != null) {
+                    onPickSelected();
+                  } else {
+                    final count = await pickFiles(context: context, ref: ref);
+                    if (count != null && onDone != null) onDone();
+                  }
+                },
+              ),
+              SwActionCard(
+                key: const ValueKey('add-record-sample'),
+                icon: Icons.description_outlined,
+                tone: IconChipTone.green,
+                label: 'Samples',
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  await ref.read(documentListProvider.notifier).seedDemoData();
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Samples added')),
+                    );
+                    if (onDone != null) onDone();
+                  }
+                },
+              ),
+            ],
           ),
           const SizedBox(height: 14),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+          const Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            runSpacing: 6,
             children: [
-              Icon(Icons.lock_outline, size: 13, color: sc.textMuted),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  'AES-256 VAULT · OCR ON THIS PHONE',
-                  textAlign: TextAlign.center,
-                  style: AppTypography.eyebrow.copyWith(
-                    color: sc.textMuted,
-                    letterSpacing: 0.8,
-                  ),
-                ),
+              SwStatusChip(
+                'AES-256 VAULT · OCR ON THIS PHONE',
+                icon: Icons.lock_outline,
+              ),
+              SwStatusChip(
+                'Samples are fictional',
+                icon: Icons.science_outlined,
               ),
             ],
           ),
@@ -409,13 +404,10 @@ class _ImportStepsScreen extends StatelessWidget {
   const _ImportStepsScreen({required this.title, required this.step});
 
   static const _steps = [
-    ('Saved and encrypted on this phone', 'The original file stays here'),
-    ('Reading the text on this phone', 'ML Kit text recognition'),
-    (
-      'Removing names, phone numbers and IDs',
-      'Done on this phone before anything else',
-    ),
-    ('Turning text into results', 'You check the rows before they are saved'),
+    ('Saved on phone', Icons.lock_outline),
+    ('Reading text', Icons.document_scanner_outlined),
+    ('Names removed on phone', Icons.visibility_off_outlined),
+    ('Finding results', Icons.science_outlined),
   ];
 
   @override
@@ -427,7 +419,7 @@ class _ImportStepsScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ScreenBar(title: title, subtitle: 'For your records', close: true),
+            ScreenBar(title: title, close: true),
             Expanded(
               child: ValueListenableBuilder<int>(
                 valueListenable: step,
@@ -436,9 +428,8 @@ class _ImportStepsScreen extends StatelessWidget {
                   children: [
                     for (var i = 0; i < _steps.length; i++)
                       _StepRow(
-                        index: i,
                         title: _steps[i].$1,
-                        subtitle: _steps[i].$2,
+                        icon: _steps[i].$2,
                         done: i < n,
                         // The steps after "saved" happen inside one read.
                         now: n == 0 ? i == 0 : i >= n,
@@ -454,17 +445,15 @@ class _ImportStepsScreen extends StatelessWidget {
   }
 }
 
-/// `.step`: number circle, title, small line. Done = tick, now = spinner.
+/// One step card: icon chip, short title, state (tick, spinner or dot).
 class _StepRow extends StatelessWidget {
-  final int index;
   final String title;
-  final String subtitle;
+  final IconData icon;
   final bool done;
   final bool now;
   const _StepRow({
-    required this.index,
     required this.title,
-    required this.subtitle,
+    required this.icon,
     required this.done,
     required this.now,
   });
@@ -472,65 +461,36 @@ class _StepRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.sw;
-    final circleBg = done ? c.okBg : Colors.transparent;
-    final circleFg = done ? c.okFg : (now ? c.link : c.textMuted);
-    final circleBorder = done ? c.okBg : (now ? c.focus : c.line);
     // Steps not reached yet use the muted text colour rather than an
     // opacity, so their text still meets AA contrast.
     final pending = !done && !now;
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: c.lineSoft)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 26,
-            height: 26,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: circleBg,
-              border: Border.all(color: circleBorder),
-            ),
-            child: done
-                ? Icon(Icons.check_rounded, size: 14, color: circleFg)
-                : now
-                ? SizedBox(
-                    width: 12,
-                    height: 12,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 1.6,
-                      color: circleFg,
-                    ),
-                  )
-                : Text(
-                    '${index + 1}',
-                    style: TextStyle(fontSize: 12, color: circleFg),
-                  ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: AppTypography.cardTitle.copyWith(
-                    color: pending ? c.textMuted : c.text,
-                  ),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: SwTile(
+        radius: c.radiusTile,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            IconChip(icon, tone: done ? IconChipTone.green : IconChipTone.blue),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                title,
+                style: AppTypography.cardTitle.copyWith(
+                  color: pending ? c.textMuted : c.text,
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  style: AppTypography.cardSub.copyWith(color: c.textMuted),
-                ),
-              ],
+              ),
             ),
-          ),
-        ],
+            if (done)
+              Icon(Icons.check_rounded, size: 20, color: c.okFg)
+            else if (now)
+              SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(strokeWidth: 2, color: c.link),
+              ),
+          ],
+        ),
       ),
     );
   }

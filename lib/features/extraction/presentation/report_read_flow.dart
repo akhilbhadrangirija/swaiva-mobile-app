@@ -19,12 +19,14 @@ import '../domain/draft_result.dart';
 import '../domain/draft_saver.dart';
 import '../domain/extraction_router.dart';
 import '../domain/on_device_drafts.dart';
+import '../../../shared/widgets/sw_components.dart';
 import 'draft_review_screen.dart';
 
 /// Builds the OCR reader (overridden in tests; ML Kit is native).
 final ocrReaderFactoryProvider =
     Provider<OcrReader Function(BiomarkerDictionary)>(
-      (ref) => (dict) => MlKitOcrReader(LocalDocumentExtractor(dictionary: dict)),
+      (ref) =>
+          (dict) => MlKitOcrReader(LocalDocumentExtractor(dictionary: dict)),
     );
 
 /// Turns a just-imported report into result rows on everyday phones:
@@ -45,7 +47,8 @@ class ReportReadFlow {
     final isFlagship = await ref.read(isFlagshipProvider.future);
     if (isFlagship) return null;
 
-    final cloudReady = ref.read(cloudAvailabilityProvider).isReady &&
+    final cloudReady =
+        ref.read(cloudAvailabilityProvider).isReady &&
         ref.read(cloudConfigSourceProvider).current.cloudEnabled;
     var granted = false;
     if (cloudReady && context.mounted) {
@@ -77,44 +80,68 @@ class ReportReadFlow {
             ocr.text,
             LocalDocumentExtractor(dictionary: dict),
           );
-    const checkOnPhoneRows = 'These rows were read on this phone. Check each '
+    const checkOnPhoneRows =
+        'These rows were read on this phone. Check each '
         'one against the report and add any that are missing.';
 
     var drafts = <DraftResult>[];
-    String banner;
+    DraftBanner banner;
     if (path == ExtractionPath.cloud) {
       try {
         drafts = await CloudExtractor(ref.read(cloudGatewayProvider))
             .extract(profileId: profileId, scrubbedText: scrubbed);
         if (drafts.isNotEmpty) {
-          banner = 'Suggested by Google AI from the report text, after names, '
-              'ID numbers and dates were removed on this phone. Check '
-              'every row before saving.';
+          banner = const DraftBanner(
+            label: 'Google AI · names removed',
+            tone: PathTone.cloud,
+            detail:
+                'Suggested by Google AI from the report text, after '
+                'names, ID numbers and dates were removed on this phone. '
+                'Check every row before saving.',
+          );
         } else {
           drafts = readOnPhone();
-          banner = drafts.isEmpty
-              ? 'Google AI found no results in this report. Enter them below.'
-              : 'Google AI found no results in this report. $checkOnPhoneRows';
+          banner = DraftBanner(
+            label: 'Google AI · none found',
+            tone: PathTone.cloud,
+            detail: drafts.isEmpty
+                ? 'Google AI found no results in this report. Enter them '
+                      'below.'
+                : 'Google AI found no results in this report. '
+                      '$checkOnPhoneRows',
+          );
         }
       } catch (_) {
         drafts = readOnPhone();
-        banner = drafts.isEmpty
-            ? 'This report could not be read with AI. Enter the results '
-                  'from the report.'
-            : 'This report could not be read with AI. $checkOnPhoneRows';
+        banner = DraftBanner(
+          label: 'AI unavailable',
+          detail: drafts.isEmpty
+              ? 'This report could not be read with AI. Enter the results '
+                    'from the report.'
+              : 'This report could not be read with AI. $checkOnPhoneRows',
+        );
       }
     } else {
       drafts = readOnPhone();
       if (drafts.isEmpty) {
-        banner = cloudReady
-            ? 'Reading reports with AI is off for this profile, so nothing '
-                  'was sent. Enter the results from the report.'
-            : 'Enter the results from the report. Nothing leaves this phone.';
+        banner = DraftBanner(
+          label: 'Nothing sent',
+          tone: PathTone.local,
+          detail: cloudReady
+              ? 'Reading reports with AI is off for this profile, so nothing '
+                    'was sent. Enter the results from the report.'
+              : 'Enter the results from the report. Nothing leaves this '
+                    'phone.',
+        );
       } else {
-        banner = cloudReady
-            ? 'Reading reports with AI is off for this profile, so nothing '
-                  'was sent. $checkOnPhoneRows'
-            : 'Nothing leaves this phone. $checkOnPhoneRows';
+        banner = DraftBanner(
+          label: 'Read on this phone',
+          tone: PathTone.local,
+          detail: cloudReady
+              ? 'Reading reports with AI is off for this profile, so nothing '
+                    'was sent. $checkOnPhoneRows'
+              : 'Nothing leaves this phone. $checkOnPhoneRows',
+        );
       }
     }
 

@@ -23,11 +23,16 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text(tab));
+    await tester.tap(find.text(tab).last);
     await tester.pumpAndSettle();
 
     final add = find.bySemanticsLabel('Add a record');
-    final label = find.text(tab);
+    // The Trends page title is also "Trends"; the nav label is the one
+    // inside an AnimatedContainer pill.
+    final label = find.descendant(
+      of: find.byType(AnimatedContainer),
+      matching: find.text(tab),
+    );
     final pill = find.ancestor(
       of: label,
       matching: find.byType(AnimatedContainer),

@@ -13,10 +13,7 @@ import '../../../shared/widgets/swaiva_logo.dart';
 class LockScreen extends ConsumerStatefulWidget {
   final bool autoAuthenticateOnMount;
 
-  const LockScreen({
-    super.key,
-    this.autoAuthenticateOnMount = false,
-  });
+  const LockScreen({super.key, this.autoAuthenticateOnMount = false});
 
   @override
   ConsumerState<LockScreen> createState() => _LockScreenState();
@@ -127,7 +124,7 @@ class _LockScreenState extends ConsumerState<LockScreen>
                       ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 280),
                         child: Text(
-                          'Your vault is encrypted on this phone. Unlock with your fingerprint or device PIN.',
+                          'Unlock with fingerprint or PIN.',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 13.5,

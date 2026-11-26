@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/theme/app_typography.dart';
 import '../../../app/theme/swaiva_colors.dart';
+import '../../../core/database/models/observation_entry.dart';
+import '../../../shared/widgets/sw_cards.dart';
 import '../../../shared/widgets/sw_components.dart';
 import '../../vault/presentation/vault_providers.dart';
 import '../domain/trend_calculator.dart';
@@ -22,7 +24,9 @@ class TrendsScreen extends ConsumerWidget {
 
     // Query all observations across all documents
     final allObservations = documents
-        .expand((d) => db.getObservationsForDocument(d.id, profileId: profileId))
+        .expand(
+          (d) => db.getObservationsForDocument(d.id, profileId: profileId),
+        )
         .toList();
     final trends = TrendCalculator.computeTrends(allObservations, minCount: 2);
 
@@ -31,57 +35,108 @@ class TrendsScreen extends ConsumerWidget {
     final trendingCodes = trends.map((t) => t.canonicalCode).toSet();
     final singleCodes = groupedCodes.difference(trendingCodes).toList();
 
+    // One reading only: show the report's own test name, never the code.
+    final singles = <String, ObservationEntry>{};
+    for (final o in allObservations) {
+      if (!singleCodes.contains(o.canonicalCode)) continue;
+      final prev = singles[o.canonicalCode];
+      if (prev == null || o.observedAt > prev.observedAt) {
+        singles[o.canonicalCode] = o;
+      }
+    }
+
     final c = context.sw;
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(14, 8, 14, 110),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const SubviewHeader(
-              eyebrow: 'LONGITUDINAL COMPARISON',
-              title: 'See what\n',
-              titleEm: 'changed.',
-              lede:
-                  'Tests in two or more of your reports, compared with maths on this phone.',
+            Row(
+              children: [
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 4),
+                    child: Text(
+                      'Trends',
+                      style: AppTypography.h1.copyWith(color: c.title),
+                    ),
+                  ),
+                ),
+                SwInfoButton(
+                  tooltip: 'About trends',
+                  onTap: () => showSwInfo(
+                    context,
+                    title: 'About trends',
+                    points: const [
+                      SwInfoPoint(
+                        icon: Icons.phone_android_rounded,
+                        text: 'Calculated on your phone from your reports.',
+                      ),
+                      SwInfoPoint(
+                        icon: Icons.compare_arrows_rounded,
+                        text: 'Compares the numbers printed in each report.',
+                      ),
+                      SwInfoPoint(
+                        icon: Icons.block_rounded,
+                        text: 'Does not interpret what they mean for you.',
+                      ),
+                      SwInfoPoint(
+                        icon: Icons.straighten_rounded,
+                        text: 'One unit per trend.',
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 8),
-
-            // Main Trends List or Empty State
             if (trends.isEmpty)
               _buildEmptyState(context, ref)
             else ...[
-              ...trends.map((summary) {
-                return BiomarkerTrendChart(
-                  summary: summary,
-                  onPointTap: (point) {
-                    context.push(
-                      '/provenance-viewer',
-                      extra: {
-                        'documentId': point.docId,
-                        'initialPage': point.pageNum,
-                        'highlightBbox': point.boundingBox,
-                        'testName': point.canonicalCode,
-                        'testValue': '${point.valueText} ${point.unit ?? ""}',
-                        'observationId': point.id,
-                      },
-                    );
-                  },
-                );
-              }),
-
-              // `.disclaimer`
-              if (singleCodes.isNotEmpty)
+              for (final summary in trends)
                 Padding(
-                  padding: const EdgeInsets.only(top: 14, left: 4, right: 4),
-                  child: Text(
-                    '${singleCodes.length} more test${singleCodes.length > 1 ? "s have" : " has"} only one reading so far: ${singleCodes.join(", ")}.',
-                    style: TextStyle(
-                      fontFamily: AppTypography.fontSans,
-                      fontSize: 12,
-                      height: 1.5,
-                      color: c.textMuted,
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: BiomarkerTrendChart(
+                    summary: summary,
+                    onPointTap: (point) {
+                      context.push(
+                        '/provenance-viewer',
+                        extra: {
+                          'documentId': point.docId,
+                          'initialPage': point.pageNum,
+                          'highlightBbox': point.boundingBox,
+                          'testName': point.canonicalCode,
+                          'testValue': '${point.valueText} ${point.unit ?? ""}',
+                          'observationId': point.id,
+                        },
+                      );
+                    },
+                  ),
+                ),
+              if (singles.isNotEmpty)
+                SwListCard(
+                  key: const ValueKey('trends-single-card'),
+                  icon: Icons.looks_one_outlined,
+                  iconTone: IconChipTone.violet,
+                  title: '${singles.length} with one reading',
+                  showChevron: true,
+                  onTap: () => showSwSheet<void>(
+                    context,
+                    (ctx) => SwSheet(
+                      title: 'One reading',
+                      children: [
+                        for (final o in singles.values)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 6),
+                            child: SwListCard(
+                              icon: Icons.science_outlined,
+                              title: o.rawTestName,
+                              meta: '${o.valueText} ${o.unit ?? ""}'.trim(),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                 ),
@@ -96,25 +151,19 @@ class TrendsScreen extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 6),
       child: EmptyState(
-        title: 'Longitudinal Biomarker Trends',
-        body: 'Trends appear once the same test shows up in two or more '
-            'reports. Swaiva calculates point deltas and percent changes '
-            'with 100% on-device math.',
+        icon: Icons.trending_up_rounded,
+        title: 'No trends yet',
         action: SwButton(
-          'Load Sample Lab Reports',
+          'Load samples',
           icon: Icons.dataset_outlined,
           small: true,
           expand: false,
           onPressed: () async {
             await ref.read(documentListProvider.notifier).seedDemoData();
             if (context.mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text(
-                    'Sample lab reports loaded! Trends now active.',
-                  ),
-                ),
-              );
+              ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(const SnackBar(content: Text('Samples loaded')));
             }
           },
         ),

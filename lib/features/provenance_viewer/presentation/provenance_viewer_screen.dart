@@ -114,8 +114,8 @@ class _ProvenanceViewerScreenState
           SnackBar(
             content: Text(
               summary.observations.isNotEmpty
-                  ? '${summary.observations.length} facts extracted and linked to document!'
-                  : 'No numeric lab facts identified in this document.',
+                  ? '${summary.observations.length} results read'
+                  : 'No results found',
             ),
           ),
         );
@@ -123,9 +123,9 @@ class _ProvenanceViewerScreenState
     } catch (e) {
       if (mounted) {
         setState(() => _isLoading = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Extraction notice: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Could not read results')));
       }
     }
   }
@@ -134,6 +134,14 @@ class _ProvenanceViewerScreenState
   void dispose() {
     _transformController.dispose();
     super.dispose();
+  }
+
+  void _goToPage(int p) {
+    setState(() {
+      _currentPage = p;
+      _currentBbox = null;
+      _highlightedObservation = null;
+    });
   }
 
   void _toggleZoom() {
@@ -152,7 +160,10 @@ class _ProvenanceViewerScreenState
     final db = ref.watch(databaseProvider);
     final profileId = ref.watch(activeProfileIdProvider);
     final doc = db.getDocumentById(widget.documentId, profileId: profileId);
-    final observations = db.getObservationsForDocument(widget.documentId, profileId: profileId);
+    final observations = db.getObservationsForDocument(
+      widget.documentId,
+      profileId: profileId,
+    );
     if (!_initialSelectionDone) {
       _initialSelectionDone = true;
       for (final o in observations) {
@@ -164,7 +175,6 @@ class _ProvenanceViewerScreenState
     }
 
     final title = doc?.title ?? 'Medical Document';
-    final provider = doc?.providerName ?? 'Clinical Laboratory';
     final reportDate = doc?.reportDate != null
         ? DateFormat('dd MMM yyyy')
               .format(DateTime.fromMillisecondsSinceEpoch(doc!.reportDate!))
@@ -182,41 +192,46 @@ class _ProvenanceViewerScreenState
           children: [
             ScreenBar(
               title: title,
-              subtitle: '$provider · $reportDate · Page $_currentPage',
+              subtitle: reportDate,
               close: true,
               onBack: () => Navigator.pop(context),
-              actions: [_DeleteButton(onTap: () => _confirmDeleteDocument(doc))],
+              actions: [
+                _DeleteButton(onTap: () => _confirmDeleteDocument(doc)),
+              ],
             ),
 
-            // Page switcher: P1, P2 ... and zoom
+            // Page stepper (only for several pages) and zoom
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(
                 children: [
-                  Expanded(
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          for (var p = 1; p <= totalPages; p++)
-                            Padding(
-                              padding: const EdgeInsets.only(right: 6),
-                              child: _Pill(
-                                selected: _currentPage == p,
-                                onTap: () {
-                                  setState(() {
-                                    _currentPage = p;
-                                    _currentBbox = null;
-                                    _highlightedObservation = null;
-                                  });
-                                },
-                                child: Text('P$p'),
-                              ),
-                            ),
-                        ],
+                  if (totalPages > 1) ...[
+                    _StepButton(
+                      icon: Icons.chevron_left_rounded,
+                      tooltip: 'Previous page',
+                      onTap: _currentPage > 1
+                          ? () => _goToPage(_currentPage - 1)
+                          : null,
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: Text(
+                        '$_currentPage / $totalPages',
+                        style: AppTypography.cardSub.copyWith(
+                          color: c.text,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
-                  ),
+                    _StepButton(
+                      icon: Icons.chevron_right_rounded,
+                      tooltip: 'Next page',
+                      onTap: _currentPage < totalPages
+                          ? () => _goToPage(_currentPage + 1)
+                          : null,
+                    ),
+                  ],
+                  const Spacer(),
                   Tooltip(
                     message: _isZoomed ? 'Zoom out' : 'Zoom in',
                     child: _Pill(
@@ -272,10 +287,7 @@ class _ProvenanceViewerScreenState
                                   ],
                                 ),
                                 clipBehavior: Clip.antiAlias,
-                                child: _buildDocumentContent(
-                                  doc,
-                                  observations,
-                                ),
+                                child: _buildDocumentContent(doc, observations),
                               ),
                             ),
                           ),
@@ -287,27 +299,29 @@ class _ProvenanceViewerScreenState
             // Results from this document; tap one to find it on the page
             SwDock(
               children: [
-                const Eyebrow('EXTRACTED FROM THIS DOCUMENT · TAP TO LOCATE'),
+                Row(
+                  children: [
+                    Text(
+                      'Results',
+                      style: AppTypography.cardTitle.copyWith(color: c.text),
+                    ),
+                    const SizedBox(width: 8),
+                    SwChip('${observations.length}'),
+                  ],
+                ),
                 if (observations.isEmpty)
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'No facts extracted yet.',
-                          style: AppTypography.cardSub.copyWith(
-                            color: c.textMuted,
+                  EmptyState(
+                    icon: Icons.fact_check_outlined,
+                    title: 'No results yet',
+                    action: doc == null
+                        ? null
+                        : SwButton.ghost(
+                            'Read results',
+                            icon: Icons.auto_awesome,
+                            small: true,
+                            expand: false,
+                            onPressed: () => _extractFactsNow(doc),
                           ),
-                        ),
-                      ),
-                      if (doc != null)
-                        SwButton.ghost(
-                          'Extract Facts Now',
-                          icon: Icons.auto_awesome,
-                          small: true,
-                          expand: false,
-                          onPressed: () => _extractFactsNow(doc),
-                        ),
-                    ],
                   )
                 else
                   SingleChildScrollView(
@@ -334,12 +348,15 @@ class _ProvenanceViewerScreenState
                 // "Correct this value" when a result is selected
                 if (_highlightedObservation != null)
                   SwButton.ghost(
-                    'Correct this value',
+                    'Correct value',
                     icon: Icons.edit_outlined,
                     small: true,
                     onPressed: () {
                       context
-                          .push('/review-screen', extra: _highlightedObservation)
+                          .push(
+                            '/review-screen',
+                            extra: _highlightedObservation,
+                          )
                           .then((_) => ref.refresh(documentListProvider));
                     },
                   ),
@@ -372,7 +389,8 @@ class _ProvenanceViewerScreenState
     List<ObservationEntry> observations,
   ) {
     Widget content;
-    final isImage = _decryptedBytes != null &&
+    final isImage =
+        _decryptedBytes != null &&
         doc != null &&
         doc.mimeType.startsWith('image/');
     if (isImage) {
@@ -396,8 +414,14 @@ class _ProvenanceViewerScreenState
           final h = constraints.maxHeight;
           final left = _currentBbox![0] * w;
           final top = _currentBbox![1] * h;
-          final boxW = ((_currentBbox![2] - _currentBbox![0]) * w).clamp(24.0, w);
-          final boxH = ((_currentBbox![3] - _currentBbox![1]) * h).clamp(16.0, h);
+          final boxW = ((_currentBbox![2] - _currentBbox![0]) * w).clamp(
+            24.0,
+            w,
+          );
+          final boxH = ((_currentBbox![3] - _currentBbox![1]) * h).clamp(
+            16.0,
+            h,
+          );
 
           return Stack(
             children: [
@@ -486,7 +510,9 @@ class _ProvenanceViewerScreenState
                               ),
                             ),
                             Text(
-                              date.isEmpty ? 'Clinical Diagnostic Division' : 'Report date $date',
+                              date.isEmpty
+                                  ? 'Clinical Diagnostic Division'
+                                  : 'Report date $date',
                               style: const TextStyle(
                                 fontSize: 10,
                                 color: _DocInk.muted,
@@ -497,7 +523,7 @@ class _ProvenanceViewerScreenState
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        'Patient: Alex R. · 34 Y / M\nLab ID #$labId',
+                        'Lab ID #$labId',
                         textAlign: TextAlign.right,
                         style: const TextStyle(fontSize: 10, height: 1.4),
                       ),
@@ -535,30 +561,14 @@ class _ProvenanceViewerScreenState
                 ),
 
                 if (pageObs.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 20),
-                    child: Center(
-                      child: Text(
-                        'Encrypted clinical document page verified.',
-                        style: TextStyle(fontSize: 10, color: _DocInk.muted),
-                      ),
-                    ),
-                  )
+                  const SizedBox(height: 40)
                 else
                   for (final obs in pageObs) _docRow(obs),
 
                 const SizedBox(height: 14),
                 Row(
                   children: [
-                    const Expanded(
-                      child: Text(
-                        'Swaiva Source Render · AES-256 Vault',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 9, color: _DocInk.muted),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
+                    const Spacer(),
                     Text(
                       'Page $_currentPage of ${doc?.pageCount ?? 1}',
                       style: const TextStyle(fontSize: 9, color: _DocInk.muted),
@@ -693,9 +703,7 @@ class _ProvenanceViewerScreenState
       context,
       (ctx) => SwSheet(
         title: 'Delete this document?',
-        subtitle:
-            '“${doc.title}” will be removed from your encrypted vault and all '
-            'citations deleted.',
+        subtitle: 'Removed from this phone. Answers lose this source.',
         children: [
           const SizedBox(height: 4),
           SwButton.danger(
@@ -782,6 +790,35 @@ class _Pill extends StatelessWidget {
                 child: child,
               ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 44px chevron button for the page stepper.
+class _StepButton extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onTap;
+  const _StepButton({required this.icon, required this.tooltip, this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sw;
+    return Tooltip(
+      message: tooltip,
+      child: InkResponse(
+        onTap: onTap,
+        radius: 22,
+        child: SizedBox(
+          width: 44,
+          height: 44,
+          child: Icon(
+            icon,
+            size: 24,
+            color: onTap == null ? c.textMuted.withValues(alpha: 0.4) : c.text,
           ),
         ),
       ),

@@ -46,15 +46,22 @@ class _PairScanScreenState extends State<PairScanScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            const ScreenBar(title: 'Scan the family code', close: true),
+            const ScreenBar(title: 'Scan code', close: true),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(c.radiusCard),
-                  child: MobileScanner(
-                    controller: _controller,
-                    onDetect: _onDetect,
+                  child: DecoratedBox(
+                    position: DecorationPosition.foreground,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(c.radiusCard),
+                      border: Border.all(color: c.primary, width: 3),
+                    ),
+                    child: MobileScanner(
+                      controller: _controller,
+                      onDetect: _onDetect,
+                    ),
                   ),
                 ),
               ),
@@ -62,10 +69,13 @@ class _PairScanScreenState extends State<PairScanScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
               child: Text(
-                "Point the camera at the QR code on your family member's "
-                'phone.',
+                'Point at the code',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 13.5, height: 1.5, color: c.textSoft),
+                style: TextStyle(
+                  fontSize: 13.5,
+                  height: 1.5,
+                  color: c.textSoft,
+                ),
               ),
             ),
           ],

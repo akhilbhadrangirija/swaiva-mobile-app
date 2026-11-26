@@ -71,15 +71,17 @@ void main() {
     await tester.pumpWidget(app(ready: false));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('family-unavailable')), findsOneWidget);
-    expect(find.text(PurposeCopy.alertsLine), findsOneWidget);
     expect(find.text(FamilyScreen.notEmergency), findsOneWidget);
+    await tester.tap(find.byTooltip('About family alerts'));
+    await tester.pumpAndSettle();
+    expect(find.text(PurposeCopy.alertsLine), findsOneWidget);
     expect(allText(tester).toLowerCase(), isNot(contains('encrypt')));
   });
 
   testWidgets('pairing switched off in Remote Config', (tester) async {
     await tester.pumpWidget(app(pairing: false));
     await tester.pumpAndSettle();
-    expect(find.textContaining('switched off'), findsOneWidget);
+    expect(find.textContaining('Switched off'), findsOneWidget);
     expect(find.byKey(const ValueKey('family-invite')), findsNothing);
   });
 
@@ -90,8 +92,9 @@ void main() {
     expect(find.byKey(const ValueKey('family-scan')), findsOneWidget);
   });
 
-  testWidgets('paired: name, Share alerts off by default, inbox wording',
-      (tester) async {
+  testWidgets('paired: name, Share alerts off by default, inbox wording', (
+    tester,
+  ) async {
     pairHere();
     cloud.alerts['a1'] = {
       'from': 'uid-A',
@@ -99,7 +102,9 @@ void main() {
       'pairId': 'p1',
       'reportLabel': 'lab report',
       'relativeDate': 'today',
-      'items': [const AlertItem('Fasting Glucose', AlertDirection.above).toMap()],
+      'items': [
+        const AlertItem('Fasting Glucose', AlertDirection.above).toMap(),
+      ],
     };
     await tester.pumpWidget(app());
     await tester.pumpAndSettle();
@@ -119,8 +124,9 @@ void main() {
     expect(allText(tester).toLowerCase(), isNot(contains('encrypt')));
   });
 
-  testWidgets('turning Share alerts on shows the notice; agreeing records it',
-      (tester) async {
+  testWidgets('turning Share alerts on shows the notice; agreeing records it', (
+    tester,
+  ) async {
     pairHere();
     await tester.pumpWidget(app());
     await tester.pumpAndSettle();
@@ -132,15 +138,14 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('consent-agree')));
     await tester.pumpAndSettle();
     expect(
-      db.getLatestConsent(profileId: 1, purpose: ConsentPurpose.shareAlerts)!
+      db
+          .getLatestConsent(profileId: 1, purpose: ConsentPurpose.shareAlerts)!
           .granted,
       isTrue,
     );
     expect(
       tester
-          .widget<SwToggle>(
-            find.byKey(const ValueKey('share-alerts-switch')),
-          )
+          .widget<SwToggle>(find.byKey(const ValueKey('share-alerts-switch')))
           .value,
       isTrue,
     );

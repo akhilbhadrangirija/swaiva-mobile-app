@@ -5,7 +5,6 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 
 import '../../app/theme/swaiva_colors.dart';
@@ -113,13 +112,9 @@ class _AppShellState extends ConsumerState<AppShell> {
 
     if (totalIngested > 0 && mounted) {
       ref.read(documentListProvider.notifier).refresh();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            '$totalIngested shared record(s) encrypted into vault!',
-          ),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('$totalIngested file(s) saved')));
     }
   }
 
@@ -127,10 +122,6 @@ class _AppShellState extends ConsumerState<AppShell> {
   Widget build(BuildContext context) {
     final c = context.sw;
     final currentIndex = widget.navigationShell.currentIndex;
-    final now = DateTime.now();
-    final dateStr =
-        '${DateFormat('EEEE').format(now)} · ${DateFormat('d MMMM').format(now)}'
-            .toUpperCase();
 
     // Ask (3) is full screen: no header, nav or add button over its input.
     final onAsk = currentIndex == 3;
@@ -145,7 +136,7 @@ class _AppShellState extends ConsumerState<AppShell> {
           children: [
             Column(
               children: [
-                if (!onAsk) ...[_buildHeader(context), _buildGreeting(dateStr)],
+                if (!onAsk) ...[_buildHeader(context), _buildGreeting()],
                 Expanded(child: widget.navigationShell),
               ],
             ),
@@ -153,7 +144,7 @@ class _AppShellState extends ConsumerState<AppShell> {
               Positioned(left: 14, bottom: 12, child: _buildFab(context)),
             if (!onAsk)
               Positioned(
-                left: 82,
+                left: 90,
                 right: 14,
                 bottom: 12,
                 child: _buildBottomNav(currentIndex),
@@ -236,8 +227,8 @@ class _AppShellState extends ConsumerState<AppShell> {
     );
   }
 
-  /// `.greeting`: time-of-day greeting and the date.
-  Widget _buildGreeting(String dateStr) {
+  /// `.greeting`: time-of-day greeting.
+  Widget _buildGreeting() {
     final c = context.sw;
     final db = ref.watch(databaseProvider);
     final name = db.getSetting('user_profile_name') ?? 'Alex';
@@ -262,14 +253,6 @@ class _AppShellState extends ConsumerState<AppShell> {
               style: TextStyle(fontSize: 13, color: c.textSoft),
             ),
           ),
-          const SizedBox(width: 12),
-          Text(
-            dateStr,
-            style: AppTypography.eyebrow.copyWith(
-              letterSpacing: 1.0,
-              color: c.isLight ? c.textSoft : c.textMuted,
-            ),
-          ),
         ],
       ),
     );
@@ -279,9 +262,9 @@ class _AppShellState extends ConsumerState<AppShell> {
   /// on light).
   Widget _buildFab(BuildContext context) {
     final c = context.sw;
-    const w = 58.0;
+    const w = 66.0;
     const h = 66.0;
-    final r = BorderRadius.circular(22);
+    final r = BorderRadius.circular(18);
     return Semantics(
       button: true,
       label: 'Add a record',
@@ -310,7 +293,7 @@ class _AppShellState extends ConsumerState<AppShell> {
           child: InkWell(
             borderRadius: r,
             onTap: () => _openAddRecordSheet(context),
-            child: Center(child: Icon(Icons.add, color: c.fabFg, size: 24)),
+            child: Center(child: Icon(Icons.add, color: c.fabFg, size: 26)),
           ),
         ),
       ),
@@ -329,7 +312,7 @@ class _AppShellState extends ConsumerState<AppShell> {
       _NavItem(Icons.auto_awesome_outlined, Icons.auto_awesome, 'Ask'),
       _NavItem(Icons.person_outline_rounded, Icons.person_rounded, 'You'),
     ];
-    final radius = BorderRadius.circular(26);
+    final radius = BorderRadius.circular(18);
 
     final bar = Container(
       height: 66,
@@ -389,7 +372,7 @@ class _AppShellState extends ConsumerState<AppShell> {
       label: item.label,
       excludeSemantics: true,
       child: InkWell(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(12),
         onTap: () => widget.navigationShell.goBranch(
           index,
           initialLocation: index == widget.navigationShell.currentIndex,
@@ -399,7 +382,7 @@ class _AppShellState extends ConsumerState<AppShell> {
           margin: const EdgeInsets.symmetric(horizontal: 1),
           decoration: BoxDecoration(
             color: selected ? c.navActiveBg : Colors.transparent,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(12),
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,

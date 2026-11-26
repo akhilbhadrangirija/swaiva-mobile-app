@@ -146,7 +146,7 @@ class PathBanner extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(c.isLight ? 16 : 12),
+        borderRadius: BorderRadius.circular(12),
         border: c.isLight ? null : Border.all(color: border),
       ),
       child: Row(
@@ -190,7 +190,7 @@ class SwTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.sw;
-    final r = BorderRadius.circular(radius ?? (c.isLight ? 22 : 18));
+    final r = BorderRadius.circular(radius ?? c.radiusTile);
     final bg =
         color ??
         (selected
@@ -273,10 +273,8 @@ class SettingsGroup extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 2),
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(c.isLight ? 26 : 22),
-        border: c.isLight
-            ? null
-            : Border.all(color: const Color(0x0FCADDEF)),
+        borderRadius: BorderRadius.circular(c.radiusCard),
+        border: c.isLight ? null : Border.all(color: const Color(0x0FCADDEF)),
       ),
       child: Column(children: rows),
     );
@@ -557,12 +555,7 @@ class SwSheet extends StatelessWidget {
   final String? title;
   final String? subtitle;
   final List<Widget> children;
-  const SwSheet({
-    super.key,
-    this.title,
-    this.subtitle,
-    required this.children,
-  });
+  const SwSheet({super.key, this.title, this.subtitle, required this.children});
 
   @override
   Widget build(BuildContext context) {
@@ -682,7 +675,7 @@ class SwOption extends StatelessWidget {
         onTap: onTap,
         selected: selected,
         padding: const EdgeInsets.all(13),
-        radius: c.isLight ? 22 : 16,
+        radius: c.radiusTile,
         child: Row(
           children: [
             IconChip(icon, tone: tone, size: 40, iconSize: 20),
@@ -745,7 +738,9 @@ class ScreenBar extends StatelessWidget {
       child: Row(
         children: [
           _BarButton(
-            icon: close ? Icons.close_rounded : Icons.arrow_back_ios_new_rounded,
+            icon: close
+                ? Icons.close_rounded
+                : Icons.arrow_back_ios_new_rounded,
             tooltip: close ? 'Close' : 'Back',
             onTap: onBack ?? () => Navigator.of(context).maybePop(),
           ),
@@ -876,9 +871,7 @@ class FilterPills extends StatelessWidget {
               shape: StadiumBorder(
                 side: c.isLight
                     ? BorderSide.none
-                    : BorderSide(
-                        color: i == selected ? c.primary : c.line,
-                      ),
+                    : BorderSide(color: i == selected ? c.primary : c.line),
               ),
               child: InkWell(
                 customBorder: const StadiumBorder(),
@@ -911,15 +904,18 @@ class FilterPills extends StatelessWidget {
   }
 }
 
-/// `.empty`: dashed box with a bold line and a short explanation.
+/// `.empty`: dashed box with an optional icon, a bold line, an optional
+/// short explanation and an optional action.
 class EmptyState extends StatelessWidget {
   final String title;
-  final String body;
+  final String? body;
+  final IconData? icon;
   final Widget? action;
   const EmptyState({
     super.key,
     required this.title,
-    required this.body,
+    this.body,
+    this.icon,
     this.action,
   });
 
@@ -935,6 +931,7 @@ class EmptyState extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 26),
         child: Column(
           children: [
+            if (icon != null) ...[IconChip(icon!), const SizedBox(height: 10)],
             Text(
               title,
               textAlign: TextAlign.center,
@@ -944,12 +941,18 @@ class EmptyState extends StatelessWidget {
                 color: c.text,
               ),
             ),
-            const SizedBox(height: 4),
-            Text(
-              body,
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, height: 1.55, color: c.textMuted),
-            ),
+            if (body != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                body!,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 13,
+                  height: 1.55,
+                  color: c.textMuted,
+                ),
+              ),
+            ],
             if (action != null) ...[const SizedBox(height: 14), action!],
           ],
         ),
@@ -994,9 +997,7 @@ class SubviewHeader extends StatelessWidget {
                     text: titleEm,
                     style: TextStyle(
                       color: c.heroEm,
-                      fontWeight: c.isLight
-                          ? FontWeight.w500
-                          : FontWeight.w400,
+                      fontWeight: c.isLight ? FontWeight.w500 : FontWeight.w400,
                       background: c.heroEmUnderline == null
                           ? null
                           : (Paint()..color = c.heroEmUnderline!),

@@ -12,6 +12,9 @@ class ModelAttributionBadge extends StatelessWidget {
   final AiInferenceEngine engine;
   final int? latencyMs;
   final bool isHeaderStyle;
+
+  /// One quiet line for the answer footer: icon, engine, where it ran.
+  final bool compact;
   final VoidCallback? onTap;
 
   const ModelAttributionBadge({
@@ -19,6 +22,7 @@ class ModelAttributionBadge extends StatelessWidget {
     required this.engine,
     this.latencyMs,
     this.isHeaderStyle = false,
+    this.compact = false,
     this.onTap,
   });
 
@@ -93,6 +97,28 @@ class ModelAttributionBadge extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: 44),
           child: Align(widthFactor: 1, child: pill),
         ),
+      );
+    }
+
+    if (compact) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(iconOf(engine), size: 13, color: fg),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(
+              '${engine.displayName} · ${engine.isLocal ? "On phone" : "Cloud"}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontFamily: AppTypography.fontMono,
+                fontSize: 11,
+                color: c.textMuted,
+              ),
+            ),
+          ),
+        ],
       );
     }
 

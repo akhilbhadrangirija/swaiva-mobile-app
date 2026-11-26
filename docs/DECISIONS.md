@@ -302,10 +302,30 @@ Issue `_coder/issues/008_issue_extractor-bugs-from-the-phone-photo-field-test.md
 - **A lone lowercase letter glued to marks** ("n%", "a|") in front of a name is OCR junk, like a lone letter (D-046); "%" alone stays.
 - **Result.** Photos 12–15 (35 rows), runner OCR / deskewed: values 25 → 28 / 28 → 31, rows found 27 → 28 / 30 → 31, units 9/27 → 14/28 / 11/30 → 14/31, ranges 20/27 → 23/28 / 21/30 → 26/31, invented rows 1 → 0 / 1 → 0, no wrong value left on either. Real 01–15 (169 rows): values 124 → 127, units 96/138 → 101/139, ranges 117/138 → 120/139, extra rows 1 → 0. Synthetic 01–16: 126/126 rows, values 125/126 (fixture 09's flagged stray digit), units, ranges and names all right; floors unchanged at their maxima. The rest on the photos is OCR: names cut at the shaded edge, rows split by the tilt, misread units.
 
-## D-049 Shared release signing key (26 Nov 2026)
+## D-049 Card-based screens with far less text (26 Nov 2026)
+Plan `_coder/plans/004_plan_card-based-redesign.md`. The owner found the screens too textual; every screen moves to simple cards. Shared parts live in `lib/shared/widgets/sw_cards.dart` (`SwActionCard`, `SwCardGrid`, `SwStatCard`, `SwListCard`, `SwToggleCard`, `SwInfoButton` + `showSwInfo`, `SwStatusChip`, `SwTone`; `EmptyState` gains an optional icon and body). Screens are checked as PNGs from the harness `tool/screens/screens_test.dart` (light and dark; no browser, no emulator). Rules:
+- **One card, one idea:** icon chip, a title of 1-3 words, one value (number, chip, toggle or chevron), at most one meta line of 5 words or fewer. No sentences on cards.
+- **No ledes:** screen titles of 3 words or fewer; `SubviewHeader` ledes go.
+- **Prose behind an info button:** explanations move to `showSwInfo` (a title and up to 4 icon + short-line points); never deleted when they carry privacy or safety meaning.
+- **Privacy meaning stays visible where the action is:** consent, wipe and delete warnings, share-alerts, "Nothing leaves this phone", the GeneralAnswerer label, the medical disclaimer, citations and the writer path may get shorter, never weaker. The privacy invariants and DoD tests rule.
+- **Grids for choices:** 2-column action cards (icon + 1-2 words, optional count badge) instead of option rows with subtitles.
+- **Numbers over sentences:** stat cards and badges instead of "You have ..." lines.
+- **Empty states:** an icon, a title of 4 words or fewer and one button; a body of 8 words or fewer only when needed.
+- **Snackbars:** 6 words or fewer.
+- **Keep:** every `Key`, tooltip and semantics label; routes; providers and behaviour; colours only from `context.sw`; text of 11 or more; both themes; contrast pairs; no "encrypt" in family strings; no new packages.
+- **Tests:** a test asserting removed prose is updated in the same commit to assert the new short copy or the info sheet; privacy, consent, compliance and DoD assertions keep their meaning.
+- **Corners (owner feedback, 26 Nov):** one tighter scale in both themes: hero 20, card 18, tile 16, button 12, sheet 22 (light was 32/28/28/22/32). Nav bar 18 with a 12 active pill (concentric with its 6 inset); the add button is a 66×66 square matching the nav height. Chips and filter pills stay round.
+
+## D-050 Release APKs for the emulator, and one APK for both (26 Nov 2026)
+- Release builds stay arm64-only by default (D-014). `SWAIVA_ABIS` (read in `android/app/build.gradle.kts`) can name other 64-bit ABIs for one build: `tool/build_apk.sh x64` sets `x86_64` (emulator), `tool/build_apk.sh universal` sets `arm64-v8a,x86_64` (one APK for arm64 phones and the x86_64 emulator, named `swaiva-<version>-build<N>-release-universal.apk`, about 118 MB against 76 MB for arm64 alone).
+- The packaging excludes follow the same list, so 32-bit libraries are still never shipped and a 32-bit-only phone still cannot install the app.
+- Gemma's runtime (`libLiteRtLm.so`) ships for arm64 only; on x86_64 the flagship check (`supportedAbis` contains arm64-v8a) is false, so Ask uses the cloud writer (with consent) or the template answer.
+- Before this, `flutter build apk --target-platform android-x64` still produced an arm64-only APK because of `abiFilters`.
+
+## D-051 Shared release signing key (26 Nov 2026)
 Release APKs were signed with the debug key of whichever computer built them, so a build from one machine would not install over a copy built on another (a Nothing Phone 3a showed only "App not installed"). Release builds now use one shared key.
 - **Keystore:** `android/swaiva-release.jks`, PKCS12, RSA 4096, alias `swaiva`, valid 10,000 days (to 2054), one password for store and key. Certificate SHA-256 `89:99:79:99:F9:D8:74:26:E5:F2:3B:0F:1A:0A:B7:C8:B5:3B:17:37:29:97:4C:32:54:63:13:65:4D:EA:38:9F`.
 - **Config:** `android/key.properties` (`storeFile` relative to `android/`, passwords, alias), read by `android/app/build.gradle.kts`. Both files are git-ignored (`android/.gitignore`); `android/key.properties.example` shows the shape. They are kept outside git in the team's safe copy; losing them means every installed copy has to be uninstalled (and its local records lost) before a newly keyed build installs.
-- **Without the file** a release build falls back to the debug key, so `flutter build` still works on a fresh clone; `tool/build_apk.sh` refuses to build a release APK that way. Debug builds keep the debug key.
+- **Without the file** a release build falls back to the debug key, so `flutter build` still works on a fresh clone; `tool/build_apk.sh` refuses to build a release APK that way. The `x64` and `universal` release modes (D-050) need it too. Debug builds keep the debug key.
 - **Not a Play upload key decision.** If the app goes to Google Play, this key can serve as the upload key with Play App Signing; decide then.
 - **One-time cost:** copies already installed from debug-signed release builds must be uninstalled once before the first shared-key build installs.

@@ -17,6 +17,12 @@ class PurposeCopy {
   /// How to stop; defaults to [howToTurnOff].
   final String turnOff;
 
+  /// Short forms for the notice cards; the long forms above stay in the
+  /// notice's info sheet, so nothing that is promised is dropped.
+  final List<String> dataSentShort;
+  final String receiverShort;
+  final String turnOffShort;
+
   const PurposeCopy({
     required this.title,
     required this.switchLabel,
@@ -25,10 +31,12 @@ class PurposeCopy {
     this.receiver = provider,
     this.notSent = neverSent,
     this.turnOff = howToTurnOff,
+    required this.dataSentShort,
+    this.receiverShort = 'Google (Gemini)',
+    this.turnOffShort = 'Turn off in Privacy Center. Stops at once.',
   });
 
-  static const String provider =
-      'Google (Gemini, through Firebase AI Logic)';
+  static const String provider = 'Google (Gemini, through Firebase AI Logic)';
 
   static const List<String> neverSent = [
     'names',
@@ -53,6 +61,7 @@ class PurposeCopy {
         'The report text after names, phone numbers, ID numbers and dates '
             'are removed on this phone',
       ],
+      dataSentShort: ['Report text, personal details removed first'],
     ),
     ConsentPurpose.explain => const PurposeCopy(
       title: 'Explain results with Google AI',
@@ -63,6 +72,10 @@ class PurposeCopy {
         'The test results it is about: test, value, unit, printed range and '
             'how long ago (for example "3 months ago")',
       ],
+      dataSentShort: [
+        'Your question, identity removed',
+        'Test, value, unit, range, how long ago',
+      ],
     ),
     ConsentPurpose.visitBrief => const PurposeCopy(
       title: 'Suggest doctor questions with Google AI',
@@ -72,6 +85,7 @@ class PurposeCopy {
         'The test results in the brief: test, value, unit, printed range and '
             'how long ago',
       ],
+      dataSentShort: ['Test, value, unit, range, how long ago'],
     ),
     ConsentPurpose.shareAlerts => const PurposeCopy(
       title: 'Share alerts with your family member',
@@ -84,6 +98,11 @@ class PurposeCopy {
             'or below',
         'That it was a lab report, and how long ago (for example "today")',
       ],
+      dataSentShort: [
+        'Which test is above or below its range',
+        'Lab report, how long ago',
+      ],
+      receiverShort: 'Your family member',
       receiver:
           'Your paired family member only, through Firebase (Google). Alerts '
           'are deleted from Firebase once their phone receives them, or after '
@@ -99,6 +118,7 @@ class PurposeCopy {
       turnOff:
           'Turn "Share alerts" off, or unpair, in Family. New alerts stop at '
           'once.',
+      turnOffShort: 'Turn off, or unpair, in Family. Stops at once.',
     ),
   };
 

@@ -34,9 +34,9 @@ void main() {
       await tester.pumpWidget(createTestWidget());
       await tester.pumpAndSettle();
 
-      expect(find.text('100% ON-DEVICE PRIVACY'), findsOneWidget);
-      expect(find.text('AES-256-GCM VAULT · ZERO EGRESS'), findsOneWidget);
-      expect(find.text('Hardware Keystore-derived master key'), findsOneWidget);
+      expect(find.text('PRIVATE'), findsOneWidget);
+      expect(find.text('AES-256 vault'), findsOneWidget);
+      expect(find.text('On this phone'), findsOneWidget);
       expect(find.text('Next'), findsOneWidget);
       expect(find.text('Skip'), findsOneWidget);
     });
@@ -49,23 +49,23 @@ void main() {
       await tester.tap(find.text('Next'));
       await tester.pumpAndSettle();
 
-      expect(find.text('PROVENANCE & INTEGRITY'), findsOneWidget);
-      expect(find.text('Side-by-side original scanned PDF and image view'), findsOneWidget);
+      expect(find.text('SOURCE'), findsOneWidget);
+      expect(find.text('Original page'), findsOneWidget);
 
       // Slide 2 -> Slide 3
       await tester.tap(find.text('Next'));
       await tester.pumpAndSettle();
 
-      expect(find.text('LONGITUDINAL COMPARISON'), findsOneWidget);
-      expect(find.text('Auto-grouped biomarker history across years'), findsOneWidget);
+      expect(find.text('TRENDS'), findsOneWidget);
+      expect(find.text('Auto-grouped'), findsOneWidget);
 
       // Slide 3 -> Slide 4 (Final)
       await tester.tap(find.text('Next'));
       await tester.pumpAndSettle();
 
-      expect(find.text('CITED Q&A & DOCTOR VISIT PREP'), findsOneWidget);
-      expect(find.text('Get Started'), findsOneWidget);
-      expect(find.text('Explore with Sample Reports'), findsOneWidget);
+      expect(find.text('ASK'), findsOneWidget);
+      expect(find.text('Start'), findsOneWidget);
+      expect(find.text('Try samples'), findsOneWidget);
       expect(find.text('Skip'), findsNothing); // Skip hidden on last slide
     });
 
@@ -93,7 +93,7 @@ void main() {
       await tester.tap(find.text('Next'));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Get Started'));
+      await tester.tap(find.text('Start'));
       await tester.pumpAndSettle();
 
       expect(testDb.getSetting('has_completed_onboarding'), equals('true'));
@@ -112,7 +112,7 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.runAsync(() async {
-        await tester.tap(find.text('Explore with Sample Reports'));
+        await tester.tap(find.text('Try samples'));
         await Future<void>.delayed(const Duration(milliseconds: 150));
       });
       await tester.pump();

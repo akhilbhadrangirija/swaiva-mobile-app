@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../../../../app/theme/app_typography.dart';
 import '../../../../app/theme/swaiva_colors.dart';
@@ -15,9 +14,9 @@ import 'model_attribution_badge.dart';
 import 'source_citation_section.dart';
 import 'trend_insight_card.dart';
 
-/// Clinical-grade presentation widget for assistant responses in Swaiva Health Q&A.
-/// Eliminates redundant reference ranges, duplicated trend calculations, and
-/// overly verbose citations while providing a structured, trustworthy health report look.
+/// One answer card: the answer text with [n] source pills, compact readings
+/// and a delta chip, one collapsed "Details" expander (calculation working
+/// and sources) and a quiet footer with the engine and the disclaimer button.
 class HealthChatMessage extends StatelessWidget {
   final ChatMessageEntry message;
   final AiInferenceEngine? fallbackEngine;
@@ -42,12 +41,11 @@ class HealthChatMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final engine = message.engine ?? fallbackEngine ?? AiInferenceEngine.deterministicEngine;
-    final timeStr = DateFormat('hh:mm a').format(
-      DateTime.fromMillisecondsSinceEpoch(message.createdAt),
-    );
+    final engine =
+        message.engine ??
+        fallbackEngine ??
+        AiInferenceEngine.deterministicEngine;
 
-    // Parse structured health response
     final structured = StructuredHealthResponse.fromMessage(
       message,
       db: database,
@@ -56,108 +54,63 @@ class HealthChatMessage extends StatelessWidget {
 
     final c = context.sw;
     final tail = Radius.circular(c.isLight ? 6 : 4);
-    final round = Radius.circular(c.isLight ? 22 : 18);
+    final round = Radius.circular(c.radiusTile);
+
+    final sources = structured.hasSources
+        ? structured.sources
+        : [
+            for (int i = 0; i < message.citations.length; i++)
+              SourceCitationModel(
+                index: i + 1,
+                labName: 'Lab Report',
+                pageNum: message.citations[i].pageNum,
+                documentId: message.citations[i].documentId,
+                boundingBox: message.citations[i].boundingBox,
+                observationId: message.citations[i].observationId,
+              ),
+          ];
+    final calc = (structured.calculationDetails != null && structured.hasTrend)
+        ? structured.calculationDetails!
+        : null;
+    final showDetails =
+        (calc != null && calc.trim().isNotEmpty) || sources.isNotEmpty;
 
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Who wrote it, "Writing…" while streaming, and the time
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Flexible(
+        // The safety marker stays visible, as a short chip.
+        if (message.isDeflected || structured.isDeflected) ...[
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+              decoration: BoxDecoration(
+                color: c.warnBg,
+                borderRadius: BorderRadius.circular(10),
+                border: c.isLight ? null : Border.all(color: c.warnBorder),
+              ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Flexible(
-                    child: ModelAttributionBadge(
-                      engine: engine,
-                      latencyMs: message.latencyMs,
-                    ),
-                  ),
-                  if (isStreaming) ...[
-                    const SizedBox(width: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: c.citeBg,
-                        borderRadius: BorderRadius.circular(9),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          SizedBox(
-                            width: 8,
-                            height: 8,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 1.5,
-                              color: c.citeFg,
-                            ),
-                          ),
-                          const SizedBox(width: 5),
-                          Text(
-                            'Writing…',
-                            style: TextStyle(
-                              fontFamily: AppTypography.fontMono,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w500,
-                              color: c.citeFg,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              timeStr,
-              style: TextStyle(
-                fontFamily: AppTypography.fontMono,
-                fontSize: 11,
-                color: c.textMuted,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 9),
-
-        // Deflection alert if applicable
-        if (message.isDeflected || structured.isDeflected) ...[
-          // `.warnbox`
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
-            decoration: BoxDecoration(
-              color: c.warnBg,
-              borderRadius: BorderRadius.circular(c.isLight ? 16 : 12),
-              border: c.isLight ? null : Border.all(color: c.warnBorder),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.shield_outlined, size: 14, color: c.warnFg),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'SAFETY BOUNDARY · OBSERVATIONAL ONLY',
+                  Icon(Icons.shield_outlined, size: 14, color: c.warnFg),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Not medical advice',
                     style: AppTypography.badge.copyWith(color: c.warnFg),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 9),
         ],
 
-        // Narrative Message Summary
-        if (structured.summary != null && structured.summary!.isNotEmpty) ...[
+        // The answer text (unchanged), with [n] source pills
+        if (structured.summary != null && structured.summary!.isNotEmpty)
           FormattedChatResponse(
-            text: isStreaming ? '${structured.summary!} ▍' : structured.summary!,
+            text: isStreaming
+                ? '${structured.summary!} ▍'
+                : structured.summary!,
             onSourceLinkTap: (n) {
               for (final source in structured.sources) {
                 if (source.index == n) {
@@ -166,28 +119,19 @@ class HealthChatMessage extends StatelessWidget {
                 }
               }
             },
-          ),
-          const SizedBox(height: 6),
-        ] else if (message.content.isNotEmpty) ...[
+          )
+        else if (message.content.isNotEmpty)
           FormattedChatResponse(
             text: isStreaming ? '${message.content} ▍' : message.content,
           ),
-          const SizedBox(height: 6),
-        ],
 
-        // Reusable Lab Trend Section(s)
+        // Readings as compact rows, the change as one inline chip
         if (structured.hasLabResults) ...[
           for (final section in structured.labSections) ...[
-            LabTrendSection(
-              section: section,
-              onSourceTap: onSourceTap,
-            ),
-            // Trend Insight Card (Consolidated, shown once if trend exists)
-            if (section.trend != null)
-              TrendInsightCard(trend: section.trend!),
+            LabTrendSection(section: section, onSourceTap: onSourceTap),
+            if (section.trend != null) TrendInsightCard(trend: section.trend!),
           ],
-        ] else if (message.trend != null) ...[
-          // Fallback Trend Card if no section was parsed
+        ] else if (message.trend != null)
           TrendInsightCard(
             trend: TrendInsightModel(
               comparisonPeriod: 'Trend from previous reading',
@@ -200,41 +144,27 @@ class HealthChatMessage extends StatelessWidget {
               totalReadings: 2,
             ),
           ),
-        ],
 
-        // Optional Expandable "How was this calculated?"
-        if (structured.calculationDetails != null && structured.hasTrend)
-          CalculationDetailsCard(details: structured.calculationDetails!),
-
-        // Source Citations Section (Compact & Expandable)
-        if (structured.hasSources) ...[
-          SourceCitationSection(
-            sources: structured.sources,
-            onSourceTap: onSourceTap,
-          ),
-        ] else if (message.citations.isNotEmpty) ...[
-          SourceCitationSection(
-            sources: [
-              for (int i = 0; i < message.citations.length; i++)
-                SourceCitationModel(
-                  index: i + 1,
-                  labName: 'Lab Report',
-                  pageNum: message.citations[i].pageNum,
-                  documentId: message.citations[i].documentId,
-                  boundingBox: message.citations[i].boundingBox,
-                  observationId: message.citations[i].observationId,
+        // One collapsed expander: calculation working and sources
+        if (showDetails)
+          _DetailsExpander(
+            children: [
+              if (calc != null)
+                CalculationDetailsCard(details: calc, embedded: true),
+              if (sources.isNotEmpty)
+                SourceCitationSection(
+                  sources: sources,
+                  onSourceTap: onSourceTap,
+                  embedded: true,
                 ),
             ],
-            onSourceTap: onSourceTap,
           ),
-        ],
 
         // Cloud AI Escalation button
         if (engine != AiInferenceEngine.cloudRelayGeminiFlash &&
             !message.isDeflected &&
             onCloudEscalate != null) ...[
           const SizedBox(height: 8),
-          // Cloud tone, like `.sent`.
           Material(
             color: c.cloudBg,
             shape: RoundedRectangleBorder(
@@ -274,8 +204,39 @@ class HealthChatMessage extends StatelessWidget {
           ),
         ],
 
-        // Concise Medical Disclaimer Card
-        MedicalDisclaimerCard(text: structured.disclaimer),
+        // Footer: engine (and "Writing…" while streaming), ⓘ
+        const SizedBox(height: 4),
+        Row(
+          children: [
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: ModelAttributionBadge(engine: engine, compact: true),
+              ),
+            ),
+            if (isStreaming) ...[
+              const SizedBox(width: 8),
+              SizedBox(
+                width: 9,
+                height: 9,
+                child: CircularProgressIndicator(
+                  strokeWidth: 1.5,
+                  color: c.citeFg,
+                ),
+              ),
+              const SizedBox(width: 4),
+              Text(
+                'Writing…',
+                style: TextStyle(
+                  fontFamily: AppTypography.fontMono,
+                  fontSize: 11,
+                  color: c.citeFg,
+                ),
+              ),
+            ],
+            MedicalDisclaimerCard(text: structured.disclaimer),
+          ],
+        ),
       ],
     );
 
@@ -288,7 +249,7 @@ class HealthChatMessage extends StatelessWidget {
         child: FractionallySizedBox(
           widthFactor: 0.94,
           child: Container(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.fromLTRB(14, 14, 6, 0),
             decoration: BoxDecoration(
               color: c.answerBg,
               borderRadius: BorderRadius.only(
@@ -301,11 +262,80 @@ class HealthChatMessage extends StatelessWidget {
             ),
             child: DefaultTextStyle.merge(
               style: TextStyle(color: c.answerText),
-              child: content,
+              child: Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: content,
+              ),
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// "Details": collapsed by default; holds the calculation and the sources.
+class _DetailsExpander extends StatefulWidget {
+  final List<Widget> children;
+  const _DetailsExpander({required this.children});
+
+  @override
+  State<_DetailsExpander> createState() => _DetailsExpanderState();
+}
+
+class _DetailsExpanderState extends State<_DetailsExpander> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sw;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        InkWell(
+          key: const ValueKey('answer-details'),
+          onTap: () => setState(() => _open = !_open),
+          borderRadius: BorderRadius.circular(10),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 40),
+            child: Row(
+              children: [
+                Text(
+                  'Details',
+                  style: TextStyle(
+                    fontFamily: AppTypography.fontSans,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: c.link,
+                  ),
+                ),
+                const SizedBox(width: 2),
+                Icon(
+                  _open
+                      ? Icons.keyboard_arrow_up_rounded
+                      : Icons.keyboard_arrow_down_rounded,
+                  size: 18,
+                  color: c.link,
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (_open)
+          Container(
+            margin: const EdgeInsets.only(bottom: 6),
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+            decoration: BoxDecoration(
+              color: c.surfaceSub,
+              borderRadius: BorderRadius.circular(c.isLight ? 16 : 12),
+              border: c.cardBorder,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: widget.children,
+            ),
+          ),
+      ],
     );
   }
 }

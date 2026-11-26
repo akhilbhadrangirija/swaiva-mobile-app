@@ -103,7 +103,11 @@ void main() {
     final out = await alerts(a, 'A').onReportSaved(await saveDemoReport());
     expect(out.sent, isTrue);
 
-    final doc = cloud.alerts.values.single.toString();
+    // Timestamps (expireAt) are left out: their milliseconds can read "110".
+    final doc = {
+      for (final e in cloud.alerts.values.single.entries)
+        if (e.value is! DateTime) e.key: e.value,
+    }.toString();
     for (final v in ['110', '6.3', '224', 'Arun', 'Amma', 'Riverside']) {
       expect(doc, isNot(contains(v)), reason: v);
     }

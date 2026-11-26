@@ -342,11 +342,11 @@ class SwaivaColors extends ThemeExtension<SwaivaColors> {
     heroEmUnderline: null,
     chartLine: Color(0xFF3479B9),
     chartFill: Color(0x406FB1FF),
-    radiusHero: 30,
-    radiusCard: 26,
-    radiusTile: 20,
-    radiusButton: 15,
-    radiusSheet: 28,
+    radiusHero: 20,
+    radiusCard: 18,
+    radiusTile: 16,
+    radiusButton: 12,
+    radiusSheet: 22,
   );
 
   /// Light: the same slate-blue family on a cool light ground. Ink takes the
@@ -446,11 +446,11 @@ class SwaivaColors extends ThemeExtension<SwaivaColors> {
     heroEmUnderline: Color(0xFFB4D7FF),
     chartLine: Color(0xFF155E9F),
     chartFill: Color(0x40B4D7FF),
-    radiusHero: 32,
-    radiusCard: 28,
-    radiusTile: 28,
-    radiusButton: 22,
-    radiusSheet: 32,
+    radiusHero: 20,
+    radiusCard: 18,
+    radiusTile: 16,
+    radiusButton: 12,
+    radiusSheet: 22,
   );
 
   /// Border for cards and tiles: a hairline on dark, none on light.

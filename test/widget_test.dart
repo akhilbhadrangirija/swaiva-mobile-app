@@ -50,7 +50,7 @@ void main() {
     expect(find.text('Ask'), findsOneWidget);
 
     // Verify initial Timeline empty state
-    expect(find.text('Your Health Timeline is Clean'), findsOneWidget);
+    expect(find.text('No records yet'), findsOneWidget);
 
     // Verify FAB (+) exists and opens Add a Record bottom sheet
     expect(find.byIcon(Icons.add), findsOneWidget);
@@ -59,8 +59,8 @@ void main() {
 
     // Verify Modal Bottom Sheet contains Scan document and Import PDF/image options
     expect(find.text('Add a record'), findsOneWidget);
-    expect(find.text('Scan a report'), findsOneWidget);
-    expect(find.text('Upload PDF or image'), findsOneWidget);
+    expect(find.text('Scan report'), findsOneWidget);
+    expect(find.text('Upload file'), findsOneWidget);
     expect(find.text('AES-256 VAULT · OCR ON THIS PHONE'), findsOneWidget);
 
     // Dismiss sheet
@@ -70,13 +70,13 @@ void main() {
     // Tap Trends Tab
     await tester.tap(find.text('Trends'));
     await tester.pumpAndSettle();
-    expect(find.text('Longitudinal Biomarker Trends'), findsOneWidget);
+    expect(find.text('No trends yet'), findsOneWidget);
 
     // Tap Ask & Prep Tab
     await tester.tap(find.text('Ask'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Visit brief'), findsOneWidget);
-    expect(find.text('Answers cite the report they came from'), findsOneWidget);
+    expect(find.byKey(const ValueKey('ask-path-chip')), findsOneWidget);
 
     // Close Ask & Prep screen to return to Home
     await tester.tap(find.byTooltip('Close'));
@@ -183,10 +183,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.descendant(
-          of: youContainerFinder,
-          matching: find.text('You'),
-        ),
+        find.descendant(of: youContainerFinder, matching: find.text('You')),
         findsOneWidget,
       );
 
@@ -378,8 +375,8 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      // Verify "EXTRACTED FROM THIS DOCUMENT" header is present
-      expect(find.text('EXTRACTED FROM THIS DOCUMENT · TAP TO LOCATE'), findsOneWidget);
+      // Verify the "Results" dock header is present
+      expect(find.text('Results'), findsOneWidget);
 
       // Verify biomarker marker pill is present
       // Chips name the test (D-035), not the internal code.
@@ -387,9 +384,8 @@ void main() {
       expect(markerPillFinder, findsOneWidget);
 
       // Verify font size is increased (11.0)
-      final pillStyle = DefaultTextStyle.of(
-        tester.element(markerPillFinder),
-      ).style;
+      final pillStyle = DefaultTextStyle.of(tester.element(markerPillFinder))
+          .style;
       expect(pillStyle.fontSize, 11.0);
 
       // Tap the marker pill to locate and highlight on document

@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
-import '../../../app/theme/app_typography.dart';
 import '../../../app/theme/swaiva_colors.dart';
+import '../../../shared/widgets/sw_cards.dart';
 import '../../../shared/widgets/sw_components.dart';
 import '../data/family_backend.dart';
 import '../data/family_local_store.dart';
@@ -48,10 +48,9 @@ class _InviteSheetState extends ConsumerState<InviteSheet> {
     _update();
     _tick = Timer.periodic(const Duration(seconds: 1), (_) => _update());
     final backend = ref.read(familyBackendProvider);
-    _sub = backend?.watchPair(widget.invite.hash).listen(
-      _onPair,
-      onError: (Object _) {},
-    );
+    _sub = backend
+        ?.watchPair(widget.invite.hash)
+        .listen(_onPair, onError: (Object _) {});
   }
 
   /// [_completing] guards against the stream firing again while the pair is
@@ -105,10 +104,7 @@ class _InviteSheetState extends ConsumerState<InviteSheet> {
     final mm = _left.inMinutes.toString().padLeft(2, '0');
     final ss = (_left.inSeconds % 60).toString().padLeft(2, '0');
     return SwSheet(
-      title: 'Ask your family member to scan this',
-      subtitle:
-          'In Swaiva on their phone: Family › Scan a code. The code works '
-          'once.',
+      title: 'Scan on their phone',
       children: [
         const SizedBox(height: 4),
         Center(
@@ -120,7 +116,7 @@ class _InviteSheetState extends ConsumerState<InviteSheet> {
                 // Exception: the QR stays dark on white in both themes so
                 // any camera can scan it.
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(c.isLight ? 26 : 20),
+                borderRadius: BorderRadius.circular(c.radiusCard),
               ),
               child: QrImageView(
                 key: const ValueKey('pair-qr'),
@@ -131,15 +127,19 @@ class _InviteSheetState extends ConsumerState<InviteSheet> {
           ),
         ),
         const SizedBox(height: 14),
-        Text(
-          expired ? 'This code expired.' : 'Expires in $mm:$ss',
-          key: const ValueKey('pair-countdown'),
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontFamily: AppTypography.fontMono,
-            fontSize: 14,
-            color: expired ? c.textMuted : c.text,
+        Center(
+          child: SwStatusChip(
+            expired ? 'Expired' : '$mm:$ss',
+            key: const ValueKey('pair-countdown'),
+            icon: Icons.timer_outlined,
+            tone: expired ? SwTone.neutral : SwTone.info,
           ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Family › Scan code · works once',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 12, color: c.textMuted),
         ),
         if (_error != null) ...[
           const SizedBox(height: 8),

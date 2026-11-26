@@ -8,9 +8,14 @@ import '../../../../app/theme/swaiva_colors.dart';
 class CalculationDetailsCard extends StatefulWidget {
   final String details;
 
+  /// Inside the answer's Details expander: a label and the working, no
+  /// trigger of its own.
+  final bool embedded;
+
   const CalculationDetailsCard({
     super.key,
     required this.details,
+    this.embedded = false,
   });
 
   @override
@@ -24,6 +29,36 @@ class _CalculationDetailsCardState extends State<CalculationDetailsCard> {
   Widget build(BuildContext context) {
     if (widget.details.trim().isEmpty) return const SizedBox.shrink();
     final c = context.sw;
+
+    if (widget.embedded) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'How was this calculated?',
+              style: TextStyle(
+                fontFamily: AppTypography.fontSans,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: c.text,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              widget.details,
+              style: TextStyle(
+                fontFamily: AppTypography.fontMono,
+                fontSize: 11.5,
+                height: 1.5,
+                color: c.textSoft,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
 
     return Container(
       width: double.infinity,

@@ -6,7 +6,7 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-// Release signing key (D-049). android/key.properties and the keystore it
+// Release signing key (D-051). android/key.properties and the keystore it
 // names are never committed (see android/key.properties.example). Without
 // them a release build falls back to this machine's debug key, which will not
 // install over a copy signed with the shared key; tool/build_apk.sh refuses
@@ -23,6 +23,13 @@ val hasReleaseKey = releaseKeyFile.exists()
 if (file("google-services.json").exists()) {
     apply(plugin = "com.google.gms.google-services")
 }
+
+// Release ABIs (D-014, D-050): arm64 only unless SWAIVA_ABIS names others,
+// e.g. "x86_64" for an emulator build or "arm64-v8a,x86_64" for one APK that
+// runs on both (tool/build_apk.sh x64 | universal). 32-bit ABIs are never kept.
+val releaseAbis: List<String> =
+    (System.getenv("SWAIVA_ABIS") ?: "arm64-v8a")
+        .split(",").map { it.trim() }.filter { it.isNotEmpty() }
 
 android {
     namespace = "com.swaiva.swaiva_app"
@@ -59,9 +66,10 @@ android {
     buildTypes {
         release {
             // On-device Gemma path needs arm64; release APKs are arm64-only
-            // (O3). Debug builds keep every ABI for emulators.
+            // (O3) unless SWAIVA_ABIS adds x86_64 (D-050). Debug builds keep
+            // every ABI for emulators.
             ndk {
-                abiFilters += listOf("arm64-v8a")
+                abiFilters += releaseAbis
             }
             signingConfig = signingConfigs.getByName(if (hasReleaseKey) "release" else "debug")
             proguardFiles(
@@ -93,7 +101,9 @@ dependencies {
 androidComponents {
     onVariants(selector().withBuildType("release")) { variant ->
         variant.packaging.jniLibs.excludes.addAll(
-            listOf("lib/armeabi-v7a/**", "lib/armeabi/**", "lib/x86/**", "lib/x86_64/**")
+            listOf("armeabi-v7a", "armeabi", "x86", "x86_64", "arm64-v8a")
+                .filter { it !in releaseAbis }
+                .map { "lib/$it/**" }
         )
     }
 }

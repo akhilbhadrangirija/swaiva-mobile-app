@@ -216,7 +216,11 @@ void main() {
         {'test': 'HbA1c', 'direction': 'above'},
         {'test': 'Total Cholesterol', 'direction': 'above'},
       ]);
-      final text = alert.toString();
+      // Timestamps (expireAt) are left out: their milliseconds can read "110".
+      final text = {
+        for (final e in alert.entries)
+          if (e.value is! DateTime) e.key: e.value,
+      }.toString();
       for (final forbidden in [
         '110', '6.3', '224', 'Alex', 'Amma', 'Riverside', 'mg/dL',
       ]) {

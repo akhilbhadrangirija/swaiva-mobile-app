@@ -130,7 +130,12 @@ void main() {
 
     // Review screen before anything is saved.
     expect(find.text('Check results'), findsOneWidget);
+    expect(find.text('Google AI · names removed'), findsOneWidget);
+    await _openInfo(tester);
     expect(find.textContaining('Suggested by Google AI'), findsOneWidget);
+    expect(find.textContaining('names, ID numbers and dates were removed'),
+        findsOneWidget);
+    await _closeInfo(tester);
     expect(find.widgetWithText(TextFormField, '110'), findsOneWidget);
     expect(find.widgetWithText(TextFormField, '999'), findsNothing,
         reason: 'invented value dropped');
@@ -163,7 +168,10 @@ void main() {
     await tester.tap(find.text('import'));
     await tester.pumpAndSettle();
 
+    expect(find.text('Nothing sent'), findsOneWidget);
+    await _openInfo(tester);
     expect(find.textContaining('off for this profile'), findsOneWidget);
+    await _closeInfo(tester);
     expect(gemini.prompts, isEmpty);
     expect(db.getSendLog(profileId: 1), isEmpty);
 
@@ -201,7 +209,9 @@ void main() {
     await tester.pumpWidget(app(cloudReady: false));
     await tester.tap(find.text('import'));
     await tester.pumpAndSettle();
+    await _openInfo(tester);
     expect(find.textContaining('Nothing leaves this phone'), findsOneWidget);
+    await _closeInfo(tester);
     await tester.tap(find.descendant(
         of: find.byKey(const ValueKey('draft-cancel')),
         matching: find.byTooltip('Close')));
@@ -224,8 +234,11 @@ void main() {
       await tester.tap(find.text('import'));
       await tester.pumpAndSettle();
 
+      expect(find.text('Read on this phone'), findsOneWidget);
+      await _openInfo(tester);
       expect(find.textContaining('read on this phone'), findsOneWidget);
       expect(find.textContaining('nothing was sent'), findsOneWidget);
+      await _closeInfo(tester);
       expect(find.widgetWithText(TextFormField, '110'), findsOneWidget);
       expect(find.widgetWithText(TextFormField, '70-100'), findsOneWidget);
       expect(gemini.prompts, isEmpty);
@@ -250,7 +263,9 @@ void main() {
           app(cloudReady: false, dictionary: _shippedDictionary()));
       await tester.tap(find.text('import'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Nothing leaves this phone'), findsOneWidget);
+      await _openInfo(tester);
+    expect(find.textContaining('Nothing leaves this phone'), findsOneWidget);
+    await _closeInfo(tester);
       expect(find.widgetWithText(TextFormField, '110'), findsOneWidget);
       expect(gemini.prompts, isEmpty);
     });
@@ -262,8 +277,11 @@ void main() {
       await tester.pumpWidget(app(dictionary: _shippedDictionary()));
       await tester.tap(find.text('import'));
       await tester.pumpAndSettle();
+      expect(find.text('AI unavailable'), findsOneWidget);
+      await _openInfo(tester);
       expect(find.textContaining('could not be read with AI'), findsOneWidget);
       expect(find.textContaining('read on this phone'), findsOneWidget);
+      await _closeInfo(tester);
       expect(find.widgetWithText(TextFormField, '110'), findsOneWidget);
     });
 
@@ -274,7 +292,10 @@ void main() {
       await tester.pumpWidget(app(dictionary: _shippedDictionary()));
       await tester.tap(find.text('import'));
       await tester.pumpAndSettle();
+      expect(find.text('Google AI · none found'), findsOneWidget);
+      await _openInfo(tester);
       expect(find.textContaining('found no results'), findsOneWidget);
+      await _closeInfo(tester);
       expect(find.widgetWithText(TextFormField, '110'), findsOneWidget);
     });
 
@@ -290,7 +311,7 @@ void main() {
       ));
       await tester.tap(find.text('import'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Suggested by Google AI'), findsOneWidget);
+      expect(find.text('Google AI · names removed'), findsOneWidget);
       expect(find.widgetWithText(TextFormField, '110'), findsOneWidget);
       expect(find.widgetWithText(TextFormField, '3.1'), findsNothing);
     });
@@ -311,4 +332,14 @@ void main() {
       expect(find.widgetWithText(TextFormField, '110'), findsNothing);
     });
   });
+}
+
+Future<void> _openInfo(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('More info'));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _closeInfo(WidgetTester tester) async {
+  await tester.tap(find.text('Got it'));
+  await tester.pumpAndSettle();
 }

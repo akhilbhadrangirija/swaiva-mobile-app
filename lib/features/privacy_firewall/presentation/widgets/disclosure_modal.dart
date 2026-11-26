@@ -6,6 +6,7 @@ import '../../../../app/theme/app_typography.dart';
 import '../../../../app/theme/swaiva_colors.dart';
 import '../../../../core/database/app_database.dart';
 import '../../../../core/security/pii_scrubber.dart';
+import '../../../../shared/widgets/sw_cards.dart';
 import '../../../../shared/widgets/sw_components.dart';
 import '../../../../shared/widgets/swaiva_badge.dart';
 
@@ -125,7 +126,8 @@ class _DisclosureModalState extends State<DisclosureModal> {
 
   @override
   Widget build(BuildContext context) {
-    final jsonStr = widget.payload?.formattedJson ??
+    final jsonStr =
+        widget.payload?.formattedJson ??
         (widget.outboundPayload != null
             ? const JsonEncoder.withIndent('  ').convert(widget.outboundPayload)
             : '{}');
@@ -163,117 +165,218 @@ class _DisclosureModalState extends State<DisclosureModal> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                      // Grabber
-                      Center(
-                        child: Container(
-                          width: 38,
-                          height: 4,
-                          margin: const EdgeInsets.only(bottom: 14),
-                          decoration: BoxDecoration(
-                            color: c.line,
-                            borderRadius: BorderRadius.circular(4),
+                    // Grabber
+                    Center(
+                      child: Container(
+                        width: 38,
+                        height: 4,
+                        margin: const EdgeInsets.only(bottom: 14),
+                        decoration: BoxDecoration(
+                          color: c.line,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ),
+                    ),
+
+                    // Header
+                    Row(
+                      children: [
+                        const IconChip(Icons.shield_outlined, size: 36),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            'Review before sending',
+                            style: AppTypography.sheetTitle.copyWith(
+                              color: c.title,
+                            ),
                           ),
                         ),
-                      ),
-
-                      // Header
-                      const Eyebrow('Privacy firewall'),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Review before anything leaves your phone',
-                        style: AppTypography.sheetTitle.copyWith(color: c.title),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        'Nothing has been sent. This request goes out once, only if you approve it.',
-                        style: TextStyle(fontSize: 13, height: 1.5, color: c.textSoft),
-                      ),
-                      const SizedBox(height: 8),
-
-                      // Metadata rows without jargon (`.kv`)
-                      _kv('SENDING TO', _value(_cleanDestination(widget.destinationProvider))),
-                      _kv('PURPOSE', _value(_cleanPurpose(widget.intent))),
-                      _kv(
-                        'PERSONAL INFO REMOVED',
-                        Wrap(
-                          spacing: 4,
-                          runSpacing: 4,
-                          children: _cleanRedactedFields(widget.redactedFields)
-                              .take(3)
-                              .map((f) => SwaivaBadge(text: '✕ $f', type: BadgeType.ok))
-                              .toList(),
+                        SwInfoButton(
+                          tooltip: 'About this review',
+                          onTap: () => showSwInfo(
+                            context,
+                            title: 'Privacy firewall',
+                            points: const [
+                              SwInfoPoint(
+                                icon: Icons.check_circle_outline,
+                                text: 'Nothing has been sent yet.',
+                              ),
+                              SwInfoPoint(
+                                icon: Icons.send_outlined,
+                                text:
+                                    'This request goes out once, only if '
+                                    'you approve it.',
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                      _kv(
-                        'PRIVACY SCAN',
-                        const SwaivaBadge(
-                          text: 'Passed · 0 personal details found',
-                          type: BadgeType.ok,
-                        ),
-                      ),
-                      _kv('SERVER STORAGE', _value('None · Deleted immediately'), last: true),
-                      const SizedBox(height: 8),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
 
-                      // Payload Preview / Information to be sent
-                      Row(
+                    // Facts as a two-column grid of small cards
+                    IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const Expanded(child: Eyebrow('What will be sent')),
-                          InkWell(
-                            borderRadius: BorderRadius.circular(10),
-                            onTap: () => setState(() => _showRawJson = !_showRawJson),
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(minHeight: 44),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 6),
-                                child: Center(
-                                  widthFactor: 1,
-                                  child: Text(
-                                    _showRawJson
-                                        ? 'Show readable text'
-                                        : 'View raw technical data',
-                                    style: TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w600,
-                                      color: c.link,
+                          Expanded(
+                            child: _fact(
+                              'SENDING TO',
+                              Icons.cloud_outlined,
+                              _value(
+                                _cleanDestination(widget.destinationProvider),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: _fact(
+                              'PURPOSE',
+                              Icons.flag_outlined,
+                              _value(_cleanPurpose(widget.intent)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    _fact(
+                      'PERSONAL INFO REMOVED',
+                      Icons.visibility_off_outlined,
+                      Wrap(
+                        spacing: 4,
+                        runSpacing: 4,
+                        children: _cleanRedactedFields(widget.redactedFields)
+                            .take(3)
+                            .map(
+                              (f) =>
+                                  SwaivaBadge(text: '✕ $f', type: BadgeType.ok),
+                            )
+                            .toList(),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: _fact(
+                              'PRIVACY SCAN',
+                              Icons.verified_user_outlined,
+                              _value(
+                                'Passed · 0 personal details found',
+                                color: c.okFg,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: _fact(
+                              'SERVER STORAGE',
+                              Icons.storage_outlined,
+                              _value('None · Deleted immediately'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+
+                    // Payload preview: open by default, it is the thing
+                    // being approved.
+                    SwTile(
+                      radius: c.radiusTile,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Theme(
+                        data: Theme.of(context)
+                            .copyWith(dividerColor: Colors.transparent),
+                        child: ExpansionTile(
+                          initiallyExpanded: true,
+                          tilePadding: EdgeInsets.zero,
+                          childrenPadding: const EdgeInsets.only(bottom: 12),
+                          iconColor: c.textSoft,
+                          collapsedIconColor: c.textMuted,
+                          leading: const IconChip(
+                            Icons.description_outlined,
+                            size: 28,
+                            iconSize: 14,
+                          ),
+                          title: Text(
+                            'WHAT WILL BE SENT',
+                            style: AppTypography.cardTitle.copyWith(
+                              color: c.title,
+                            ),
+                          ),
+                          children: [
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(10),
+                                onTap: () => setState(
+                                  () => _showRawJson = !_showRawJson,
+                                ),
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    minHeight: 44,
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                    ),
+                                    child: Center(
+                                      widthFactor: 1,
+                                      child: Text(
+                                        _showRawJson
+                                            ? 'Show readable text'
+                                            : 'View raw technical data',
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: c.link,
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),
                               ),
                             ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Container(
-                        width: double.infinity,
-                        constraints: const BoxConstraints(maxHeight: 180),
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: c.surfaceSub,
-                          borderRadius: BorderRadius.circular(14),
-                          border: c.isLight ? null : Border.all(color: c.line),
+                            Container(
+                              width: double.infinity,
+                              constraints: const BoxConstraints(maxHeight: 180),
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: c.surfaceSub,
+                                borderRadius: BorderRadius.circular(14),
+                                border: c.isLight
+                                    ? null
+                                    : Border.all(color: c.line),
+                              ),
+                              child: SingleChildScrollView(
+                                child: _showRawJson
+                                    ? Text(
+                                        jsonStr,
+                                        style: TextStyle(
+                                          fontFamily: AppTypography.fontMono,
+                                          fontSize: 11,
+                                          height: 1.5,
+                                          color: c.text,
+                                        ),
+                                      )
+                                    : Text(
+                                        readableText,
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          height: 1.5,
+                                          color: c.text,
+                                        ),
+                                      ),
+                              ),
+                            ),
+                          ],
                         ),
-                        child: SingleChildScrollView(
-                          child: _showRawJson
-                              ? Text(
-                                  jsonStr,
-                                  style: TextStyle(
-                                    fontFamily: AppTypography.fontMono,
-                                    fontSize: 11,
-                                    height: 1.5,
-                                    color: c.text,
-                                  ),
-                                )
-                              : Text(
-                                  readableText,
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    height: 1.5,
-                                    color: c.text,
-                                  ),
-                                ),
-                        ),
                       ),
+                    ),
                   ],
                 ),
               ),
@@ -303,53 +406,51 @@ class _DisclosureModalState extends State<DisclosureModal> {
     );
   }
 
-  Widget _value(String text) => Builder(
+  Widget _value(String text, {Color? color}) => Builder(
     builder: (context) => Text(
       text,
       style: TextStyle(
         fontSize: 13,
-        height: 1.45,
+        height: 1.35,
         fontWeight: FontWeight.w600,
-        color: context.sw.text,
+        color: color ?? context.sw.text,
       ),
     ),
   );
 
-  /// `.kv`: a 96px mono label column and the value, hairline below.
-  Widget _kv(String label, Widget value, {bool last = false}) {
+  /// A small card: icon and mono label on top, the value under it.
+  Widget _fact(String label, IconData icon, Widget value) {
     return Builder(
       builder: (context) {
         final c = context.sw;
-        return Container(
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          decoration: BoxDecoration(
-            border: last
-                ? null
-                : Border(bottom: BorderSide(color: c.lineSoft)),
-          ),
-          child: Row(
+        return SwTile(
+          radius: c.radiusTile,
+          padding: const EdgeInsets.all(12),
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SizedBox(
-                width: 96,
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 2, right: 10),
-                  child: Text(
-                    label,
-                    style: TextStyle(
-                      fontFamily: AppTypography.fontMono,
-                      fontSize: 11,
-                      height: 1.6,
-                      fontWeight: FontWeight.w500,
-                      letterSpacing: 0.76,
-                      color: c.textMuted,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(icon, size: 16, color: c.textMuted),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      label,
+                      style: TextStyle(
+                        fontFamily: AppTypography.fontMono,
+                        fontSize: 11,
+                        height: 1.3,
+                        fontWeight: FontWeight.w500,
+                        letterSpacing: 0.4,
+                        color: c.textMuted,
+                      ),
                     ),
                   ),
-                ),
+                ],
               ),
-              Expanded(
-                child: Align(alignment: Alignment.centerLeft, child: value),
-              ),
+              const SizedBox(height: 8),
+              value,
             ],
           ),
         );
