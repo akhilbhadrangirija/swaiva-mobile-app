@@ -1,0 +1,7 @@
+# Copy to android/key.properties (git-ignored) and fill in from the team's
+# safe copy. storeFile is relative to android/. Never commit the real file or
+# the keystore. See docs/DECISIONS.md D-049.
+storeFile=swaiva-release.jks
+storePassword=
+keyAlias=swaiva
+keyPassword=

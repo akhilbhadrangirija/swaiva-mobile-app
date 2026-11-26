@@ -17,6 +17,13 @@ build="${BASH_REMATCH[2]}"
 
 case "$mode" in
   release)
+    # Release APKs must carry the shared key (D-049), or they will not install
+    # over a copy built on another machine.
+    if [[ ! -f android/key.properties ]]; then
+      echo "android/key.properties is missing: copy it and the keystore it names" >&2
+      echo "from the team's safe copy (see android/key.properties.example)." >&2
+      exit 1
+    fi
     flutter build apk --release --target-platform android-arm64
     suffix=release-arm64
     ;;

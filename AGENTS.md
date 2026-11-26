@@ -10,3 +10,4 @@
 
 - Build APKs with `tool/build_apk.sh` (release, arm64-only) or `tool/build_apk.sh debug`, not bare `flutter build apk`. Every APK name carries the version and build number from `version:` in `pubspec.yaml` (`1.0.1+2` = version 1.0.1, build 2): `dist/swaiva-1.0.1-build2-release-arm64.apk`, `dist/swaiva-1.0.1-build2-debug.apk`. `dist/` is git-ignored.
 - The release APK is arm64-only and will not install on the x86_64 emulator; use the debug APK there.
+- Release APKs are signed with the shared key in `android/key.properties` + `android/swaiva-release.jks` (git-ignored, D-049); the script refuses a release build without them. Never commit or regenerate the key.

@@ -1,7 +1,21 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+// Release signing key (D-049). android/key.properties and the keystore it
+// names are never committed (see android/key.properties.example). Without
+// them a release build falls back to this machine's debug key, which will not
+// install over a copy signed with the shared key; tool/build_apk.sh refuses
+// to build a release APK that way.
+val releaseKeyFile = rootProject.file("key.properties")
+val releaseKey = Properties().apply {
+    if (releaseKeyFile.exists()) FileInputStream(releaseKeyFile).use { load(it) }
+}
+val hasReleaseKey = releaseKeyFile.exists()
 
 // Firebase config is never committed. Without google-services.json the app
 // still builds and runs; the cloud path reports "not configured" and every
@@ -31,6 +45,17 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (hasReleaseKey) {
+            create("release") {
+                storeFile = rootProject.file(releaseKey.getProperty("storeFile"))
+                storePassword = releaseKey.getProperty("storePassword")
+                keyAlias = releaseKey.getProperty("keyAlias")
+                keyPassword = releaseKey.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
             // On-device Gemma path needs arm64; release APKs are arm64-only
@@ -38,7 +63,7 @@ android {
             ndk {
                 abiFilters += listOf("arm64-v8a")
             }
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (hasReleaseKey) "release" else "debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
