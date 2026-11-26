@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../app/theme/app_typography.dart';
@@ -127,60 +128,201 @@ class CloudPrivacySection extends ConsumerWidget {
               ],
             ),
           ),
-        for (final purpose in ConsentPurpose.gemini)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Builder(
-              builder: (context) {
-                final on = repo.isGranted(profileId, purpose);
-                final copy = PurposeCopy.of(purpose);
-                return SwToggleCard(
-                  icon: _purposeIcon(purpose),
-                  title: copy.switchLabel,
-                  meta: agreedOf(purpose, on),
-                  value: on,
-                  switchKey: ValueKey('consent-switch-${purpose.value}'),
-                  onChanged: (v) => flip(purpose, v),
-                  onInfo: () => showSwInfo(
-                    context,
-                    title: copy.switchLabel,
-                    points: [
-                      SwInfoPoint(
-                        icon: _purposeIcon(purpose),
-                        text: copy.whatFor,
+        SwCard(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Column(
+            children: [
+              for (final purpose in ConsentPurpose.gemini) ...[
+                if (purpose != ConsentPurpose.gemini.first)
+                  const SwFadeDivider(),
+                Builder(
+                  builder: (context) {
+                    final on = repo.isGranted(profileId, purpose);
+                    final copy = PurposeCopy.of(purpose);
+                    final status =
+                        agreedOf(purpose, on) ?? 'Off · stays on this phone';
+                    return _PermissionRow(
+                      title: copy.switchLabel,
+                      subtitle: copy.whatFor,
+                      status: status,
+                      on: on,
+                      switchKey: ValueKey('consent-switch-${purpose.value}'),
+                      onChanged: (v) => flip(purpose, v),
+                      onInfo: () => showSwInfo(
+                        context,
+                        title: copy.switchLabel,
+                        points: [
+                          SwInfoPoint(
+                            icon: _purposeIcon(purpose),
+                            text: copy.whatFor,
+                          ),
+                          const SwInfoPoint(
+                            icon: Icons.shield_outlined,
+                            text:
+                                'Only de-identified facts, never your '
+                                'reports.',
+                          ),
+                        ],
                       ),
-                      const SwInfoPoint(
-                        icon: Icons.shield_outlined,
-                        text: 'Only de-identified facts, never your reports.',
-                      ),
-                    ],
-                  ),
-                );
-              },
-            ),
+                    );
+                  },
+                ),
+              ],
+            ],
           ),
+        ),
         _StatusLine(availability: availability, config: config),
-        const SizedBox(height: 10),
-        SwListCard(
+        GroupTitle(
+          'Send log',
+          trailing: log.isEmpty
+              ? null
+              : SwPillButton(
+                  'View All',
+                  onTap: () => GoRouter.of(context).push('/audit-history'),
+                ),
+        ),
+        SwCard(
           key: const ValueKey('send-log'),
-          icon: Icons.history_rounded,
-          title: 'Send log',
-          meta: log.isEmpty ? 'Nothing sent yet' : null,
-          trailing: SwStatusChip(
-            '${log.length} ${log.length == 1 ? 'call' : 'calls'}',
-          ),
-          showChevron: log.isNotEmpty,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
           onTap: log.isEmpty
               ? null
               : () => showSwSheet<void>(
                   context,
                   (ctx) => SwSheet(
                     title: 'Send log',
-                    children: [for (final e in log) _SendLogRow(entry: e)],
+                    children: [for (final e in log) SendLogRow(entry: e)],
                   ),
+                ),
+          child: log.isEmpty
+              ? Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  child: Row(
+                    children: [
+                      const IconChip(
+                        Icons.history_rounded,
+                        tone: IconChipTone.neutral,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Send log',
+                              style: AppTypography.cardTitle.copyWith(
+                                color: c.text,
+                              ),
+                            ),
+                            Text(
+                              'Nothing sent yet',
+                              style: AppTypography.cardSub.copyWith(
+                                color: c.textMuted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SwStatusChip('0 calls'),
+                    ],
+                  ),
+                )
+              : Column(
+                  children: [
+                    for (final e in log.take(2)) ...[
+                      if (e != log.first) const SwFadeDivider(),
+                      SendLogRow(entry: e),
+                    ],
+                    const SwFadeDivider(),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'The log keeps what each call was for and how '
+                              'much was sent. It never stores the text.',
+                              style: AppTypography.cardSub.copyWith(
+                                color: c.textMuted,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          SwStatusChip(
+                            '${log.length} ${log.length == 1 ? 'call' : 'calls'}',
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
         ),
       ],
+    );
+  }
+}
+
+/// One consent switch: title, what it is for, its status, and the toggle.
+class _PermissionRow extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final String status;
+  final bool on;
+  final Key switchKey;
+  final ValueChanged<bool> onChanged;
+  final VoidCallback onInfo;
+  const _PermissionRow({
+    required this.title,
+    required this.subtitle,
+    required this.status,
+    required this.on,
+    required this.switchKey,
+    required this.onChanged,
+    required this.onInfo,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sw;
+    return InkWell(
+      onTap: () => onChanged(!on),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: AppTypography.cardTitle.copyWith(color: c.text),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: AppTypography.cardSub.copyWith(color: c.textMuted),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    status,
+                    style: AppTypography.cardSub.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: on ? c.link : c.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            SwInfoButton(onTap: onInfo),
+            SwToggle(
+              key: switchKey,
+              value: on,
+              onChanged: onChanged,
+              semanticLabel: title,
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -212,7 +354,7 @@ class _StatusLine extends StatelessWidget {
         ? 'Cloud AI paused · nothing sent'
         : 'Only de-identified facts · each call logged · off stops at once';
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 2, 4, 0),
+      padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
       child: Text(
         text,
         key: const ValueKey('cloud-status'),
@@ -223,9 +365,9 @@ class _StatusLine extends StatelessWidget {
 }
 
 /// `.logrow`: icon chip, purpose, counts, and the time in mono at the right.
-class _SendLogRow extends StatelessWidget {
+class SendLogRow extends StatelessWidget {
   final SendLogEntry entry;
-  const _SendLogRow({required this.entry});
+  const SendLogRow({super.key, required this.entry});
 
   @override
   Widget build(BuildContext context) {
@@ -237,7 +379,7 @@ class _SendLogRow extends StatelessWidget {
         : '${entry.factCount} ${entry.factCount == 1 ? 'fact' : 'facts'}';
     return Padding(
       key: ValueKey('send-log-row-${entry.id}'),
-      padding: const EdgeInsets.symmetric(vertical: 12),
+      padding: const EdgeInsets.symmetric(vertical: 14),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

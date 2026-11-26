@@ -51,6 +51,8 @@ class _PrivacyVaultCenterScreenState
     final db = ref.watch(databaseProvider);
     final profileId = ref.watch(activeProfileIdProvider);
     final consentLogs = db.getAllConsentLogs(profileId: profileId);
+    final pair = ref.watch(familyPairProvider);
+    final sendLog = db.getSendLog(profileId: profileId);
     final approvedCount = consentLogs
         .where((l) => l.userDecision == UserDecision.approvedOnce)
         .length;
@@ -99,33 +101,60 @@ class _PrivacyVaultCenterScreenState
               ),
             Expanded(
               child: SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(14, pushed ? 4 : 6, 14, 110),
+                padding: EdgeInsets.fromLTRB(20, pushed ? 4 : 6, 20, 180),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Padding(
-                      padding: const EdgeInsets.only(top: 10, bottom: 14),
-                      child: Text(
-                        'Private by design.',
-                        style: AppTypography.h1.copyWith(color: c.title),
+                    const Padding(
+                      padding: EdgeInsets.only(top: 8),
+                      child: SubviewHeader(
+                        eyebrow: 'Your space',
+                        title: 'Private by design',
                       ),
                     ),
-                    _PrivacyVisual(recordCount: documents.length),
+                    const SizedBox(height: 14),
+                    _PrivacyVisual(
+                      recordCount: documents.length,
+                      paired: pair != null ? 1 : 0,
+                      cloudCalls: sendLog.length,
+                    ),
 
                     const GroupTitle('This phone'),
                     const _PhoneCard(),
 
-                    const GroupTitle('Appearance'),
-                    const AppearanceSetting(),
-
                     // Who writes Ask answers: automatic, Gemma or Gemini.
                     const AnswerWriterSection(),
+
+                    const GroupTitle('On-device model'),
+                    _buildAiModelCard(context),
 
                     // Cloud AI consent switches + send log (spec: Privacy Center)
                     const CloudPrivacySection(),
 
-                    const GroupTitle('On-device AI model'),
-                    _buildAiModelCard(context),
+                    if (pair != null) ...[
+                      GroupTitle(
+                        'Family',
+                        trailing: SwPillButton(
+                          'Manage',
+                          onTap: () => context.go('/family'),
+                        ),
+                      ),
+                      SwListCard(
+                        key: const ValueKey('you-family-card'),
+                        leading: SwAvatar(
+                          name: pair.displayName,
+                          family: true,
+                          size: 40,
+                        ),
+                        title: 'Paired with ${pair.displayName}',
+                        meta: 'Alerts only · one pair per phone',
+                        showChevron: true,
+                        onTap: () => context.go('/family'),
+                      ),
+                    ],
+
+                    const GroupTitle('Appearance'),
+                    const AppearanceSetting(),
 
                     const GroupTitle('Security & data'),
                     _gap(
@@ -632,63 +661,115 @@ class _PrivacyVaultCenterScreenState
 Future<T?> _showRootSheet<T>(BuildContext context, WidgetBuilder builder) =>
     showSwSheet<T>(context, builder, useRootNavigator: true);
 
-/// Hero card: lock, the promise, and two chips.
+/// Hero card (`.privacy-hero`): lock ring, the promise, three stat tiles and
+/// where the vault lives.
 class _PrivacyVisual extends StatelessWidget {
   final int recordCount;
-  const _PrivacyVisual({required this.recordCount});
+  final int paired;
+  final int cloudCalls;
+  const _PrivacyVisual({
+    required this.recordCount,
+    required this.paired,
+    required this.cloudCalls,
+  });
 
   @override
   Widget build(BuildContext context) {
     final c = context.sw;
-    return Container(
+    return SwCard(
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: c.isLight ? c.surface : null,
-        borderRadius: BorderRadius.circular(c.radiusHero),
-        border: c.isLight ? null : Border.all(color: c.heroBorder),
-        gradient: RadialGradient(
-          center: Alignment.centerLeft,
-          radius: 1.2,
-          colors: [c.heroGlow, c.heroGlow.withValues(alpha: 0)],
-        ),
-      ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: c.line),
-            ),
-            child: Icon(Icons.lock_outline_rounded, size: 26, color: c.heroEm),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Records stay\non this phone',
-                  style: AppTypography.cardTitle.copyWith(
-                    fontSize: 16,
-                    color: c.title,
+          Row(
+            children: [
+              Container(
+                width: 58,
+                height: 58,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: c.heroEm, width: 2),
+                ),
+                padding: const EdgeInsets.all(3),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: c.highlightSoft,
+                  ),
+                  child: Icon(
+                    Icons.lock_outline_rounded,
+                    size: 24,
+                    color: c.heroEm,
                   ),
                 ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    SwChip(
-                      '$recordCount ${recordCount == 1 ? 'record' : 'records'}',
-                      icon: Icons.description_outlined,
+                    Text(
+                      'Records stay on this phone',
+                      style: AppTypography.h3.copyWith(color: c.title),
                     ),
-                    const SwChip('AES-256', icon: Icons.shield_outlined),
+                    const SizedBox(height: 6),
+                    const Align(
+                      alignment: Alignment.centerLeft,
+                      child: SwChip(
+                        'AES-256 vault',
+                        icon: Icons.shield_outlined,
+                      ),
+                    ),
                   ],
                 ),
-              ],
-            ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: SwStatCard(
+                  value: '$recordCount',
+                  label: 'Records',
+                  icon: Icons.description_outlined,
+                  tint: IconChipTone.blue,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: SwStatCard(
+                  value: '$paired',
+                  label: 'Paired phone',
+                  icon: Icons.phone_android_rounded,
+                  tint: IconChipTone.indigo,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: SwStatCard(
+                  value: '$cloudCalls',
+                  label: 'Cloud calls',
+                  icon: Icons.cloud_outlined,
+                  tint: IconChipTone.violet,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          const SwFadeDivider(),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              const Eyebrow('Vault :'),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Files, index and keys stay here',
+                  style: AppTypography.cardSub.copyWith(color: c.textSoft),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -732,10 +813,10 @@ class _PhoneCard extends ConsumerWidget {
       icon: local ? Icons.memory_rounded : Icons.cloud_outlined,
       iconTone: local ? IconChipTone.green : IconChipTone.violet,
       title: title,
+      meta: small,
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          SwStatusChip(small),
           SwInfoButton(
             onTap: () => showSwInfo(
               context,
@@ -766,94 +847,22 @@ class _PhoneCard extends ConsumerWidget {
   }
 }
 
-/// Appearance: System, Light or Dark (`.seg`-style pills, 44px tall).
+/// Appearance: System, Light or Dark, as the design's segmented control.
 class AppearanceSetting extends ConsumerWidget {
   const AppearanceSetting({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.sw;
     final current = ref.watch(appearanceProvider);
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(c.radiusCard),
-        border: c.isLight ? null : Border.all(color: c.line),
-      ),
-      child: Row(
-        children: [
-          for (final a in Appearance.values) ...[
-            if (a != Appearance.values.first) const SizedBox(width: 4),
-            Expanded(
-              child: _AppearancePill(
-                key: ValueKey('appearance-${a.value}'),
-                appearance: a,
-                selected: a == current,
-                onTap: () => ref.read(appearanceProvider.notifier).set(a),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _AppearancePill extends StatelessWidget {
-  final Appearance appearance;
-  final bool selected;
-  final VoidCallback onTap;
-  const _AppearancePill({
-    super.key,
-    required this.appearance,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.sw;
-    final icon = switch (appearance) {
-      Appearance.system => Icons.brightness_auto_outlined,
-      Appearance.light => Icons.light_mode_outlined,
-      Appearance.dark => Icons.dark_mode_outlined,
-    };
-    final fg = selected ? c.onPrimary : c.textSoft;
-    final r = BorderRadius.circular(12);
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: Material(
-        color: selected ? c.primary : Colors.transparent,
-        borderRadius: r,
-        child: InkWell(
-          borderRadius: r,
-          onTap: onTap,
-          child: SizedBox(
-            height: 44,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icon, size: 16, color: fg),
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Text(
-                    appearance.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                      color: fg,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+    return SwSegmented(
+      semanticLabel: 'Appearance',
+      labels: [for (final a in Appearance.values) a.label],
+      selected: Appearance.values.indexOf(current),
+      keys: [
+        for (final a in Appearance.values) ValueKey('appearance-${a.value}'),
+      ],
+      onSelected: (i) =>
+          ref.read(appearanceProvider.notifier).set(Appearance.values[i]),
     );
   }
 }

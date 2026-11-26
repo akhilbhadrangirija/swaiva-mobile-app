@@ -74,77 +74,86 @@ class ConsentNoticeSheet extends ConsumerWidget {
       children: [
         Row(
           children: [
-            const IconChip(Icons.shield_outlined, size: 36),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Eyebrow('Before anything leaves this phone'),
-                  const SizedBox(height: 4),
-                  Text(
-                    copy.title,
-                    style: AppTypography.sheetTitle.copyWith(color: c.title),
-                  ),
-                ],
-              ),
-            ),
+            const Expanded(child: Eyebrow('Before anything leaves this phone')),
             SwInfoButton(
               tooltip: 'Full notice',
               onTap: () => _showFull(context, copy),
             ),
           ],
         ),
-        const SizedBox(height: 12),
-        _NoticeCard(
-          icon: Icons.upload_outlined,
-          heading: 'Sent',
-          trailing: SwStatusChip(
-            'To ${copy.receiverShort}',
-            icon: Icons.cloud_outlined,
-            tone: SwTone.info,
-          ),
+        Text(
+          copy.title,
+          style: AppTypography.sheetTitle.copyWith(color: c.title),
+        ),
+        const SizedBox(height: 14),
+        SwTile(
+          outlined: true,
+          radius: c.radiusTile,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final d in copy.dataSentShort)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 2),
-                  child: Text('• $d', style: lineStyle),
+              _NoticeRow(
+                label: 'Purpose',
+                child: Text(copy.whatFor, style: lineStyle),
+              ),
+              const SwFadeDivider(),
+              _NoticeRow(
+                label: 'Sent',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final d in copy.dataSentShort)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 2),
+                        child: Text('• $d', style: lineStyle),
+                      ),
+                  ],
                 ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 8),
-        _NoticeCard(
-          icon: Icons.block_outlined,
-          heading: 'Never sent',
-          danger: true,
-          child: Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final n in copy.notSent)
-                SwStatusChip(n, icon: Icons.close, tone: SwTone.high),
-            ],
-          ),
-        ),
-        const SizedBox(height: 8),
-        _NoticeCard(
-          icon: Icons.toggle_on_outlined,
-          heading: 'Stop any time',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(copy.turnOffShort, style: lineStyle),
-              if (purpose.isGemini)
-                Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: Text(
-                    'Each call is logged on this phone',
-                    style: lineStyle.copyWith(color: c.textSoft),
+              ),
+              const SwFadeDivider(),
+              _NoticeRow(
+                label: 'Never sent',
+                danger: true,
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final n in copy.notSent)
+                      SwStatusChip(n, icon: Icons.close, tone: SwTone.high),
+                  ],
+                ),
+              ),
+              const SwFadeDivider(),
+              _NoticeRow(
+                label: 'Sent to',
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: SwStatusChip(
+                    'To ${copy.receiverShort}',
+                    icon: Icons.cloud_outlined,
+                    tone: SwTone.info,
                   ),
                 ),
+              ),
+              const SwFadeDivider(),
+              _NoticeRow(
+                label: 'Turn off',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(copy.turnOffShort, style: lineStyle),
+                    if (purpose.isGemini)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(
+                          'Each call is logged on this phone',
+                          style: lineStyle.copyWith(color: c.textSoft),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ],
           ),
         ),
@@ -159,7 +168,7 @@ class ConsentNoticeSheet extends ConsumerWidget {
         ),
         const SizedBox(height: 8),
         SwButton.ghost(
-          'Not now · keep on phone',
+          'Not now — keep it on this phone',
           key: const ValueKey('consent-decline'),
           onPressed: () {
             ref.read(consentRepositoryProvider).revoke(profileId, purpose);
@@ -184,47 +193,27 @@ class ConsentNoticeSheet extends ConsumerWidget {
   }
 }
 
-/// One notice card: icon chip, heading, optional trailing chip, then content.
-class _NoticeCard extends StatelessWidget {
-  final IconData icon;
-  final String heading;
+/// One labelled row of the notice: a small caps label over the content.
+class _NoticeRow extends StatelessWidget {
+  final String label;
   final Widget child;
-  final Widget? trailing;
   final bool danger;
-  const _NoticeCard({
-    required this.icon,
-    required this.heading,
+  const _NoticeRow({
+    required this.label,
     required this.child,
-    this.trailing,
     this.danger = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final c = context.sw;
-    return SwTile(
-      color: danger ? c.highBg : null,
-      radius: c.radiusTile,
-      padding: const EdgeInsets.all(12),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              IconChip(icon, size: 28, iconSize: 14),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  heading,
-                  style: AppTypography.cardTitle.copyWith(
-                    color: danger ? c.highFg : c.title,
-                  ),
-                ),
-              ),
-              if (trailing != null) Flexible(child: trailing!),
-            ],
-          ),
-          const SizedBox(height: 8),
+          Eyebrow(label, color: danger ? c.highFg : null),
+          const SizedBox(height: 6),
           child,
         ],
       ),

@@ -181,14 +181,21 @@ class _DisclosureModalState extends State<DisclosureModal> {
                     // Header
                     Row(
                       children: [
-                        const IconChip(Icons.shield_outlined, size: 36),
-                        const SizedBox(width: 12),
                         Expanded(
-                          child: Text(
-                            'Review before sending',
-                            style: AppTypography.sheetTitle.copyWith(
-                              color: c.title,
-                            ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Eyebrow(
+                                'Before anything leaves this phone',
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Review before sending',
+                                style: AppTypography.sheetTitle.copyWith(
+                                  color: c.title,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                         SwInfoButton(
@@ -286,6 +293,7 @@ class _DisclosureModalState extends State<DisclosureModal> {
                     // Payload preview: open by default, it is the thing
                     // being approved.
                     SwTile(
+                      outlined: true,
                       radius: c.radiusTile,
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                       child: Theme(
@@ -424,6 +432,7 @@ class _DisclosureModalState extends State<DisclosureModal> {
       builder: (context) {
         final c = context.sw;
         return SwTile(
+          outlined: true,
           radius: c.radiusTile,
           padding: const EdgeInsets.all(12),
           child: Column(
@@ -437,12 +446,8 @@ class _DisclosureModalState extends State<DisclosureModal> {
                   Expanded(
                     child: Text(
                       label,
-                      style: TextStyle(
-                        fontFamily: AppTypography.fontMono,
-                        fontSize: 11,
+                      style: AppTypography.eyebrow.copyWith(
                         height: 1.3,
-                        fontWeight: FontWeight.w500,
-                        letterSpacing: 0.4,
                         color: c.textMuted,
                       ),
                     ),

@@ -71,6 +71,8 @@ import 'package:swaiva_app/features/vault/presentation/vault_providers.dart';
 
 import '../../test/helpers/family_fakes.dart';
 
+import 'package:swaiva_app/features/consent/data/consent_repository.dart';
+
 const double _w = 412, _foldH = 892, _tallH = 2400, _dpr = 1.5;
 final _outDir = Directory('build/screens');
 final _boundary = GlobalKey();
@@ -816,5 +818,50 @@ void main() {
     after: (t) async {
       await t.enterText(find.byType(TextField), 'zzzz');
     },
+  );
+
+  // page 5 captures
+  _screen('p5-audit-log', (e, m) {
+    if (e.db.getSendLog(profileId: ProfileIds.self).isEmpty) {
+      for (final (p, f, ch) in [
+        (ConsentPurpose.readReport, 0, 412),
+        (ConsentPurpose.explain, 3, 312),
+        (ConsentPurpose.explain, 4, 388),
+      ]) {
+        e.db.insertSendLog(
+          profileId: ProfileIds.self,
+          purpose: p,
+          provider: 'google',
+          model: 'gemini-2.5-flash',
+          factCount: f,
+          charsSent: ch,
+        );
+      }
+    }
+    return _materialApp(const AuditHistoryScreen(), m);
+  });
+  _screen('p5-you-consented', (e, m) {
+    final repo = ConsentRepository(e.db);
+    repo.grant(ProfileIds.self, ConsentPurpose.readReport);
+    repo.grant(ProfileIds.self, ConsentPurpose.explain);
+    return _materialApp(const Scaffold(body: PrivacyVaultCenterScreen()), m);
+  });
+  _screen(
+    'p5-consent-share-alerts',
+    (e, m) => _materialApp(
+      Builder(
+        builder: (context) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            ConsentNoticeSheet.show(
+              context,
+              profileId: ProfileIds.self,
+              purpose: ConsentPurpose.shareAlerts,
+            );
+          });
+          return const Scaffold();
+        },
+      ),
+      m,
+    ),
   );
 }

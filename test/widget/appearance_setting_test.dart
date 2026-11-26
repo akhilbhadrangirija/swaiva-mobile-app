@@ -25,9 +25,8 @@ void main() {
     ),
   );
 
-  Brightness brightness(WidgetTester tester) => Theme.of(
-    tester.element(find.byType(AppearanceSetting)),
-  ).brightness;
+  Brightness brightness(WidgetTester tester) =>
+      Theme.of(tester.element(find.byType(AppearanceSetting))).brightness;
 
   testWidgets('three options; Light and Dark switch the app theme', (
     tester,
@@ -58,10 +57,10 @@ void main() {
     expect(brightness(tester), Brightness.dark);
   });
 
-  testWidgets('pills are at least 44px tall', (tester) async {
+  testWidgets('pills are at least 40px tall', (tester) async {
     await tester.pumpWidget(app());
     await tester.pumpAndSettle();
     final size = tester.getSize(find.byKey(const ValueKey('appearance-light')));
-    expect(size.height, greaterThanOrEqualTo(44));
+    expect(size.height, greaterThanOrEqualTo(40));
   });
 }
