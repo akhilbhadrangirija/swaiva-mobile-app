@@ -40,10 +40,12 @@ const _fixtureRoot = 'test/benchmark/fixtures/draft_reports';
 /// check, D-046), so values are 71/72 with it, not a regression: the value
 /// floor is 0.98 from step 3 on. After plan 002 (D-046, D-047): recall
 /// 94/94, values 93/94 (that row, flagged), units 93/93, ranges 93/93,
-/// names 10/10, no extra rows.
+/// names 10/10, no extra rows. Issue 008 (plan 003, D-048) adds fixtures
+/// 12-16: recall 126/126, values 125/126 (fixture 09's row), units, ranges
+/// and names (26/26) all right, no extra rows; the value floor is 0.99.
 const _syntheticFloors = (
   recall: 1.0,
-  valueAccuracy: 0.98,
+  valueAccuracy: 0.99,
   unitAccuracy: 1.0,
   rangeAccuracy: 1.0,
   nameAccuracy: 1.0,
@@ -96,7 +98,7 @@ void main() {
   });
 
   test('the synthetic fixture set is present', () {
-    expect(synthetic.length, greaterThanOrEqualTo(6));
+    expect(synthetic.length, greaterThanOrEqualTo(16));
   });
 
   test('no pre-filled value is missing from the report text', () {

@@ -1,7 +1,7 @@
 ---
 title: Extractor bugs found by the phone-photo field test
 description: Four phone photos of one lab's printed report (LFT, kidney, ESR, CBC; 35 results) gave 27 rows found and 25 values right, with one invented row. Eight causes are in the extractor and reproduce on clean single lines; the rest is tesseract on tilted photos.
-status: open
+status: closed
 createdDate: 2026-11-26
 modifiedDate: 2026-11-26
 ---
@@ -60,3 +60,7 @@ Minor: `"n% URIC ACID"` keeps `n%` as part of the name (`_dropLeadingJunk` keeps
 ## Done when
 
 See [plan 003](../plans/003_plan_fix-extractor-phone-photo-cases.md).
+
+## Closed (26 Nov 2026)
+
+All eight causes and the minor name case are fixed (D-048, commits `6d62583` to the plan 003 close-out). Photos 12–15, runner OCR / deskewed: values 25 → 28 / 28 → 31 of 35, units 9/27 → 14/28 / 11/30 → 14/31, ranges 20/27 → 23/28 / 21/30 → 26/31, no invented row and no wrong value left on either. What remains is OCR (see the plan's step 7). Still open, as in plan 002: the same photos through ML Kit on a phone. Not fixed here, as the issue recorded: a flagship row with no unit read gets the dictionary's unit, and one row per test, first wins.

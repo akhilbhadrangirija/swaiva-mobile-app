@@ -1,7 +1,7 @@
 ---
 title: Fix the extractor cases from the phone-photo field test
 description: Plan for issue 008. Numbers first (decimal comma through every reader), then ranges (age bands, "<1-2"), rows that are not results (prose, panel titles), wrapped names and values on the next line, then OCR'd count units. Each case gets a failing test or fixture before its fix.
-status: wip
+status: closed
 createdDate: 2026-11-26
 modifiedDate: 2026-11-26
 ---
@@ -127,3 +127,26 @@ Answers [issue 008](../issues/008_issue_extractor-bugs-from-the-phone-photo-fiel
   - Tests: step 6 group in `extractor_issue008_test.dart` (3; 2 failed before, the bare `/pL` guard passed). Fixture 16 committed: 7/7 on every measure.
   - Synthetic 126/126 rows, values 125/126, units and ranges 125/125, names 26/26. Real 01–15: units 101/139 (was 98). Photos 12–15, runner / deskewed: units 14/28 / 14/31 (were 11 / 13), deskewed names 29/31 ("n% URIC ACID"). No fixture worse.
   - `flutter analyze` clean; `flutter test` 733 passed.
+- **Step 6 committed** as `330a4b0`.
+- **Step 7 done (26 Nov 2026).** Plan closed; issue 008 closed.
+  - Synthetic floors: values 0.98 → 0.99 (125/126; the one miss is fixture 09's stray-digit row, flagged by design); recall, units, ranges and names were already at 1.0, no extra rows, no unflagged wrong value. The "fixture set is present" check now wants 16 fixtures, not 6.
+  - Before and after (both OCR columns for photos 12–15; the deskewed texts stay outside the repo):
+
+    | Measure | Baseline (`40fb56a`) | After step 7 |
+    |---|---|---|
+    | Photos 12–15, values right (35 rows), runner / deskewed | 25 / 28 | 28 / 31 |
+    | Photos 12–15, rows found | 27 / 30 | 28 / 31 |
+    | Photos 12–15, units right | 9/27 / 11/30 | 14/28 / 14/31 |
+    | Photos 12–15, ranges right | 20/27 / 21/30 | 23/28 / 26/31 |
+    | Photos 12–15, names right | 26/27 / 26/30 | 27/28 / 29/31 |
+    | Photos 12–15, invented rows | 1 / 1 | 0 / 0 |
+    | Photos 12–15, wrong values (flagged/all) | 0/2 / 0/2 | none / none |
+    | Real 01–15 (169 rows, runner): found, values | 138, 124 | 139, 127 |
+    | Real 01–15: units, ranges | 96/138, 117/138 | 101/139, 120/139 |
+    | Real 01–15: extra rows, wrong values flagged | 1, 7/14 | 0, 7/12 |
+    | Synthetic: rows, values | 94/94, 93/94 (01–11) | 126/126, 125/126 (01–16) |
+
+  - Against the plan's expectations: runner values 28 (expected about 28: absolute monocytes, MCHC, ESR), no invented row, units 14/28 (expected about 13/28); deskewed values 31 (expected about 30: MCHC, GGT, plus haemoglobin `14,2`), and the urea, creatinine and basophil ranges right.
+  - What is left on the photos is OCR: units misread (`mg/at`, `U/t`, `%a`, `Yr`, `thow/pL`, `thou/pyl`, `thou/pt`), names cut at the shaded edge of the kidney page (runner: urea, uric acid and creatinine not found), rows split by the tilt (bilirubins, total protein, GGT on the LFT page; the absolute monocyte and eosinophil ranges on the CBC page), `(ROW)` for `(RDW)`, `40 -1 30` for `40 - 130`, `3.5 > 5.2` for `3.5 - 5.2`.
+  - D-048 final. `flutter analyze` clean; `flutter test` 733 passed (688 before this plan).
+  - **Open (needs a phone):** import the four photos (and plan 002's 11 images) on a phone and compare ML Kit's rows with these tesseract numbers; the prose cut-off on ML Kit rows that join a table cell with a text column beside it is unmeasured. Not done here; no device was connected.
