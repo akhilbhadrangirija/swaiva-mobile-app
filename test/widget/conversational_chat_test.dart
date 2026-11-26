@@ -73,14 +73,16 @@ void main() {
         ProviderScope(
           overrides: [
             databaseProvider.overrideWithValue(testDb),
-            biomarkerDictionaryProvider.overrideWith((ref) => Future.value(testDict)),
+            biomarkerDictionaryProvider.overrideWith(
+              (ref) => Future.value(testDict),
+            ),
             localLlmServiceProvider.overrideWithValue(
-              LocalLlmService(forcedEngine: AiInferenceEngine.deterministicEngine),
+              LocalLlmService(
+                forcedEngine: AiInferenceEngine.deterministicEngine,
+              ),
             ),
           ],
-          child: const MaterialApp(
-            home: AskPrepScreen(),
-          ),
+          child: const MaterialApp(home: AskPrepScreen()),
         ),
       );
 
@@ -105,11 +107,18 @@ void main() {
 
       // Verify Assistant Bubble with lab trend section, citations, and model badge
       expect(find.textContaining('98 mg/dL'), findsWidgets);
+      expect(find.text('Details'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('answer-details')));
+      await tester.pumpAndSettle();
       expect(find.textContaining('Sources'), findsOneWidget);
       expect(find.text('Normal'), findsOneWidget);
 
-      // Verify Non-SaMD safety disclaimer is visible
+      // Verify Non-SaMD safety disclaimer is one tap away
+      await tester.tap(find.byTooltip('Medical disclaimer'));
+      await tester.pumpAndSettle();
       expect(find.textContaining('healthcare provider'), findsWidgets);
+      await tester.tap(find.text('Got it'));
+      await tester.pumpAndSettle();
 
       // Send a second turn to test multi-turn conversation
       await tester.enterText(inputFinder, 'When was this taken?');

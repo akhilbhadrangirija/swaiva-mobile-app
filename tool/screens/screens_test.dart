@@ -26,6 +26,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:swaiva_app/app/router/app_router.dart';
 import 'package:swaiva_app/app/theme/app_theme.dart';
+import 'package:swaiva_app/app/theme/swaiva_colors.dart';
 import 'package:swaiva_app/core/cloud/cloud_config.dart';
 import 'package:swaiva_app/core/database/app_database.dart';
 import 'package:swaiva_app/core/database/models/consent_record.dart';
@@ -50,7 +51,11 @@ import 'package:swaiva_app/features/onboarding/presentation/onboarding_screen.da
 import 'package:swaiva_app/features/privacy_firewall/presentation/audit_history_screen.dart';
 import 'package:swaiva_app/features/privacy_firewall/presentation/privacy_vault_center_screen.dart';
 import 'package:swaiva_app/features/provenance_viewer/presentation/provenance_viewer_screen.dart';
+import 'package:swaiva_app/core/ai/ai_engine_types.dart';
+import 'package:swaiva_app/core/database/models/chat_message_entry.dart';
+import 'package:swaiva_app/features/qa/domain/grounded_qa_service.dart';
 import 'package:swaiva_app/features/qa/presentation/ask_prep_screen.dart';
+import 'package:swaiva_app/features/qa/presentation/widgets/health_chat_message.dart';
 import 'package:swaiva_app/features/timeline/presentation/timeline_screen.dart';
 import 'package:swaiva_app/features/trends/presentation/trends_screen.dart';
 import 'package:swaiva_app/features/trends/presentation/widgets/biomarker_trend_chart.dart';
@@ -353,6 +358,98 @@ void main() {
     'ask',
     (e, m) => _materialApp(const Scaffold(body: AskPrepScreen()), m),
   );
+  // Ask answers: a user bubble plus a value answer (readings, trend,
+  // calculation, 3 sources), a general answer and a safety deflection.
+  _screen('ask-answers', (e, m) {
+    CitedFact fact(int i, String v, String date, String lab) => CitedFact(
+      statement: 'Fasting Blood Sugar: $v mg/dL [Ref: 70 - 99] on $date ($lab)',
+      observationId: 'obs-$i',
+      documentId: 'doc-$i',
+      pageNum: 1,
+      boundingBox: const [0.1, 0.2, 0.8, 0.25],
+    );
+    final value = ChatMessageEntry(
+      id: 'a1',
+      role: 'assistant',
+      content:
+          'Your fasting blood sugar rose from 95 to 110 mg/dL over three reports [1][2][3].\n\n'
+          '• Fasting Blood Sugar: 95 mg/dL [Ref: 70 - 99] on 2025-02-20 (SRL Diagnostics)\n'
+          '• Fasting Blood Sugar: 104 mg/dL [Ref: 70 - 99] on 2025-08-10 (Apollo Diagnostics)\n'
+          '• Fasting Blood Sugar: 110 mg/dL [Ref: 70 - 99] on 2026-01-15 (Dr. Lal PathLabs)\n\n'
+          'Trend Summary: Overall, your levels increased by +15.0 mg/dL.',
+      createdAt: 1770000000000,
+      engine: AiInferenceEngine.gemma4LiteRt,
+      latencyMs: 2300,
+      citations: [
+        fact(1, '95', '2025-02-20', 'SRL Diagnostics'),
+        fact(2, '104', '2025-08-10', 'Apollo Diagnostics'),
+        fact(3, '110', '2026-01-15', 'Dr. Lal PathLabs'),
+      ],
+      trend: ChatTrendSummary(
+        canonicalCode: 'GLUCOSE_FASTING',
+        testName: 'Fasting Blood Sugar',
+        unit: 'mg/dL',
+        deltaFromPrevious: 6.0,
+        percentChangeFromPrevious: 5.769,
+      ),
+    );
+    final general = ChatMessageEntry(
+      id: 'a2',
+      role: 'assistant',
+      content:
+          '**General information, not from your reports.**\n\n'
+          'HbA1c reflects your average blood sugar over about three months. '
+          'Many labs treat below 5.7% as typical.',
+      createdAt: 1770000100000,
+      engine: AiInferenceEngine.cloudRelayGeminiFlash,
+    );
+    final deflected = ChatMessageEntry(
+      id: 'a3',
+      role: 'assistant',
+      content:
+          'I can describe what your reports show, but I cannot advise on '
+          'medicines or doses. Please ask your doctor.',
+      createdAt: 1770000200000,
+      engine: AiInferenceEngine.deterministicEngine,
+      isDeflected: true,
+    );
+    final c = m == ThemeMode.dark ? SwaivaColors.dark : SwaivaColors.light;
+    Widget user(String t) => Padding(
+      padding: const EdgeInsets.only(top: 12, bottom: 4),
+      child: Align(
+        alignment: Alignment.centerRight,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          decoration: BoxDecoration(
+            color: c.userBubble,
+            borderRadius: const BorderRadius.only(
+              topLeft: Radius.circular(18),
+              topRight: Radius.circular(18),
+              bottomLeft: Radius.circular(18),
+              bottomRight: Radius.circular(4),
+            ),
+          ),
+          child: Text(t, style: TextStyle(fontSize: 14, color: c.onUserBubble)),
+        ),
+      ),
+    );
+    return _materialApp(
+      Scaffold(
+        body: ListView(
+          padding: const EdgeInsets.fromLTRB(14, 40, 14, 14),
+          children: [
+            user('How has my sugar changed?'),
+            HealthChatMessage(message: value),
+            user('What does HbA1c mean?'),
+            HealthChatMessage(message: general),
+            user('Should I stop my tablets?'),
+            HealthChatMessage(message: deflected),
+          ],
+        ),
+      ),
+      m,
+    );
+  });
   _screen(
     'ask-ai-sheet',
     (e, m) => _materialApp(const Scaffold(body: AskPrepScreen()), m),

@@ -11,11 +11,15 @@ class SourceCitationSection extends StatefulWidget {
   final ValueChanged<SourceCitationModel>? onSourceTap;
   final bool initialExpanded;
 
+  /// Inside the answer's Details expander: a heading and the list, no frame.
+  final bool embedded;
+
   const SourceCitationSection({
     super.key,
     required this.sources,
     this.onSourceTap,
     this.initialExpanded = false,
+    this.embedded = false,
   });
 
   @override
@@ -37,6 +41,27 @@ class _SourceCitationSectionState extends State<SourceCitationSection> {
     if (widget.sources.isEmpty) return const SizedBox.shrink();
     final c = context.sw;
     final radius = BorderRadius.circular(c.isLight ? 18 : 14);
+
+    if (widget.embedded) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 2),
+            child: Text(
+              'Sources (${widget.sources.length})',
+              style: TextStyle(
+                fontFamily: AppTypography.fontSans,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: c.text,
+              ),
+            ),
+          ),
+          for (final src in widget.sources) _buildSourceTile(c, src),
+        ],
+      );
+    }
 
     return Container(
       width: double.infinity,

@@ -1176,7 +1176,7 @@ class _ThinkingRowState extends State<_ThinkingRow>
           ],
           Expanded(
             child: Text(
-              'Finding facts in your records…',
+              'Searching records…',
               style: TextStyle(fontSize: 12.5, color: c.textMuted),
             ),
           ),
